@@ -558,11 +558,11 @@ export function Shell({
                 {user.actingFromSuperAdmin
                   ? "School view"
                   : user.school?.name
-                    ? `${formatBranch(user.school.name).branchNameSomali} · ${portalLabel}`
+                    ? `${formatBranch(user.school.name).branchName} · ${portalLabel}`
                     : user.role === "PARENT"
-                      ? "Portalka Waalidka"
+                      ? "Parent Portal"
                       : user.role === "STUDENT"
-                        ? "Portalka Ardayga"
+                        ? "Student Portal"
                         : portalLabel}
               </div>
             </div>
@@ -704,14 +704,14 @@ export function Shell({
                         ? "hover:bg-slate-100/90 cursor-pointer"
                         : ""
                         }`}
-                      title={formatBranch(user.school.name, user.organizationName).fullTitleSomali}
+                      title={formatBranch(user.school.name, user.organizationName).branchName}
                     >
                       <div className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-[#2563eb]">
                         <School className="h-3.5 w-3.5" />
                       </div>
                       <div className="leading-tight text-left">
                         <div className="truncate text-xs font-bold text-slate-900 max-w-[190px]">
-                          {formatBranch(user.school.name).branchNameSomali} ({user.organizationName || "Ilays Academy"})
+                          {formatBranch(user.school.name).branchName} ({user.organizationName || "Ilays Academy"})
                         </div>
                         <div className="text-[9px] font-medium text-slate-500">Academic Year 2024 - 2025</div>
                       </div>
@@ -1999,8 +1999,8 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                 type="button"
                 onClick={() => setAssignAdminMode("EXISTING")}
                 className={`flex-1 rounded-xl py-2 text-xs font-bold transition cursor-pointer ${assignAdminMode === "EXISTING"
-                    ? "bg-white text-blue-700 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-blue-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 Assign Existing Admin
@@ -2009,8 +2009,8 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                 type="button"
                 onClick={() => setAssignAdminMode("NEW")}
                 className={`flex-1 rounded-xl py-2 text-xs font-bold transition cursor-pointer ${assignAdminMode === "NEW"
-                    ? "bg-white text-blue-700 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white text-blue-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 Register New Admin
@@ -2090,8 +2090,8 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                                 }
                               }}
                               className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition cursor-pointer ${adminFilterTab === "UNASSIGNED"
-                                  ? "bg-white text-emerald-700 shadow-2xs font-bold"
-                                  : "text-slate-500 hover:text-slate-700"
+                                ? "bg-white text-emerald-700 shadow-2xs font-bold"
+                                : "text-slate-500 hover:text-slate-700"
                                 }`}
                             >
                               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -2101,8 +2101,8 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                               type="button"
                               onClick={() => setAdminFilterTab("ALL")}
                               className={`rounded-md px-2 py-1 transition cursor-pointer ${adminFilterTab === "ALL"
-                                  ? "bg-white text-blue-700 shadow-2xs font-bold"
-                                  : "text-slate-500 hover:text-slate-700"
+                                ? "bg-white text-blue-700 shadow-2xs font-bold"
+                                : "text-slate-500 hover:text-slate-700"
                                 }`}
                             >
                               <span>All ({allAvailableAdmins.length})</span>
@@ -2179,16 +2179,16 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                                 key={adm.id}
                                 onClick={() => setSelectedExistingAdminId(adm.id)}
                                 className={`flex items-center justify-between p-2.5 sm:p-3 rounded-2xl border transition-all cursor-pointer ${isSelected
-                                    ? "border-blue-500 bg-blue-50/70 shadow-xs ring-2 ring-blue-500/20"
-                                    : "border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/70"
+                                  ? "border-blue-500 bg-blue-50/70 shadow-xs ring-2 ring-blue-500/20"
+                                  : "border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/70"
                                   }`}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   {/* Radio indicator */}
                                   <div
                                     className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border transition ${isSelected
-                                        ? "border-blue-600 bg-blue-600 text-white"
-                                        : "border-slate-300 bg-white"
+                                      ? "border-blue-600 bg-blue-600 text-white"
+                                      : "border-slate-300 bg-white"
                                       }`}
                                   >
                                     {isSelected && <div className="h-1.5 w-1.5 rounded-full bg-white" />}

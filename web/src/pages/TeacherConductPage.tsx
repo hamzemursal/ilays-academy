@@ -23,6 +23,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Upload,
   User,
   X,
 } from "lucide-react";
@@ -83,11 +84,12 @@ type ReportDetail = {
     id: string;
     name: string;
     permanentId: string;
-    photoUrl: string | null;
+    studentNumber: string;
+    gender: string;
   };
   enrollment: {
-    sectionName: string;
     classLabel: string;
+    sectionName: string;
     academicYear: string;
   };
   category: string;
@@ -98,126 +100,117 @@ type ReportDetail = {
   title: string;
   description: string;
   actionsTakenByTeacher: string | null;
-  status: string;
-  requestedVisibility: string;
+  status: "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "ACTION_REQUIRED" | "RESOLVED" | "CLOSED";
   isSensitive: boolean;
+  isParentVisible: boolean;
+  isStudentVisible: boolean;
   resolutionNotes: string | null;
   resolvedAt: string | null;
+  createdAt: string;
   actions: Array<{
     id: string;
     actionType: string;
-    comment: string | null;
+    comment: string;
     actorName: string;
     createdAt: string;
   }>;
   attachments: Array<{
     id: string;
+    fileName: string;
+    mimeType: string;
+    fileSize: number;
     title: string;
-    originalName: string;
-    sizeBytes: number;
     createdAt: string;
   }>;
-  createdAt: string;
-  updatedAt: string;
 };
 
-const categoryLabels: Record<string, { label: string; icon: any; tone: string; desc: string }> = {
-  POSITIVE_CONDUCT: {
-    label: "Wanaag: Dhaqan Wanaagsan & Abaalmarin",
-    icon: Award,
-    tone: "text-emerald-700 bg-emerald-50 border-emerald-200",
-    desc: "Abaalmarin, dadaal waxbarasho, gargaar arday kale ama hoggaan wanaagsan",
-  },
+const categoryLabels: Record<string, { label: string; icon: any; desc: string }> = {
   CLASSROOM_DISRUPTION: {
-    label: "Dambi: Qalalaase Fasalka Dhexdiisa ah",
-    icon: AlertCircle,
-    tone: "text-amber-700 bg-amber-50 border-amber-200",
-    desc: "Kala carqaladayn casharka, buuq joogto ah, ama diidmo amarka macallinka",
+    label: "Classroom Disruption",
+    icon: AlertTriangle,
+    desc: "Disrupting teaching, defiance, or non-compliance during lessons.",
   },
   REPEATED_LATENESS: {
-    label: "Dambi: Soo Daahid Soo Noqnoqotay",
+    label: "Repeated Lateness",
     icon: Clock,
-    tone: "text-blue-700 bg-blue-50 border-blue-200",
-    desc: "Soo daahid joogto ah oo saamayneysa bilowga casharada",
+    desc: "Frequent tardiness to scheduled classes without valid reason.",
   },
   UNEXCUSED_ABSENCE: {
-    label: "Dambi: Maqnaansho Aan Sabab Lahayn",
-    icon: Clock,
-    tone: "text-indigo-700 bg-indigo-50 border-indigo-200",
-    desc: "Fasax la'aan fasalka ama dugsiga oo laga maqnaado",
+    label: "Unexcused Absence",
+    icon: AlertCircle,
+    desc: "Skipping class periods or missing school without parental note.",
   },
   PEER_CONFLICT: {
-    label: "Dambi: Khilaaf ama Dagaal Ardayda ah",
-    icon: AlertCircle,
-    tone: "text-orange-700 bg-orange-50 border-orange-200",
-    desc: "Gacan-ka-hadal, cay, hanjabaad ama isku dhac ardayda dhexmaray",
+    label: "Peer Conflict",
+    icon: ShieldAlert,
+    desc: "Arguments, physical altercations, or intimidation between peers.",
   },
   ACADEMIC_DISHONESTY: {
-    label: "Dambi: Khiyaano Imtixaan / Qish",
+    label: "Academic Dishonesty",
     icon: FileText,
-    tone: "text-purple-700 bg-purple-50 border-purple-200",
-    desc: "Qishasho imtixaan, wax isdaba-marin ama nuqul shaqo arday kale",
+    desc: "Cheating on tests, plagiarism, copying assignments or unauthorized help.",
   },
   PROPERTY_DAMAGE: {
-    label: "Dambi: Waxyeello Hantiyeed",
-    icon: AlertCircle,
-    tone: "text-red-700 bg-red-50 border-red-200",
-    desc: "Burburin kuraasta, buugaagta, qalabka dugsiga ama derbiyada",
+    label: "Property Damage",
+    icon: ShieldAlert,
+    desc: "Vandalism, mishandling, or intentional damage to school facilities.",
   },
   WELFARE_CONCERN: {
-    label: "Welfare: Xaalad Daryeel ama Caafimaad",
+    label: "Welfare & Health Concern",
     icon: HeartHandshake,
-    tone: "text-teal-700 bg-teal-50 border-teal-200",
-    desc: "Arday u baahan caawimaad caafimaad, daryeel gaar ah ama taageero maskaxeed",
+    desc: "Emotional distress, persistent illness, withdrawal, or hygiene concern.",
   },
   SAFEGUARDING: {
-    label: "Deg-deg: Badbaadada Ardayga (Safeguarding)",
-    icon: ShieldAlert,
-    tone: "text-rose-700 bg-rose-50 border-rose-200",
-    desc: "Khatar toos ah oo ku wajahan nolosha, badbaadada ama xaaladda ardayga",
+    label: "Safeguarding Incident",
+    icon: Shield,
+    desc: "Immediate safety, abuse, or serious child protection concerns.",
+  },
+  POSITIVE_CONDUCT: {
+    label: "Merit & Positive Conduct",
+    icon: Sparkles,
+    desc: "Exceptional behavior, peer support, leadership, or academic diligence.",
   },
   OTHER: {
-    label: "Dhacdo Kale (Other)",
-    icon: FileText,
-    tone: "text-slate-700 bg-slate-50 border-slate-200",
-    desc: "Arrin kasta oo kale oo muhiim ah oo u baahan diiwaangelin",
+    label: "Other Incident",
+    icon: AlertCircle,
+    desc: "Other notable behavior or circumstance requiring administrative record.",
   },
 };
 
-const statusStyles: Record<string, { label: string; badge: string; dot: string }> = {
-  DRAFT: { label: "Qabyo (Draft)", badge: "bg-slate-100 text-slate-700 border-slate-200", dot: "bg-slate-400" },
-  SUBMITTED: { label: "Gudbiyey (Submitted)", badge: "bg-blue-50 text-blue-700 border-blue-200", dot: "bg-blue-500" },
-  UNDER_REVIEW: { label: "Maamulka ayaa Eegaya", badge: "bg-amber-50 text-amber-700 border-amber-200", dot: "bg-amber-500" },
-  ACTION_REQUIRED: { label: "Tallaabo Baahan", badge: "bg-rose-50 text-rose-700 border-rose-200", dot: "bg-rose-500" },
-  RESOLVED: { label: "La Xalliyey (Resolved)", badge: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500" },
-  CLOSED: { label: "Xidhan (Closed)", badge: "bg-slate-100 text-slate-600 border-slate-200", dot: "bg-slate-500" },
+const severityStyles: Record<string, { badge: string; label: string }> = {
+  LOW: { badge: "bg-slate-100 text-slate-700 border-slate-200", label: "Low" },
+  MEDIUM: { badge: "bg-amber-50 text-amber-800 border-amber-200", label: "Medium" },
+  HIGH: { badge: "bg-orange-50 text-orange-800 border-orange-200", label: "High" },
+  URGENT: { badge: "bg-rose-50 text-rose-800 border-rose-300 font-bold", label: "Urgent" },
 };
 
-const severityStyles: Record<string, { label: string; badge: string }> = {
-  LOW: { label: "Fudud (Low)", badge: "bg-slate-50 text-slate-700 border-slate-200" },
-  MEDIUM: { label: "Dhexdhexaad (Medium)", badge: "bg-amber-50 text-amber-800 border-amber-200" },
-  HIGH: { label: "Culus (High)", badge: "bg-orange-50 text-orange-800 border-orange-200" },
-  URGENT: { label: "Deg-deg & Halis (Urgent)", badge: "bg-rose-50 text-rose-800 border-rose-300 font-bold" },
+const statusStyles: Record<string, { badge: string; dot: string; label: string }> = {
+  DRAFT: { badge: "bg-slate-100 text-slate-700 border-slate-200", dot: "bg-slate-400", label: "Draft" },
+  SUBMITTED: { badge: "bg-indigo-50 text-indigo-700 border-indigo-200", dot: "bg-indigo-500", label: "Submitted" },
+  UNDER_REVIEW: { badge: "bg-blue-50 text-blue-700 border-blue-200", dot: "bg-blue-500", label: "Under Review" },
+  ACTION_REQUIRED: { badge: "bg-amber-50 text-amber-800 border-amber-200", dot: "bg-amber-500", label: "Action Required" },
+  RESOLVED: { badge: "bg-emerald-50 text-emerald-700 border-emerald-200", dot: "bg-emerald-500", label: "Resolved" },
+  CLOSED: { badge: "bg-slate-100 text-slate-600 border-slate-200", dot: "bg-slate-400", label: "Closed" },
 };
 
 export function TeacherConductPage() {
+  const [viewMode, setViewMode] = useState<"LIST" | "CREATE">("LIST");
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [eligibleStudents, setEligibleStudents] = useState<EligibleStudent[]>([]);
-  const [eligibleSections, setEligibleSections] = useState<EligibleSection[]>([]);
+  const [, setEligibleSections] = useState<EligibleSection[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [statusFilter, setStatusFilter] = useState("ALL");
-  const [viewMode, setViewMode] = useState<"LIST" | "CREATE">("LIST");
+  const [search, setSearch] = useState("");
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ReportDetail | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
-  // Stepped Form State (Year -> Class -> Section -> Student -> Danbi/Wanaag -> Date -> Title -> Sharrax -> Submit)
+  // Form State
   const [selectedYearId, setSelectedYearId] = useState("");
   const [selectedClassLabel, setSelectedClassLabel] = useState("");
   const [selectedSectionId, setSelectedSectionId] = useState("");
   const [selectedEnrollmentId, setSelectedEnrollmentId] = useState("");
-  const [isPositive, setIsPositive] = useState(false); // Danbi (false) vs Wanaag (true)
+  const [isPositive, setIsPositive] = useState(false);
   const [category, setCategory] = useState("CLASSROOM_DISRUPTION");
   const [severity, setSeverity] = useState<"LOW" | "MEDIUM" | "HIGH" | "URGENT">("LOW");
   const [incidentDate, setIncidentDate] = useState(() => new Date().toISOString().slice(0, 16));
@@ -301,21 +294,21 @@ export function TeacherConductPage() {
 
   async function handleSubmit(saveAsDraft: boolean) {
     if (!selectedEnrollmentId) {
-      alert("Fadlan dooro ardayga (Please select a student).");
+      alert("Please select a student from your assigned classes.");
       return;
     }
     if (!title.trim() || title.length < 3) {
-      alert("Fadlan qor cinwaanka report-ka (Please enter a report title).");
+      alert("Please provide a concise report title.");
       return;
     }
     if (!description.trim() || description.length < 5) {
-      alert("Fadlan qor sharraxaad ku saabsan waxa dhacay (Please enter the factual description).");
+      alert("Please enter a factual description of what occurred.");
       return;
     }
 
     const student = eligibleStudents.find((s) => s.enrollmentId === selectedEnrollmentId);
     if (!student) {
-      alert("Ardayga lama helin (Student not found).");
+      alert("Student record could not be found.");
       return;
     }
 
@@ -355,8 +348,8 @@ export function TeacherConductPage() {
       await loadData();
       alert(
         saveAsDraft
-          ? "Report-ka waxaa loo kaydiyey qabyo ahaan (Saved as Draft)."
-          : "Report-ka si guul leh ayaa loogu gudbiyey Maamulka Dugsiga (Submitted to School Administration)."
+          ? "Report saved successfully as Draft."
+          : "Report submitted securely to School Administration."
       );
     } catch (err: any) {
       alert(err?.message || "Failed to submit report.");
@@ -391,114 +384,120 @@ export function TeacherConductPage() {
   });
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Top Banner Header */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-xl">
-        <div className="absolute right-0 top-0 -mr-16 -mt-16 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl" />
-        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-semibold text-indigo-300 backdrop-blur-md border border-indigo-500/30">
-              <Shield className="h-3.5 w-3.5" />
+    <div className="max-w-6xl mx-auto space-y-6 pb-12">
+      {/* Top Banner (Refined Soft UI) */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-5 sm:p-6 text-white shadow-xs">
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/20 px-2.5 py-0.5 text-xs font-semibold text-indigo-300 border border-indigo-500/30">
+              <Shield className="h-3 w-3" />
               <span>Teacher Welfare & Conduct Portal</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Warbixinta Anshaxa & Daryeelka Ardayda
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+              Student Conduct & Welfare Reports
             </h1>
-            <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Diiwaangeli dambiyada ama wanaagga ardayga si xaqiiqo ah. Warbixintu waxay toos ugu dhacaysaa{" "}
-              <strong className="text-white">Maamulka Dugsiga</strong>. Magacaaga macallin ahaan waa qarsoodi waalidka iyo ardayda marka loo eego.
+            <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
+              Record behavioral incidents or merit recognitions objectively. Reports are securely routed directly to{" "}
+              <strong className="text-white">School Administration</strong>.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 shrink-0">
             {viewMode === "LIST" ? (
               <button
+                type="button"
                 onClick={() => {
                   resetForm();
                   setViewMode("CREATE");
                 }}
-                className="inline-flex items-center gap-2.5 rounded-2xl bg-indigo-500 hover:bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/30 transition transform hover:-translate-y-0.5"
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition"
               >
                 <Plus className="h-4 w-4" />
-                <span>Qor Report Cusub (New Report)</span>
+                <span>New Conduct Report</span>
               </button>
             ) : (
               <button
+                type="button"
                 onClick={() => setViewMode("LIST")}
-                className="inline-flex items-center gap-2 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition backdrop-blur-md"
+                className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 px-4 py-2 text-xs font-semibold text-white transition backdrop-blur-md"
               >
-                <ArrowLeft className="h-4 w-4" />
-                <span>Ku Laabo Liiska (Back to List)</span>
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back to Reports List</span>
               </button>
             )}
           </div>
         </div>
 
         {/* Quick Stats Pills */}
-        <div className="mt-6 pt-6 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-3 backdrop-blur-sm">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Dhammaan (Total)</span>
-            <div className="text-xl font-bold text-white mt-1">{reports.length}</div>
+        <div className="mt-5 pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className="bg-white/5 border border-white/10 rounded-xl p-3 backdrop-blur-xs">
+            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Total Reports</span>
+            <div className="text-lg font-bold text-white mt-0.5">{reports.length}</div>
           </div>
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-3 backdrop-blur-sm">
-            <span className="text-[11px] font-semibold text-amber-300 uppercase tracking-wider">Sugaya Maamulka</span>
-            <div className="text-xl font-bold text-amber-400 mt-1">
+          <div className="bg-white/5 border border-white/10 rounded-xl p-3 backdrop-blur-xs">
+            <span className="text-[10px] font-semibold text-amber-300 uppercase tracking-wider">Pending Admin</span>
+            <div className="text-lg font-bold text-amber-400 mt-0.5">
               {reports.filter((r) => r.status === "SUBMITTED" || r.status === "UNDER_REVIEW").length}
             </div>
           </div>
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-3 backdrop-blur-sm">
-            <span className="text-[11px] font-semibold text-emerald-300 uppercase tracking-wider">Wanaag & Merits</span>
-            <div className="text-xl font-bold text-emerald-400 mt-1">{reports.filter((r) => r.isPositive).length}</div>
+          <div className="bg-white/5 border border-white/10 rounded-xl p-3 backdrop-blur-xs">
+            <span className="text-[10px] font-semibold text-emerald-300 uppercase tracking-wider">Merits & Positive</span>
+            <div className="text-lg font-bold text-emerald-400 mt-0.5">
+              {reports.filter((r) => r.isPositive).length}
+            </div>
           </div>
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-3 backdrop-blur-sm">
-            <span className="text-[11px] font-semibold text-rose-300 uppercase tracking-wider">Danbi & Khaladaad</span>
-            <div className="text-xl font-bold text-rose-400 mt-1">{reports.filter((r) => !r.isPositive).length}</div>
+          <div className="bg-white/5 border border-white/10 rounded-xl p-3 backdrop-blur-xs">
+            <span className="text-[10px] font-semibold text-rose-300 uppercase tracking-wider">Infractions</span>
+            <div className="text-lg font-bold text-rose-400 mt-0.5">
+              {reports.filter((r) => !r.isPositive).length}
+            </div>
           </div>
         </div>
       </div>
 
       {/* VIEW MODE 1: STEPPED REPORT CREATOR WIZARD */}
       {viewMode === "CREATE" && (
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-10 shadow-xl space-y-8 animate-in fade-in duration-200">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-5">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-xs space-y-6">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div>
-              <span className="text-xs font-extrabold uppercase tracking-widest text-indigo-600">
-                Tallaabo-Tallaabo (Step-by-Step Reporting)
+              <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                Step-by-Step Reporting
               </span>
-              <h2 className="text-2xl font-bold text-slate-900 mt-0.5">Qor Warbixin Cusub oo Ku Saabsan Ardayga</h2>
-              <p className="text-sm text-slate-500">
-                Fadlan si taxadir leh u buuxi macluumaadka hoose. Taariikhda dhacdada si toos ah ayaa loola socodsiinayaa.
+              <h2 className="text-lg font-bold text-slate-900 mt-0.5">Create New Conduct / Welfare Report</h2>
+              <p className="text-xs text-slate-500">
+                Please provide accurate and objective details. Incidents are logged with strict timestamps.
               </p>
             </div>
             <button
+              type="button"
               onClick={() => setViewMode("LIST")}
-              className="rounded-2xl p-2.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+              className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
               title="Close wizard"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="space-y-8">
-            {/* TALLAABADA 1: SELECT YEAR, CLASS, SECTION & STUDENT */}
-            <div className="rounded-2xl border-2 border-indigo-100 bg-indigo-50/20 p-5 sm:p-7 space-y-5">
-              <div className="flex items-center gap-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-sm font-extrabold text-white shadow-md shadow-indigo-500/30">
+          <div className="space-y-6">
+            {/* STEP 1: SELECT YEAR, CLASS, SECTION & STUDENT */}
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50/20 p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-xs font-bold text-white shadow-2xs">
                   1
                 </span>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    Dooro Fasalka iyo Ardayga (Select Year, Class, Section & Student)
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Select Class & Student
                   </h3>
-                  <p className="text-xs text-slate-500">Kala xulo sanadka, fasalka iyo qaybta si aad ardayga u hesho</p>
+                  <p className="text-xs text-slate-500">Filter your assigned classes and sections to pick the student.</p>
                 </div>
               </div>
 
               {/* 3 Cascading Selectors */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                    Sanad Dugsiyeedka (Year) *
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Academic Year *
                   </label>
                   <select
                     value={selectedYearId}
@@ -506,7 +505,7 @@ export function TeacherConductPage() {
                       setSelectedYearId(e.target.value);
                       setSelectedEnrollmentId("");
                     }}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-indigo-500 focus:outline-none"
                   >
                     {availableYears.map((yr) => (
                       <option key={yr.id} value={yr.id}>
@@ -516,9 +515,9 @@ export function TeacherConductPage() {
                   </select>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                    Fasalka / Form (Class) *
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Class / Form *
                   </label>
                   <select
                     value={selectedClassLabel}
@@ -526,7 +525,7 @@ export function TeacherConductPage() {
                       setSelectedClassLabel(e.target.value);
                       setSelectedEnrollmentId("");
                     }}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-indigo-500 focus:outline-none"
                   >
                     {availableClasses.map((cls) => (
                       <option key={cls} value={cls}>
@@ -536,9 +535,9 @@ export function TeacherConductPage() {
                   </select>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                    Qaybta (Section) *
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Section *
                   </label>
                   <select
                     value={selectedSectionId}
@@ -546,7 +545,7 @@ export function TeacherConductPage() {
                       setSelectedSectionId(e.target.value);
                       setSelectedEnrollmentId("");
                     }}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-indigo-500 focus:outline-none"
                   >
                     {availableSections.map((sec) => (
                       <option key={sec.id} value={sec.id}>
@@ -558,19 +557,19 @@ export function TeacherConductPage() {
               </div>
 
               {/* Student Picker */}
-              <div className="space-y-1.5 pt-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between">
-                  <span>Dooro Ardayga (Select Student) *</span>
+              <div className="space-y-1 pt-1">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between">
+                  <span>Select Student *</span>
                   <span className="text-indigo-600 font-normal">
-                    {filteredStudents.length} arday ayaa laga helay qaybtaan
+                    {filteredStudents.length} students enrolled in this section
                   </span>
                 </label>
                 <select
                   value={selectedEnrollmentId}
                   onChange={(e) => setSelectedEnrollmentId(e.target.value)}
-                  className="w-full rounded-2xl border-2 border-indigo-200 bg-white px-4 py-3 text-base font-bold text-slate-900 shadow-sm focus:border-indigo-600 focus:outline-none"
+                  className="w-full rounded-xl border-2 border-indigo-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-900 shadow-2xs focus:border-indigo-600 focus:outline-none"
                 >
-                  <option value="">-- Guji halkan si aad ardayga u doorato --</option>
+                  <option value="">-- Click to choose student --</option>
                   {filteredStudents.map((st) => (
                     <option key={st.enrollmentId} value={st.enrollmentId}>
                       {st.name} — (ID: {st.permanentId} · Roll #{st.rollNumber})
@@ -581,90 +580,83 @@ export function TeacherConductPage() {
 
               {/* Selected Student Confirmation Card */}
               {selectedStudentObj && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl bg-white p-4 border border-indigo-200 shadow-sm">
-                  <div className="flex items-center gap-3.5">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-indigo-600 to-indigo-700 text-white font-extrabold text-base shadow-md shadow-indigo-500/20">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-white p-3.5 border border-indigo-200 shadow-2xs">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-2xs">
                       {selectedStudentObj.name.slice(0, 2).toUpperCase()}
                     </div>
                     <div>
-                      <div className="text-base font-bold text-slate-900">{selectedStudentObj.name}</div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-0.5">
-                        <span className="font-mono bg-slate-100 px-2 py-0.5 rounded-md font-semibold text-slate-700">
-                          ID: {selectedStudentObj.permanentId}
-                        </span>
+                      <div className="text-sm font-bold text-slate-900">{selectedStudentObj.name}</div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                        <span>ID: <strong className="font-mono text-slate-700">{selectedStudentObj.permanentId}</strong></span>
                         <span>·</span>
-                        <span>
-                          {selectedStudentObj.classLabel} (Section {selectedStudentObj.sectionName})
-                        </span>
+                        <span>{selectedStudentObj.classLabel} (Sec {selectedStudentObj.sectionName})</span>
                         <span>·</span>
                         <span>Roll #{selectedStudentObj.rollNumber}</span>
                       </div>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 border border-emerald-200 shrink-0">
-                    <Check className="h-4 w-4" />
-                    Ardayga waa la doortay
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/20">
+                    <CheckCircle2 className="h-3 w-3" /> Selected
                   </span>
                 </div>
               )}
             </div>
 
-            {/* TALLAABADA 2: DANBI MISE WANAAG? (MISCONDUCT VS MERIT) */}
-            <div className="rounded-2xl border-2 border-slate-200 bg-white p-5 sm:p-7 space-y-5">
-              <div className="flex items-center gap-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-sm font-extrabold text-white shadow-md shadow-indigo-500/30">
+            {/* STEP 2: INCIDENT NATURE & SEVERITY */}
+            <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-xs font-bold text-white shadow-2xs">
                   2
                 </span>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    Dooro Nooca Warbixinta: Danbi mise Wanaag? (Conduct Classification)
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Incident Classification & Severity
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    Dooro haddii ay tahay khaladaad anshax (Danbi) ama dabeecad wanaagsan iyo abaalmarin (Wanaag)
-                  </p>
+                  <p className="text-xs text-slate-500">Specify whether this report is a merit or a behavioral infraction.</p>
                 </div>
               </div>
 
-              {/* Two Big High-Profile Toggle Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Danbi Card */}
+              {/* 2 Big Choice Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Infraction Card */}
                 <button
                   type="button"
                   onClick={() => {
                     setIsPositive(false);
                     setCategory("CLASSROOM_DISRUPTION");
                   }}
-                  className={`relative flex flex-col p-5 rounded-2xl border-2 text-left transition-all ${
+                  className={`relative flex flex-col p-4 rounded-xl border-2 text-left transition ${
                     !isPositive
-                      ? "border-rose-500 bg-rose-50/60 shadow-lg shadow-rose-500/10 ring-4 ring-rose-500/10"
-                      : "border-slate-200 bg-slate-50/40 hover:border-slate-300 hover:bg-slate-50"
+                      ? "border-rose-500 bg-rose-50/50 shadow-2xs ring-2 ring-rose-500/10"
+                      : "border-slate-200 bg-slate-50/40 hover:border-slate-300"
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <div
-                      className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg border ${
                         !isPositive
                           ? "bg-rose-600 text-white border-rose-600"
                           : "bg-white text-slate-400 border-slate-200"
                       }`}
                     >
-                      <AlertTriangle className="h-5 w-5" />
+                      <AlertTriangle className="h-4 w-4" />
                     </div>
                     {!isPositive && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">
-                        <Check className="h-3 w-3" /> La Doortay
+                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                        <Check className="h-2.5 w-2.5" /> Selected
                       </span>
                     )}
                   </div>
-                  <div className="mt-4">
-                    <div className="text-base font-bold text-rose-950">Danbi / Khaldan (Misconduct / Concern)</div>
-                    <p className="text-xs text-rose-800/80 mt-1 leading-relaxed">
-                      Qalalaase fasalka dhexdiisa ah, daahid soo noqnoqotay, maqnaansho, khilaaf/dagaal, khiyaano imtixaan, ama anshax-xumo.
+                  <div className="mt-3">
+                    <div className="text-sm font-bold text-rose-950">Behavioral Incident / Infraction</div>
+                    <p className="text-xs text-rose-800/80 mt-0.5 leading-relaxed">
+                      Disruptions, repeated lateness, dishonesty, peer conflict, or welfare concerns.
                     </p>
                   </div>
                 </button>
 
-                {/* Wanaag Card */}
+                {/* Merit Card */}
                 <button
                   type="button"
                   onClick={() => {
@@ -672,69 +664,69 @@ export function TeacherConductPage() {
                     setCategory("POSITIVE_CONDUCT");
                     setSeverity("LOW");
                   }}
-                  className={`relative flex flex-col p-5 rounded-2xl border-2 text-left transition-all ${
+                  className={`relative flex flex-col p-4 rounded-xl border-2 text-left transition ${
                     isPositive
-                      ? "border-emerald-500 bg-emerald-50/60 shadow-lg shadow-emerald-500/10 ring-4 ring-emerald-500/10"
-                      : "border-slate-200 bg-slate-50/40 hover:border-slate-300 hover:bg-slate-50"
+                      ? "border-emerald-500 bg-emerald-50/50 shadow-2xs ring-2 ring-emerald-500/10"
+                      : "border-slate-200 bg-slate-50/40 hover:border-slate-300"
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <div
-                      className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg border ${
                         isPositive
                           ? "bg-emerald-600 text-white border-emerald-600"
                           : "bg-white text-slate-400 border-slate-200"
                       }`}
                     >
-                      <Sparkles className="h-5 w-5" />
+                      <Sparkles className="h-4 w-4" />
                     </div>
                     {isPositive && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">
-                        <Check className="h-3 w-3" /> La Doortay
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                        <Check className="h-2.5 w-2.5" /> Selected
                       </span>
                     )}
                   </div>
-                  <div className="mt-4">
-                    <div className="text-base font-bold text-emerald-950">Wanaag & Abaalmarin (Positive Conduct / Merit)</div>
-                    <p className="text-xs text-emerald-800/80 mt-1 leading-relaxed">
-                      Dabeecad iyo akhlaaq wanaagsan, kaalmo ardayda kale la siiyey, dadaal waxbarasho, ama hoggaamin togan.
+                  <div className="mt-3">
+                    <div className="text-sm font-bold text-emerald-950">Positive Conduct / Merit Recognition</div>
+                    <p className="text-xs text-emerald-800/80 mt-0.5 leading-relaxed">
+                      Exemplary behavior, peer support, diligence, leadership, or community service.
                     </p>
                   </div>
                 </button>
               </div>
 
               {/* Sub-Category Picker & Severity */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Qaybta Gaarka ah (Category) *
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                    Category *
                   </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-indigo-500 focus:outline-none"
                   >
                     {isPositive ? (
-                      <option value="POSITIVE_CONDUCT">Dhaqan Wanaag / Abaalmarin / Hoggaan (Merit)</option>
+                      <option value="POSITIVE_CONDUCT">Merit / Exemplary Conduct / Leadership</option>
                     ) : (
                       <>
-                        <option value="CLASSROOM_DISRUPTION">Qalalaase Fasalka Dhexdiisa ah (Disruption)</option>
-                        <option value="REPEATED_LATENESS">Soo Daahid Soo Noqnoqotay (Repeated Lateness)</option>
-                        <option value="UNEXCUSED_ABSENCE">Maqnaansho Aan Fasax Lahayn (Unexcused Absence)</option>
-                        <option value="PEER_CONFLICT">Khilaaf ama Dagaal Ardayda ah (Peer Conflict)</option>
-                        <option value="ACADEMIC_DISHONESTY">Khiyaano Imtixaan / Qish (Academic Dishonesty)</option>
-                        <option value="PROPERTY_DAMAGE">Waxyeello Hanti Dugsiga ah (Property Damage)</option>
-                        <option value="WELFARE_CONCERN">Xaalad Daryeel ama Caafimaad (Welfare Concern)</option>
-                        <option value="SAFEGUARDING">Badbaadada Degdegga ah (Safeguarding)</option>
-                        <option value="OTHER">Dhacdo Kale (Other Incident)</option>
+                        <option value="CLASSROOM_DISRUPTION">Classroom Disruption</option>
+                        <option value="REPEATED_LATENESS">Repeated Lateness</option>
+                        <option value="UNEXCUSED_ABSENCE">Unexcused Absence</option>
+                        <option value="PEER_CONFLICT">Peer Conflict / Fight</option>
+                        <option value="ACADEMIC_DISHONESTY">Academic Dishonesty / Cheating</option>
+                        <option value="PROPERTY_DAMAGE">School Property Damage</option>
+                        <option value="WELFARE_CONCERN">Student Welfare & Health Concern</option>
+                        <option value="SAFEGUARDING">Immediate Safeguarding Concern</option>
+                        <option value="OTHER">Other Incident</option>
                       </>
                     )}
                   </select>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Culayska Dhacdada (Severity Level)
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                    Severity Level
                   </label>
                   <div className="grid grid-cols-4 gap-1.5">
                     {(["LOW", "MEDIUM", "HIGH", "URGENT"] as const).map((sev) => (
@@ -742,13 +734,15 @@ export function TeacherConductPage() {
                         key={sev}
                         type="button"
                         onClick={() => setSeverity(sev)}
-                        className={`rounded-xl py-2.5 text-xs font-extrabold border transition ${
+                        className={`rounded-xl py-2 text-xs font-bold border transition ${
                           severity === sev
                             ? sev === "URGENT"
-                              ? "bg-rose-600 text-white border-rose-600 shadow-md shadow-rose-600/20"
+                              ? "bg-rose-600 text-white border-rose-600 shadow-2xs"
                               : sev === "HIGH"
-                              ? "bg-orange-500 text-white border-orange-500 shadow-md shadow-orange-500/20"
-                              : "bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-600/20"
+                              ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
+                              : sev === "MEDIUM"
+                              ? "bg-amber-500 text-white border-amber-500 shadow-2xs"
+                              : "bg-indigo-600 text-white border-indigo-600 shadow-2xs"
                             : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                         }`}
                       >
@@ -760,160 +754,167 @@ export function TeacherConductPage() {
               </div>
             </div>
 
-            {/* TALLAABADA 3: TAARIIKHDA, CINWAANKA & SHARRAXAADDA */}
-            <div className="rounded-2xl border-2 border-slate-200 bg-white p-5 sm:p-7 space-y-5">
-              <div className="flex items-center gap-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-sm font-extrabold text-white shadow-md shadow-indigo-500/30">
+            {/* STEP 3: NARRATIVE, DATE & DETAILS */}
+            <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-xs font-bold text-white shadow-2xs">
                   3
                 </span>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    Taariikhda, Cinwaanka iyo Sharraxaadda (Narrative & Timestamp)
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Incident Statement & Details
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    Taariikhda iyo waqtiga mar walba way la socdaan warbixintan (Strictly tracked)
-                  </p>
+                  <p className="text-xs text-slate-500">Provide an objective, factual record of what took place.</p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-indigo-600" />
-                      Taariikhda & Waqtiga (Date & Time) *
+                      <Calendar className="h-3 w-3 text-indigo-600" />
+                      Date & Time *
                     </span>
-                    <span className="text-[11px] font-semibold text-emerald-600">Mar walba way la socotaa</span>
+                    <span className="text-[10px] font-semibold text-emerald-600">Timestamped</span>
                   </label>
                   <input
                     type="datetime-local"
                     value={incidentDate}
                     onChange={(e) => setIncidentDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 shadow-2xs focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                    Goobta ay ka Dhacday (Location - Optional)
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                    <MapPin className="h-3 w-3 text-slate-400" />
+                    Location (Optional)
                   </label>
                   <input
                     type="text"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder="e.g. Fasalka 3B, Barxadda ciyaarta, Maktabadda"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none"
+                    placeholder="e.g. Classroom 3B, Library, Sports Field"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 shadow-2xs focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Cinwaanka Warbixinta (Report Title) *
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                  Report Title *
                 </label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Ardayga oo si joogto ah u soo daaha fasalka subaxdii / Dhaqan wanaag iyo gargaar"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none placeholder:font-normal"
+                  placeholder="e.g. Repeated lesson disruption / Outstanding peer tutoring and support"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-900 shadow-2xs focus:border-indigo-500 focus:outline-none placeholder:font-normal"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between">
-                  <span>Sharraxaad Xaqiiqo ah (Factual Description / Sharrax) *</span>
-                  <span className="text-xs text-slate-400 font-normal">{description.length} xaraf</span>
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between">
+                  <span>Factual Description *</span>
+                  <span className="text-[11px] text-slate-400 font-normal">{description.length} characters</span>
                 </label>
                 <textarea
                   rows={4}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Qor xaqiiqada dhabta ah ee dhacday, ardayda kale ee goobjoogga ahaa, iyo hadalladii la is dhaafsaday si dhexdhexaad ah oo cad."
-                  className="w-full rounded-xl border border-slate-200 bg-white p-3.5 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none leading-relaxed"
+                  placeholder="Record factual observations objectively, including who was present, chronological events, and any direct quotes."
+                  className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-900 shadow-2xs focus:border-indigo-500 focus:outline-none leading-relaxed"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Tallaabadii aad Adigu Qaadday (Actions Already Taken - Optional)
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                  Immediate Teacher Actions Taken (Optional)
                 </label>
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
                   value={actionsTaken}
                   onChange={(e) => setActionsTaken(e.target.value)}
-                  placeholder="e.g. Digniin afka ah ayaan siiyey, fadhiga ayaan ka beddelay, ardayda kale ayaan ka dhex saaray"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                  <Paperclip className="h-3.5 w-3.5 text-slate-400" />
-                  Ku Lifaaq Sawir ama Dukumiinti (Attachment - Optional)
-                </label>
-                <input
-                  type="file"
-                  onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
-                  className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
+                  placeholder="e.g. Verbal warning given, student moved to front row, or commended in front of class."
+                  className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-900 shadow-2xs focus:border-indigo-500 focus:outline-none"
                 />
               </div>
             </div>
 
-            {/* CONFIDENTIALITY REASSURANCE BANNER */}
-            <div className="rounded-2xl border-2 border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-5 text-blue-950 flex items-start gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md shadow-blue-500/20">
-                <ShieldCheck className="h-5 w-5" />
+            {/* STEP 4: ATTACHMENT & SUBMISSION */}
+            <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-xs font-bold text-white shadow-2xs">
+                  4
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Supporting Documents & Submission
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Attach optional evidence or photos before submitting to School Administration.
+                  </p>
+                </div>
               </div>
-              <div className="space-y-1 text-xs">
-                <h4 className="font-bold text-sm text-blue-950">Xeerka Qarsoodiga Macallinka (Confidentiality Guaranteed)</h4>
-                <p className="text-blue-900 leading-relaxed">
-                  Warbixintan waxay si toos ah oo sir ah ugu dhacaysaa <strong>Maamulka Dugsiga (School Administration)</strong>.
-                  Adminka ayaa marka hore furi doona, taaban doona <em>"Accept / Approve"</em>, kaddibna go'aamin doona
-                  haddii uu la wadaagayo waalidka, ardayga ama uu u haynayo kayd ahaan (history).
-                  <strong> Ardayga iyo waalidku ma arki karaan magacaaga macallin ahaan.</strong>
-                </p>
+
+              {/* File Attachment */}
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <Paperclip className="h-4 w-4 text-slate-400" />
+                    <div>
+                      <div className="text-xs font-bold text-slate-800">
+                        {attachmentFile ? attachmentFile.name : "Optional Evidence / Photo"}
+                      </div>
+                      <div className="text-[10px] text-slate-400">PDF, JPG, PNG up to 10MB</div>
+                    </div>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition">
+                    <Upload className="h-3.5 w-3.5 text-indigo-600" />
+                    <span>{attachmentFile ? "Replace File" : "Choose File"}</span>
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept=".pdf,.png,.jpg,.jpeg,.webp"
+                      onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
+                    />
+                  </label>
+                </div>
               </div>
-            </div>
 
-            {/* SUBMIT ACTIONS */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-slate-200">
-              <button
-                type="button"
-                onClick={() => setViewMode("LIST")}
-                className="rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 transition"
-              >
-                Ka Noqo (Cancel)
-              </button>
+              {/* Confidentiality Reminder */}
+              <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 border border-slate-100">
+                <Lock className="h-4 w-4 text-indigo-600 shrink-0" />
+                <span>
+                  <strong>Strict Confidentiality:</strong> Reports are visible exclusively to School Administration. Your identity is protected.
+                </span>
+              </div>
 
-              <div className="flex items-center gap-3">
+              {/* Submit Buttons */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("LIST")}
+                  className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-700 transition"
+                >
+                  Cancel
+                </button>
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => handleSubmit(true)}
-                  className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition"
+                  className="rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 px-4 py-2.5 text-xs font-bold text-indigo-700 transition"
                 >
-                  Qabyo u Dhig (Save Draft)
+                  Save as Draft
                 </button>
-
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => handleSubmit(false)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 transition transform hover:-translate-y-0.5 disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-5 py-2.5 text-xs font-bold text-white shadow-2xs transition disabled:opacity-50"
                 >
-                  {submitting ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 animate-spin" />
-                      <span>Gudbinayaa...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-4 w-4" />
-                      <span>U Gudbi Maamulka (Submit to Admin)</span>
-                    </>
-                  )}
+                  <Send className="h-3.5 w-3.5" />
+                  <span>{submitting ? "Submitting..." : "Submit to Administration"}</span>
                 </button>
               </div>
             </div>
@@ -921,65 +922,71 @@ export function TeacherConductPage() {
         </div>
       )}
 
-      {/* VIEW MODE 2: REPORTS LIST */}
+      {/* VIEW MODE 2: REPORTS LIST (Soft UI) */}
       {viewMode === "LIST" && (
         <div className="space-y-4">
-          {/* Search & Filter Bar */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          {/* Filter Bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { id: "ALL", label: "All" },
+                { id: "DRAFT", label: "Drafts" },
+                { id: "SUBMITTED", label: "Submitted" },
+                { id: "UNDER_REVIEW", label: "Under Review" },
+                { id: "ACTION_REQUIRED", label: "Action Required" },
+                { id: "RESOLVED", label: "Resolved" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                    statusFilter === tab.id
+                      ? "bg-indigo-600 text-white shadow-2xs"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative min-w-[220px]">
+              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Raadi magaca ardayga, lambarka warbixinta (CR-...), ama cinwaanka..."
-                className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm focus:border-indigo-500 focus:outline-none"
+                placeholder="Search report, student, or ID..."
+                className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-3 text-xs text-slate-800 outline-none focus:bg-white focus:border-indigo-500"
               />
-            </div>
-
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-              <Filter className="h-4 w-4 text-slate-400 shrink-0" />
-              {["ALL", "SUBMITTED", "UNDER_REVIEW", "ACTION_REQUIRED", "RESOLVED", "DRAFT"].map((status) => (
-                <button
-                  key={status}
-                  onClick={() => setStatusFilter(status)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition shrink-0 ${
-                    statusFilter === status
-                      ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {status === "ALL" ? "Dhammaan (All)" : statusStyles[status]?.label || status}
-                </button>
-              ))}
             </div>
           </div>
 
-          {/* List Content */}
+          {/* Reports Grid / List */}
           {loading ? (
-            <div className="flex h-64 items-center justify-center rounded-3xl border border-slate-200 bg-white">
-              <RefreshCw className="h-7 w-7 animate-spin text-indigo-600" />
-            </div>
+            <div className="py-12 text-center text-xs text-slate-500">Loading conduct reports...</div>
           ) : filteredReports.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center">
-              <FileText className="mx-auto h-10 w-10 text-slate-300" />
-              <h3 className="mt-3 text-base font-bold text-slate-800">Wax warbixin ah lama helin</h3>
-              <p className="mt-1 text-sm text-slate-500 max-w-md mx-auto">
-                Weli ma aadan qorin wax warbixin ah ama shaandhada aad dooratay ma lahan wax u dhigma.
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center shadow-2xs">
+              <ShieldCheck className="mx-auto h-8 w-8 text-slate-300" />
+              <h3 className="mt-2 text-sm font-bold text-slate-800">No conduct reports found</h3>
+              <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
+                No incidents or merits matching your current filter. Use the button below to draft a new report.
               </p>
               <button
+                type="button"
                 onClick={() => {
                   resetForm();
                   setViewMode("CREATE");
                 }}
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-700 transition"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-xs font-bold text-white shadow-2xs transition"
               >
-                <Plus className="h-4 w-4" />
-                Qor Warbixin Cusub Hadda
+                <Plus className="h-3.5 w-3.5" />
+                <span>Create New Report</span>
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3">
+            <div className="grid grid-cols-1 gap-2.5">
               {filteredReports.map((item) => {
                 const cat = categoryLabels[item.category] || categoryLabels.OTHER;
                 const CategoryIcon = cat.icon;
@@ -987,78 +994,76 @@ export function TeacherConductPage() {
                 const sevStyle = severityStyles[item.severity] || severityStyles.LOW;
 
                 return (
-                  <div
+                  <article
                     key={item.id}
                     onClick={() => openDetail(item.id)}
-                    className="group relative flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm transition hover:border-indigo-300 hover:shadow-md cursor-pointer sm:flex-row sm:items-center gap-4"
+                    className="group relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs hover:border-indigo-300 hover:shadow-xs transition duration-200 cursor-pointer"
                   >
-                    <div className="flex items-start gap-4">
+                    <div className="flex items-start gap-3.5">
                       <div
-                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border ${
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
                           item.isPositive
-                            ? "bg-emerald-50 text-emerald-600 border-emerald-200 shadow-sm"
+                            ? "bg-emerald-50 text-emerald-600 border-emerald-200"
                             : item.severity === "URGENT"
-                            ? "bg-rose-50 text-rose-600 border-rose-200 shadow-sm"
+                            ? "bg-rose-50 text-rose-600 border-rose-200"
                             : "bg-slate-50 text-slate-600 border-slate-200"
                         }`}
                       >
-                        <CategoryIcon className="h-6 w-6" />
+                        <CategoryIcon className="h-5 w-5" />
                       </div>
 
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">
+                          <span className="font-mono text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">
                             {item.reportNumber}
                           </span>
-                          <span className="font-bold text-slate-900 text-sm sm:text-base">{item.studentName}</span>
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600 font-semibold">
+                          <span className="font-bold text-slate-900 text-sm">{item.studentName}</span>
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 font-medium">
                             {item.classLabel} · Section {item.sectionName}
                           </span>
                           {item.isPositive ? (
-                            <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 flex items-center gap-1">
-                              <Sparkles className="h-3 w-3" /> Wanaag
+                            <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-600/20 flex items-center gap-1">
+                              <Sparkles className="h-3 w-3" /> Merit
                             </span>
                           ) : (
-                            <span className="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">
-                              Danbi / Incident
+                            <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 ring-1 ring-rose-600/20">
+                              Infraction
                             </span>
                           )}
                         </div>
 
-                        <h4 className="text-sm font-semibold text-slate-800 line-clamp-1">{item.title}</h4>
+                        <h4 className="text-xs font-semibold text-slate-800 line-clamp-1">{item.title}</h4>
 
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
                           <span className="flex items-center gap-1 font-medium text-slate-600">
-                            <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                            <Calendar className="h-3 w-3 text-slate-400" />
                             {new Date(item.incidentDate).toLocaleString()}
                           </span>
                           {item.location && (
                             <span className="flex items-center gap-1">
-                              <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                              <MapPin className="h-3 w-3 text-slate-400" />
                               {item.location}
                             </span>
                           )}
-                          <span className="inline-flex items-center gap-1 text-indigo-700 font-semibold bg-indigo-50/70 px-2 py-0.5 rounded">
+                          <span className="inline-flex items-center gap-1 text-indigo-700 font-semibold bg-indigo-50 px-2 py-0.5 rounded">
                             <Lock className="h-3 w-3" />
-                            Gacanta Maamulka
+                            Admin Confidential
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t border-slate-100 sm:border-0">
-                      <div className="flex items-center gap-2">
-                        <span className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold ${statusStyle.badge}`}>
-                          <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
-                          {statusStyle.label}
-                        </span>
-                        <span className={`rounded-xl border px-2.5 py-1 text-xs font-semibold ${sevStyle.badge}`}>
-                          {sevStyle.label}
-                        </span>
-                      </div>
-                      <ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-indigo-600 transition" />
+                    <div className="flex items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t border-slate-100 sm:border-0 shrink-0">
+                      <span className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${statusStyle.badge}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
+                        {statusStyle.label}
+                      </span>
+                      <span className={`rounded-lg border px-2 py-1 text-[11px] font-semibold ${sevStyle.badge}`}>
+                        {sevStyle.label}
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-indigo-600 transition" />
                     </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>
@@ -1066,48 +1071,49 @@ export function TeacherConductPage() {
         </div>
       )}
 
-      {/* DETAIL DRAWER */}
+      {/* DETAIL DRAWER / MODAL */}
       {selectedReportId && detail && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="h-full w-full max-w-xl bg-white shadow-2xl flex flex-col overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="h-full w-full max-w-lg bg-white shadow-2xl flex flex-col overflow-y-auto">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 p-5 bg-slate-50/60">
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-sm font-bold text-slate-700">{detail.reportNumber}</span>
-                <span className={`rounded-xl border px-3 py-1 text-xs font-bold ${statusStyles[detail.status]?.badge}`}>
+            <div className="flex items-center justify-between border-b border-slate-100 p-4 bg-slate-50/70">
+              <div className="flex items-center gap-2.5">
+                <span className="font-mono text-xs font-bold text-slate-700">{detail.reportNumber}</span>
+                <span className={`rounded-lg border px-2.5 py-0.5 text-xs font-bold ${statusStyles[detail.status]?.badge}`}>
                   {statusStyles[detail.status]?.label || detail.status}
                 </span>
                 {detail.isPositive ? (
-                  <span className="rounded-lg bg-emerald-100 border border-emerald-200 px-2 py-0.5 text-xs font-bold text-emerald-800">
-                    Wanaag
+                  <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    Merit
                   </span>
                 ) : (
-                  <span className="rounded-lg bg-rose-100 border border-rose-200 px-2 py-0.5 text-xs font-bold text-rose-800">
-                    Danbi
+                  <span className="rounded-lg bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+                    Infraction
                   </span>
                 )}
               </div>
               <button
+                type="button"
                 onClick={() => {
                   setSelectedReportId(null);
                   setDetail(null);
                 }}
-                className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Body */}
-            <div className="p-6 space-y-6 flex-1">
+            <div className="p-5 space-y-5 flex-1">
               {/* Student Header */}
-              <div className="flex items-center gap-4 rounded-2xl bg-indigo-50/40 p-4 border border-indigo-100">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white font-bold text-lg shadow-sm">
+              <div className="flex items-center gap-3 rounded-xl bg-indigo-50/40 p-3.5 border border-indigo-100">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white font-bold text-sm shadow-2xs">
                   {detail.student.name.slice(0, 2).toUpperCase()}
                 </div>
                 <div>
-                  <h4 className="text-base font-bold text-slate-900">{detail.student.name}</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <h4 className="text-sm font-bold text-slate-900">{detail.student.name}</h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
                     Permanent ID: <span className="font-mono font-semibold text-slate-700">{detail.student.permanentId}</span> ·{" "}
                     {detail.enrollment.classLabel} (Section {detail.enrollment.sectionName})
                   </p>
@@ -1115,47 +1121,47 @@ export function TeacherConductPage() {
               </div>
 
               {/* Confidentiality reminder */}
-              <div className="flex items-center gap-2 rounded-xl bg-slate-100 p-3 text-xs text-slate-600 border border-slate-200">
-                <Lock className="h-4 w-4 text-slate-500 shrink-0" />
+              <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-2.5 text-xs text-slate-600 border border-slate-100">
+                <Lock className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
                 <span>
-                  Warbixintan waxay toos u gaartay <strong>Maamulka Dugsiga</strong>. Magacaaga looma sheegi doono ardayga ama waalidka.
+                  This report is routed securely to <strong>School Administration</strong>.
                 </span>
               </div>
 
               {/* Incident Details */}
-              <div className="rounded-2xl border border-slate-200 p-5 space-y-3.5 bg-white">
+              <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-white">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                    Faahfaahinta Dhacdada
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Incident Statement
                   </span>
-                  <span className={`rounded-xl border px-2.5 py-1 text-xs font-semibold ${severityStyles[detail.severity]?.badge}`}>
+                  <span className={`rounded-lg border px-2 py-0.5 text-[11px] font-semibold ${severityStyles[detail.severity]?.badge}`}>
                     {severityStyles[detail.severity]?.label}
                   </span>
                 </div>
 
-                <h3 className="text-lg font-bold text-slate-900 leading-snug">{detail.title}</h3>
+                <h3 className="text-sm font-bold text-slate-900 leading-snug">{detail.title}</h3>
 
-                <div className="flex flex-wrap gap-4 text-xs text-slate-500 pt-1">
-                  <span className="flex items-center gap-1.5 font-semibold text-slate-700">
-                    <Calendar className="h-3.5 w-3.5 text-indigo-600" />
+                <div className="flex flex-wrap gap-3 text-xs text-slate-500 pt-0.5">
+                  <span className="flex items-center gap-1 font-semibold text-slate-700">
+                    <Calendar className="h-3 w-3 text-indigo-600" />
                     {new Date(detail.incidentDate).toLocaleString()}
                   </span>
                   {detail.location && (
-                    <span className="flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                    <span className="flex items-center gap-1">
+                      <MapPin className="h-3 w-3 text-slate-400" />
                       {detail.location}
                     </span>
                   )}
                 </div>
 
-                <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-800 leading-relaxed whitespace-pre-wrap border border-slate-100">
+                <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-800 leading-relaxed whitespace-pre-wrap border border-slate-100">
                   {detail.description}
                 </div>
 
                 {detail.actionsTakenByTeacher && (
-                  <div className="pt-2">
-                    <h5 className="text-xs font-bold text-slate-700 mb-1">Tallaabadii aad adigu qaadday:</h5>
-                    <p className="text-xs text-slate-600 bg-amber-50/60 p-3 rounded-xl border border-amber-200">
+                  <div className="pt-1">
+                    <h5 className="text-[11px] font-bold text-slate-700 mb-1">Actions Taken by Teacher:</h5>
+                    <p className="text-xs text-slate-600 bg-amber-50/60 p-2.5 rounded-xl border border-amber-200">
                       {detail.actionsTakenByTeacher}
                     </p>
                   </div>
@@ -1163,17 +1169,17 @@ export function TeacherConductPage() {
               </div>
 
               {/* Actions & Administration Timeline */}
-              <div className="space-y-3">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                  Taariikhda Tallaabooyinka Maamulka
+              <div className="space-y-2.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Administrative Timeline
                 </span>
                 {detail.actions.length === 0 ? (
-                  <p className="text-xs text-slate-400 italic">Weli maamulku tallaabo kama qaadin warbixintan.</p>
+                  <p className="text-xs text-slate-400 italic">No administrative actions logged yet.</p>
                 ) : (
-                  <div className="space-y-3 border-l-2 border-indigo-200 pl-4 ml-2">
+                  <div className="space-y-2.5 border-l-2 border-indigo-200 pl-3 ml-1.5">
                     {detail.actions.map((act) => (
                       <div key={act.id} className="relative text-xs space-y-0.5">
-                        <div className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-indigo-600 border-2 border-white" />
+                        <div className="absolute -left-[17px] top-1 h-2 w-2 rounded-full bg-indigo-600 border-2 border-white" />
                         <div className="font-bold text-slate-800">{act.actionType.replace("_", " ")}</div>
                         <div className="text-slate-600">{act.comment}</div>
                         <div className="text-[10px] text-slate-400">
