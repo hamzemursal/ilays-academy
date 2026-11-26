@@ -1,0 +1,3319 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  Activity,
+  ArrowLeftRight,
+  Award,
+  BadgeCheck,
+  BarChart2,
+  BarChart3,
+  Bell,
+  Building2,
+  BookOpen,
+  Calendar,
+  Camera,
+  Check,
+  CheckSquare,
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  CreditCard,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  MapPin,
+  Megaphone,
+  Menu,
+  MessageSquare,
+  Pencil,
+  Phone,
+  Plus,
+  Search,
+  Settings,
+  School,
+  Shield,
+  Sparkles,
+  Star,
+  Trash2,
+  TrendingUp,
+  Upload,
+  User,
+  UserPlus,
+  Users,
+  UsersRound,
+  Wallet,
+  X,
+  ExternalLink,
+  AlertCircle,
+  ShieldAlert,
+  Briefcase,
+  ShieldCheck,
+  Clock,
+  UserCheck,
+} from "lucide-react";
+import { api, type SessionUser } from "../lib/api";
+import { PasswordLinkDialog } from "../components/PasswordLinkDialog";
+import { AdminAvatar, ImageViewerModal } from "../components/AdminAvatar";
+import { ProfileModal } from "../components/ProfileModal";
+import { TabErrorBoundary } from "../components/TabErrorBoundary";
+import { SuperAdminAlumniTab } from "../components/SuperAdminAlumniTab";
+import {
+  SuperAdminStaffPositionsTab,
+  SuperAdminPositionRequestsTab,
+  SuperAdminGlobalRegistryTab,
+} from "../components/SuperAdminManagementTabs";
+import {
+  SuperAdminGlobalEmployeesTab,
+  SuperAdminSchoolAdminsTab,
+  SuperAdminAccountantsTab,
+  SuperAdminSalaryContractsTab,
+  SuperAdminPayrollTab,
+  SuperAdminBranchJobTimesTab,
+} from "../components/SuperAdminEmployeeTabs";
+import { formatBranch } from "../lib/branchUtils";
+import {
+  OrganizationHeritageEditorModal,
+  type OrganizationHeritage,
+} from "../components/OrganizationHeritageEditor";
+
+const labels: Record<string, string> = {
+  SUPER_ADMIN: "Super Admin",
+  SCHOOL_ADMIN: "School Admin",
+  TEACHER: "Teacher",
+  ACCOUNTANT: "Accountant",
+  STAFF: "Staff",
+  PARENT: "Waalid",
+  STUDENT: "Arday",
+};
+
+type Summary = {
+  organizations: number;
+  schools: number;
+  activeSchools?: number;
+  users: number;
+  students: number;
+  maleStudents: number;
+  femaleStudents: number;
+  teachers: number;
+  staff: number;
+  totalEmployees?: number;
+  schoolAdminsTotal?: number;
+  schoolAdminsAssigned?: number;
+  schoolAdminsUnassigned?: number;
+  parents: number;
+  graduates: number;
+  activeEnrollments: number;
+  pendingTransfers: number;
+  feesCollected: number;
+  feesOutstanding: number;
+  schoolList: Array<{
+    id: string;
+    publicId?: string | null;
+    name: string;
+    code: string;
+    type: string;
+    address: string | null;
+    primaryColor: string;
+    accentColor: string;
+    iconKey: string;
+    isActive: boolean;
+    isDemo: boolean;
+    organization: string;
+    activeEnrollments: number;
+    users: number;
+    teachers: number;
+    staff: number;
+    alumni: number;
+    feesCollected: number;
+    feesOutstanding: number;
+    admin: {
+      id: string;
+      publicId?: string;
+      userId?: string;
+      firstName: string;
+      lastName: string;
+      email: string;
+      phone: string;
+      photoUrl?: string | null;
+    } | null;
+  }>;
+};
+
+type OrgRow = { id: string; name: string; isDemo: boolean; schools: number };
+
+function splitAdminName(firstName: string, lastName: string) {
+  const rest = lastName.trim().split(/\s+/).filter(Boolean);
+  if (rest.length >= 2) return { firstName, middleName: rest[0], lastName: rest.slice(1).join(" ") };
+  return { firstName, middleName: "", lastName: lastName.trim() };
+}
+
+type SchoolDash = {
+  school: { name: string; code: string; type: "PRIMARY_ONLY" | "SECONDARY_ONLY" | "PRIMARY_AND_SECONDARY" };
+  academicYear?: string;
+  students: number;
+  activeEnrollments: number;
+  teachers: number;
+  parents: number;
+  graduates: number;
+  staff: number;
+  fees: { unpaid: number; partial: number; paid: number; collected: number; outstanding: number };
+  pendingTransfers: number;
+  alumni: number;
+  publishedAnnouncements: number;
+  exams: number;
+  attendanceRate: number | null;
+  attendanceToday?: {
+    present: number;
+    absent: number;
+    late: number;
+    onLeave: number;
+    total: number;
+  };
+  recentActivities?: Array<{
+    id: string;
+    type: "ENROLLMENT" | "PAYMENT" | "CONDUCT";
+    title: string;
+    subtitle: string;
+    time: string;
+  }>;
+};
+
+type TeacherDash = {
+  assignmentCount: number;
+  sections: Array<{ id: string; name: string; level: string; year: string }>;
+  subjects: Array<{ id: string; name: string }>;
+  pendingMarks: number;
+  announcements: number;
+};
+
+type AccountantDash = {
+  collected: number;
+  paymentCount: number;
+  outstanding: number;
+  waived: number;
+  unpaid: number;
+  partial: number;
+  recentPayments: Array<{ id: string; receiptNumber: string; amount: number; student: string }>;
+};
+
+type NavIconKey =
+  | "dashboard"
+  | "academic"
+  | "students"
+  | "teachers"
+  | "staff"
+  | "parents"
+  | "announcements"
+  | "attendance"
+  | "exams"
+  | "finance"
+  | "promotion"
+  | "alumni"
+  | "transfers"
+  | "reports"
+  | "audit"
+  | "search"
+  | "subjects"
+  | "children"
+  | "marks"
+  | "profile"
+  | "settings"
+  | "schools"
+  | "conduct"
+  | "admins"
+  | "employees"
+  | "accountants"
+  | "payroll"
+  | "about";
+
+type NavItem = { to: string; label: string; icon: NavIconKey; group?: string };
+
+const iconClass = "h-5 w-5 shrink-0";
+const navIcons: Record<NavIconKey, ReactNode> = {
+  dashboard: <LayoutDashboard className={iconClass} />,
+  academic: <BookOpen className={iconClass} />,
+  students: <Users className={iconClass} />,
+  teachers: <UserPlus className={iconClass} />,
+  staff: <ClipboardList className={iconClass} />,
+  parents: <UsersRound className={iconClass} />,
+  announcements: <Megaphone className={iconClass} />,
+  attendance: <BadgeCheck className={iconClass} />,
+  exams: <FileText className={iconClass} />,
+  finance: <Wallet className={iconClass} />,
+  promotion: <GraduationCap className={iconClass} />,
+  alumni: <GraduationCap className={iconClass} />,
+  transfers: <ArrowLeftRight className={iconClass} />,
+  reports: <BarChart3 className={iconClass} />,
+  audit: <Shield className={iconClass} />,
+  search: <Search className={iconClass} />,
+  subjects: <BookOpen className={iconClass} />,
+  children: <Users className={iconClass} />,
+  marks: <Pencil className={iconClass} />,
+  profile: <User className={iconClass} />,
+  settings: <Settings className={iconClass} />,
+  schools: <School className={iconClass} />,
+  about: <Building2 className={iconClass} />,
+  conduct: <ShieldAlert className={iconClass} />,
+  admins: <ShieldCheck className={iconClass} />,
+  employees: <Users className={iconClass} />,
+  accountants: <Wallet className={iconClass} />,
+  payroll: <CreditCard className={iconClass} />,
+};
+
+export function Shell({
+  user,
+  onLogout,
+  onExitSchool,
+  onUserUpdated,
+  title,
+  children,
+}: {
+  user: SessionUser;
+  onLogout: () => void;
+  onExitSchool?: () => void;
+  onUserUpdated?: (user: SessionUser) => void;
+  title: string;
+  children: ReactNode;
+}) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [headerQuery, setHeaderQuery] = useState("");
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [branchDropdownOpen, setBranchDropdownOpen] = useState(false);
+  const branchDropdownRef = useRef<HTMLDivElement>(null);
+  const [staffHasAttendance, setStaffHasAttendance] = useState(false);
+
+  useEffect(() => {
+    if (user.role === "STAFF") {
+      api<{ assignments?: Array<{ responsibility: string }> }>("/api/v1/staff-portal/my-profile")
+        .then((res) => {
+          const hasAtt = Array.isArray(res?.assignments) && res.assignments.some((a) => a.responsibility === "ATTENDANCE");
+          setStaffHasAttendance(hasAtt);
+        })
+        .catch(() => setStaffHasAttendance(false));
+    } else {
+      setStaffHasAttendance(false);
+    }
+  }, [user.role, user.id]);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setProfileDropdownOpen(false);
+      }
+      if (branchDropdownRef.current && !branchDropdownRef.current.contains(event.target as Node)) {
+        setBranchDropdownOpen(false);
+      }
+    }
+    if (profileDropdownOpen || branchDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [profileDropdownOpen, branchDropdownOpen]);
+
+  async function handleSwitchBranch(targetSchoolId: string) {
+    if (!user.school || targetSchoolId === user.school.id) {
+      setBranchDropdownOpen(false);
+      return;
+    }
+    try {
+      await api("/api/v1/school/switch-branch", {
+        method: "POST",
+        body: JSON.stringify({ schoolId: targetSchoolId }),
+      });
+      window.location.reload();
+    } catch {
+      setBranchDropdownOpen(false);
+    }
+  }
+
+  const links: NavItem[] =
+    user.role === "SCHOOL_ADMIN"
+      ? !user.school
+        ? [
+          { to: "/school/dashboard", label: "Dashboard", icon: "dashboard" },
+          { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },
+        ]
+        : [
+          { to: "/school/dashboard", label: "Dashboard", icon: "dashboard" },
+          { to: "/school/subjects", label: "Subjects", icon: "subjects" },
+          { to: "/school/audit", label: "Audit log", icon: "audit" },
+          { to: "/school/academic-years", label: "Academic years", icon: "academic" },
+          { to: "/school/students", label: "Students", icon: "students" },
+          { to: "/school/parents", label: "Parents", icon: "parents" },
+          { to: "/school/teachers", label: "Teachers", icon: "teachers" },
+          { to: "/school/staff", label: "Staff Members", icon: "staff" },
+          { to: "/school/accountants", label: "Accountants", icon: "accountants" },
+          { to: "/school/attendance", label: "Attendance", icon: "attendance" },
+          { to: "/school/conduct", label: "Conduct & Welfare", icon: "conduct" },
+          { to: "/school/exams", label: "Exams", icon: "exams" },
+          { to: "/school/results", label: "Results", icon: "reports" },
+          { to: "/school/promotion", label: "Promotion", icon: "promotion" },
+          { to: "/school/alumni", label: "Alumni", icon: "alumni" },
+          { to: "/school/transfers", label: "Transfers", icon: "transfers" },
+          { to: "/school/fees", label: "Finance", icon: "finance" },
+          { to: "/school/reports", label: "Reports", icon: "reports" },
+          { to: "/school/announcements", label: "Announcements", icon: "announcements" },
+          { to: "/school/settings", label: "Settings", icon: "settings" },
+          { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },
+        ]
+      : user.role === "TEACHER"
+        ? [
+          { to: "/teacher/dashboard", label: "Dashboard", icon: "dashboard" },
+          { to: "/teacher/profile", label: "My Profile", icon: "profile" },
+          { to: "/teacher/schools", label: "My Schools", icon: "schools" },
+          { to: "/teacher/assignments", label: "My Assignments", icon: "academic" },
+          { to: "/teacher/exams", label: "Exams & Results", icon: "exams" },
+          { to: "/teacher/marks", label: "Marks Entry", icon: "marks" },
+          { to: "/teacher/attendance", label: "Attendance", icon: "attendance" },
+          { to: "/teacher/conduct", label: "Conduct & Welfare", icon: "conduct" },
+          { to: "/teacher/announcements", label: "Announcements", icon: "announcements" },
+          { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },
+        ]
+        : user.role === "PARENT"
+          ? [
+            { to: "/parent/dashboard", label: "Carruurteyda", icon: "children" },
+            { to: "/parent/attendance", label: "Joogitaanka", icon: "attendance" },
+            { to: "/parent/fees", label: "Kharashaadka", icon: "finance" },
+            { to: "/parent/results", label: "Natiijooyinka", icon: "exams" },
+            { to: "/parent/announcements", label: "Ogeysiisyada", icon: "announcements" },
+            { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },
+          ]
+          : user.role === "ACCOUNTANT"
+            ? [
+              { to: "/accountant/dashboard", label: "Dashboard", icon: "dashboard" },
+              { to: "/accountant/fees", label: "Fees", icon: "finance" },
+              { to: "/accountant/profile", label: "Profile", icon: "profile" },
+              { to: "/accountant/announcements", label: "Announcements", icon: "announcements" },
+              { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },
+            ]
+            : user.role === "STAFF"
+              ? ([
+                { to: "/staff/dashboard", label: "Dashboard", icon: "dashboard" },
+                ...(staffHasAttendance ? [{ to: "/staff/attendance", label: "Attendance", icon: "attendance" }] : []),
+                { to: "/staff/profile", label: "Profile", icon: "profile" },
+                { to: "/staff/announcements", label: "Announcements", icon: "announcements" },
+                { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },
+              ] as NavItem[])
+              : user.role === "STUDENT"
+                ? [
+                  { to: "/student/dashboard", label: "Xogta & Natiijooyinka", icon: "dashboard" },
+                  { to: "/student/conduct", label: "Anshaxa & Horumarka", icon: "conduct" },
+                  { to: "/student/attendance", label: "Joogitaanka", icon: "attendance" },
+                  { to: "/student/announcements", label: "Ogeysiisyada", icon: "announcements" },
+                  { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },
+                ]
+                : user.role === "SUPER_ADMIN"
+                  ? [
+                    { to: "/superadmin/dashboard", label: "Dashboard", icon: "dashboard", group: "Overview" },
+                    { to: "/superadmin/dashboard?tab=schools", label: "Schools / Branches", icon: "schools", group: "Overview" },
+                    { to: "/superadmin/dashboard?tab=alumni", label: "Alumni & Graduates", icon: "alumni", group: "Overview" },
+                    { to: "/superadmin/parents", label: "Parents", icon: "parents", group: "Overview" },
+                    { to: "/superadmin/dashboard?tab=admins", label: "School Admins", icon: "admins", group: "Staff & Management" },
+                    { to: "/superadmin/dashboard?tab=teachers", label: "Teachers", icon: "teachers", group: "Staff & Management" },
+                    { to: "/superadmin/dashboard?tab=staff", label: "Staff Members", icon: "staff", group: "Staff & Management" },
+                    { to: "/superadmin/dashboard?tab=employees", label: "Global Employees", icon: "employees", group: "Staff & Management" },
+                    { to: "/superadmin/dashboard?tab=accountants", label: "Accountants", icon: "accountants", group: "Staff & Management" },
+                    { to: "/superadmin/dashboard?tab=global_registry", label: "Identity Governance", icon: "employees", group: "Staff & Management" },
+                    { to: "/superadmin/dashboard?tab=salaries", label: "Salary Contracts", icon: "exams", group: "Finance & Operations" },
+                    { to: "/superadmin/dashboard?tab=payroll", label: "Payroll", icon: "payroll", group: "Finance & Operations" },
+                    { to: "/superadmin/dashboard?tab=job_times", label: "Branch Shifts", icon: "attendance", group: "Finance & Operations" },
+                    { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about", group: "Institution" },
+                  ]
+                  : [
+                    { to: "/superadmin/dashboard", label: "Dashboard", icon: "dashboard" },
+                    { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },
+                  ];
+
+  const portalLabel = `${labels[user.role] ?? user.role} Portal`;
+  const announcementTo: Record<string, string> = {
+    SCHOOL_ADMIN: "/school/announcements",
+    TEACHER: "/teacher/announcements",
+    PARENT: "/parent/announcements",
+    ACCOUNTANT: "/accountant/announcements",
+    STAFF: "/staff/announcements",
+    STUDENT: "/student/announcements",
+  };
+  const subtitle =
+    location.pathname === "/about-ilays-academy"
+      ? "Official Institution  History, Leadership, and Educational Excellence."
+      : location.pathname.startsWith("/parent/children/")
+        ? "Maamul macluumaadka ilmahaaga, taariikhda dugsiga, joogitaanka, iyo natiijooyinka."
+        : location.pathname.startsWith("/parent/fees")
+          ? "Hadhaaga lacagta, bixinta, iyo rasiidhada carruurtaada."
+          : location.pathname.startsWith("/parent/attendance")
+            ? "Diiwaanka joogitaanka ardayga ee bille iyo maalinle."
+            : location.pathname.startsWith("/parent/results")
+              ? "Natiijooyinka iyo buundooyinka imtixaannada ee carruurtaada."
+              : location.pathname.startsWith("/parent")
+                ? "La soco joogitaanka maalinlaha ah, natiijooyinka imtixaanka, iyo wararka dugsiga."
+                : location.pathname.startsWith("/teacher/marks")
+                  ? "Choose your school, year, and exam, then open the marksheet for your subject."
+                  : location.pathname.startsWith("/teacher/exams")
+                    ? "Exams created for your classes. You can enter marks, not create the exam."
+                    : location.pathname.startsWith("/teacher/assignments")
+                      ? "Your classes, sections, and subjects at each school."
+                      : location.pathname.startsWith("/teacher/schools")
+                        ? "Schools you are assigned to teach in."
+                        : location.pathname.startsWith("/teacher/profile")
+                          ? "Your teacher record."
+                          : location.pathname.startsWith("/teacher")
+                            ? "Your classes, exams, and marks."
+                            : location.pathname.startsWith("/school/results")
+                              ? "Review submitted marks, approve them, then publish the approved results."
+                              : location.pathname.startsWith("/school/exams")
+                                ? "Choose the year, dates, classes, sections, and subjects. You can edit the exam later."
+                                : location.pathname.startsWith("/school/subjects")
+                                  ? "Every subject offered at this school."
+                                  : location.pathname.startsWith("/school")
+                                    ? "Manage students, staff, academics, and school operations."
+                                    : location.pathname.startsWith("/superadmin")
+                                      ? "Every school in your organization, by division."
+                                      : location.pathname.startsWith("/accountant")
+                                        ? "Track collections, balances, and recent payments."
+                                        : location.pathname.startsWith("/student")
+                                          ? "View Your attendance,  class, published results, and academic year."
+                                          : location.pathname.startsWith("/staff/attendance")
+                                            ? "Class attendance management and daily recording for authorized branch classes."
+                                            : "Your staff workspace.";
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    setMenuOpen(false);
+    setMobileSearchOpen(false);
+  }, [location.pathname]);
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = headerQuery.trim();
+    if (user.role === "SCHOOL_ADMIN" || user.role === "SUPER_ADMIN") {
+      navigate(`/school/search?q=${encodeURIComponent(value)}`);
+      return;
+    }
+    const next = new URLSearchParams(location.search);
+    if (value) next.set("q", value);
+    else next.delete("q");
+    navigate({ pathname: location.pathname, search: next.toString() });
+  }
+
+  const schoolMenu = user.role === "SCHOOL_ADMIN";
+  const hideShellTitle =
+    schoolMenu &&
+    (title === "Parents" ||
+      title === "Students" ||
+      title === "Attendance" ||
+      title === "Student profile" ||
+      title === "Dashboard" ||
+      title === "School dashboard");
+
+  return (
+    <div className="flex h-screen h-[100dvh] w-full overflow-hidden bg-[#f8fafc] text-slate-900">
+      {/* Mobile Drawer Backdrop */}
+      {menuOpen ? (
+        <button
+          className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs md:hidden cursor-pointer"
+          aria-label="Close menu"
+          onClick={() => setMenuOpen(false)}
+        />
+      ) : null}
+
+      {/* 1. FIXED APPLICATION SIDEBAR (Compact Premium 225px) */}
+      <aside
+        className={`${menuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
+          } fixed inset-y-0 left-0 z-50 flex h-full h-[100dvh] w-[225px] shrink-0 flex-col border-r transition-transform duration-200 ease-in-out md:static md:translate-x-0 ${schoolMenu
+            ? "border-[#e2e8f0] bg-white text-slate-700"
+            : "border-slate-800 bg-[#0f172a] text-slate-200"
+          }`}
+      >
+        {/* Top Branding Header - Height 58px */}
+        <div className={`flex h-[58px] shrink-0 items-center justify-between gap-2.5 px-3.5 ${schoolMenu ? "border-b border-[#e2e8f0]" : "border-b border-slate-800"}`}>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img src="/school-logo.svg" alt="" className="h-8 w-8 shrink-0 rounded-full bg-white object-cover shadow-xs" />
+            <div className="min-w-0">
+              <div className={`truncate text-xs font-bold ${schoolMenu ? "text-slate-950" : "text-white"}`}>
+                {user.organizationName || "Ilays Academy"}
+              </div>
+              <div className={`truncate text-[10px] font-medium uppercase tracking-wider ${schoolMenu ? "text-slate-500" : "text-slate-400"}`}>
+                {user.actingFromSuperAdmin
+                  ? "School view"
+                  : user.school?.name
+                    ? `${formatBranch(user.school.name).branchNameSomali} · ${portalLabel}`
+                    : user.role === "PARENT"
+                      ? "Portalka Waalidka"
+                      : user.role === "STUDENT"
+                        ? "Portalka Ardayga"
+                        : portalLabel}
+              </div>
+            </div>
+          </div>
+          {/* Mobile close button */}
+          <button
+            type="button"
+            onClick={() => setMenuOpen(false)}
+            className="grid h-7 w-7 place-items-center rounded-lg text-slate-400 hover:text-slate-600 md:hidden cursor-pointer"
+            aria-label="Close sidebar"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Section title */}
+        <div className={`shrink-0 px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider ${schoolMenu ? "text-slate-400" : "text-slate-500"}`}>
+          {user.role === "PARENT" || user.role === "STUDENT" ? "LIISKA GUUD" : "Main menu"}
+        </div>
+
+        {/* Navigation Items - Compact 34px buttons */}
+        <nav className="flex flex-1 min-h-0 flex-col gap-0.5 overflow-y-auto px-2.5 py-1 custom-scrollbar">
+          {links.map((item, index) => {
+            let isCustomActive = false;
+            if (user.role === "SUPER_ADMIN" && location.pathname === "/superadmin/dashboard") {
+              const currentTab = (new URLSearchParams(location.search).get("tab") || "schools").toLowerCase();
+              if (item.to.includes("tab=")) {
+                const itemTab = new URLSearchParams(item.to.split("?")[1] || "").get("tab")?.toLowerCase();
+                isCustomActive = itemTab === currentTab && location.search.toLowerCase().includes(`tab=${itemTab}`);
+              } else if (item.to === "/superadmin/dashboard") {
+                isCustomActive = !location.search || !location.search.toLowerCase().includes("tab=");
+              }
+            } else if (item.to.includes("?")) {
+              isCustomActive = `${location.pathname}${location.search}` === item.to;
+            } else {
+              isCustomActive = location.pathname === item.to;
+            }
+
+            const showGroup = Boolean(item.group && (index === 0 || links[index - 1]?.group !== item.group));
+
+            return (
+              <div key={item.to} className="flex flex-col">
+                {showGroup && (
+                  <div className={`px-2.5 pt-2.5 pb-1 text-[9px] font-bold uppercase tracking-wider ${schoolMenu ? "text-slate-400" : "text-slate-500"
+                    }`}>
+                    {item.group}
+                  </div>
+                )}
+                <Link
+                  to={item.to}
+                  className={
+                    schoolMenu
+                      ? `flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-xs transition ${isCustomActive
+                        ? "bg-blue-600 font-semibold text-white shadow-xs"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                      }`
+                      : `flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-xs transition ${isCustomActive
+                        ? "bg-blue-600 font-medium text-white shadow-xs shadow-blue-500/25"
+                        : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                      }`
+                  }
+                >
+                  <span className={`transition-opacity shrink-0 ${isCustomActive ? "opacity-100" : "opacity-80"}`}>{navIcons[item.icon]}</span>
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              </div>
+            );
+          })}
+        </nav>
+
+        {/* User Profile & Logout - Compact bottom section */}
+        <div className={`shrink-0 p-2.5 ${schoolMenu ? "border-t border-slate-100 bg-white" : "border-t border-slate-800 bg-[#0f172a]"}`}>
+          <button
+            type="button"
+            onClick={() => setProfileModalOpen(true)}
+            className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-slate-100/80 group cursor-pointer"
+            title="Bedel Profile-kaaga"
+          >
+            <AdminAvatar photoUrl={user.photoUrl} name={`${user.firstName} ${user.lastName}`} role={user.role} size="xs" />
+            <div className="min-w-0 flex-1">
+              <div className={`truncate text-xs font-bold ${schoolMenu ? "text-slate-900 group-hover:text-blue-600" : "text-white"}`}>
+                {user.firstName} {user.lastName}
+              </div>
+              <div className={`truncate text-[10px] font-medium ${schoolMenu ? "text-slate-500" : "text-slate-400"}`}>{user.email}</div>
+            </div>
+          </button>
+          {user.actingFromSuperAdmin && onExitSchool ? (
+            <button className={`mt-2 w-full rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${schoolMenu ? "border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100" : "bg-[#2563eb] text-white hover:bg-blue-500"}`} onClick={onExitSchool}>Back to schools</button>
+          ) : null}
+          <button className={`mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${schoolMenu ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`} onClick={onLogout}>
+            <LogOut className="h-3.5 w-3.5" /> {user.role === "PARENT" || user.role === "STUDENT" ? "Ka bax" : "Log out"}
+          </button>
+        </div>
+      </aside>
+
+      {/* 2. MAIN APPLICATION COLUMN */}
+      <section className="flex flex-1 flex-col h-full h-[100dvh] min-w-0 overflow-hidden">
+        {/* Top Header - Compact 58px Height */}
+        <header className="shrink-0 z-30 flex h-[58px] items-center justify-between gap-2 sm:gap-3 border-b border-slate-200/90 bg-white/98 px-3 sm:px-4 md:px-5 shadow-2xs backdrop-blur-md">
+          {mobileSearchOpen ? (
+            <div className="flex h-full w-full items-center gap-2 animate-in fade-in duration-150">
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen(false)}
+                className="grid h-8.5 w-8.5 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 cursor-pointer"
+                aria-label="Close search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <form className="relative flex-1" onSubmit={(e) => { submitSearch(e); setMobileSearchOpen(false); }}>
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  autoFocus
+                  value={headerQuery}
+                  onChange={(event) => setHeaderQuery(event.target.value)}
+                  className="h-8.5 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs font-medium text-slate-800 outline-none placeholder:text-slate-400 focus:border-[#2563eb] focus:bg-white"
+                  placeholder={user.role === "PARENT" || user.role === "STUDENT" ? "Raadi arday, macallin, fasal..." : "Search students, teachers, classes..."}
+                />
+              </form>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-2 min-w-0">
+                <button className="grid h-8.5 w-8.5 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-600 md:hidden hover:bg-slate-50 cursor-pointer" aria-label="Open menu" onClick={() => setMenuOpen(true)}>
+                  <Menu className="h-4 w-4" />
+                </button>
+
+                {/* School identity pill (Left) with Multi-Branch Switcher */}
+                {schoolMenu && user.school ? (
+                  <div className="relative" ref={branchDropdownRef}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (["SCHOOL_ADMIN", "ACCOUNTANT"].includes(user.role) && user.assignedBranches && user.assignedBranches.length > 1) {
+                          setBranchDropdownOpen((prev) => !prev);
+                        }
+                      }}
+                      className={`hidden lg:flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-2.5 py-1 shadow-2xs text-left transition ${["SCHOOL_ADMIN", "ACCOUNTANT"].includes(user.role) && user.assignedBranches && user.assignedBranches.length > 1
+                        ? "hover:bg-slate-100/90 cursor-pointer"
+                        : ""
+                        }`}
+                      title={formatBranch(user.school.name, user.organizationName).fullTitleSomali}
+                    >
+                      <div className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-[#2563eb]">
+                        <School className="h-3.5 w-3.5" />
+                      </div>
+                      <div className="leading-tight text-left">
+                        <div className="truncate text-xs font-bold text-slate-900 max-w-[190px]">
+                          {formatBranch(user.school.name).branchNameSomali} ({user.organizationName || "Ilays Academy"})
+                        </div>
+                        <div className="text-[9px] font-medium text-slate-500">Academic Year 2024 - 2025</div>
+                      </div>
+                      {["SCHOOL_ADMIN", "ACCOUNTANT"].includes(user.role) && user.assignedBranches && user.assignedBranches.length > 1 && (
+                        <ChevronDown className="h-3 w-3 text-slate-400 ml-0.5" />
+                      )}
+                    </button>
+
+                    {/* Branch Switcher Dropdown */}
+                    {branchDropdownOpen && user.assignedBranches && user.assignedBranches.length > 1 && (
+                      <div className="absolute left-0 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl z-50 animate-in fade-in zoom-in-95 duration-100">
+                        <div className="px-3 py-2 border-b border-slate-100 mb-1">
+                          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Dooro Laanta (Switch Branch)</p>
+                          <p className="text-xs font-semibold text-slate-700">Dugsiyada aad u xilsaaran tahay</p>
+                        </div>
+                        <div className="space-y-0.5">
+                          {user.assignedBranches.map((b) => {
+                            const isCurrent = b.id === user.school?.id;
+                            return (
+                              <button
+                                key={b.id}
+                                type="button"
+                                onClick={() => handleSwitchBranch(b.id)}
+                                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium transition cursor-pointer ${isCurrent
+                                  ? "bg-blue-50 font-bold text-[#2563eb]"
+                                  : "text-slate-700 hover:bg-slate-50"
+                                  }`}
+                              >
+                                <div className="flex items-center gap-2 truncate">
+                                  <Building2 className={`h-3.5 w-3.5 ${isCurrent ? "text-blue-600" : "text-slate-400"}`} />
+                                  <span className="truncate">{b.name}</span>
+                                </div>
+                                {isCurrent && <Check className="h-4 w-4 shrink-0 text-blue-600" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Search bar in the center - hidden for STAFF & ACCOUNTANT */}
+              {!["STAFF", "ACCOUNTANT"].includes(user.role) ? (
+                <>
+                  {/* Mobile Search Button */}
+                  <button
+                    type="button"
+                    onClick={() => setMobileSearchOpen(true)}
+                    className="grid h-8.5 w-8.5 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-600 sm:hidden hover:bg-slate-50 transition cursor-pointer"
+                    aria-label="Open search bar"
+                  >
+                    <Search className="h-3.5 w-3.5" />
+                  </button>
+
+                  {/* Tablet & Desktop Search Input */}
+                  <form className="relative min-w-0 flex-1 max-w-md mx-2 md:mx-4 hidden sm:block" onSubmit={submitSearch}>
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      ref={searchRef}
+                      value={headerQuery}
+                      onChange={(event) => setHeaderQuery(event.target.value)}
+                      className="h-8.5 w-full rounded-xl border border-slate-200 bg-slate-50/90 pl-9 pr-3.5 text-xs font-medium text-slate-800 outline-none placeholder:text-slate-400 focus:border-[#2563eb] focus:bg-white focus:ring-1 focus:ring-blue-100 transition-all"
+                      placeholder={user.role === "PARENT" || user.role === "STUDENT" ? "Raadi arday, macallin, fasal..." : "Search students, teachers, classes..."}
+                    />
+                  </form>
+                </>
+              ) : (
+                <div className="flex-1" />
+              )}
+
+              {/* Right actions: Notification badge and Profile dropdown */}
+              <div className="flex items-center gap-2 shrink-0">
+                {announcementTo[user.role] ? (
+                  <Link
+                    to={announcementTo[user.role]}
+                    className="relative grid h-8.5 w-8.5 place-items-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                    title="Notifications & Announcements"
+                  >
+                    <Bell className="h-4 w-4" />
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white shadow-xs">
+                      12
+                    </span>
+                  </Link>
+                ) : null}
+
+                {/* Profile Avatar & Name Block (Right Side) */}
+                <div className="relative" ref={dropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setProfileDropdownOpen((prev) => !prev)}
+                    className="flex items-center gap-2 rounded-xl p-1 hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-colors text-left cursor-pointer"
+                    aria-label="User Profile Menu"
+                  >
+                    <AdminAvatar photoUrl={user.photoUrl} name={`${user.firstName} ${user.lastName}`} role={user.role} size="xs" />
+                    <div className="hidden sm:block leading-tight text-left">
+                      <div className="text-xs font-bold text-slate-900">{user.firstName} {user.lastName}</div>
+                      <div className="text-[10px] font-medium text-slate-500">{labels[user.role] ?? user.role}</div>
+                    </div>
+                    <ChevronDown className="h-3 w-3 text-slate-400 hidden sm:block ml-0.5" />
+                  </button>
+
+                  {/* Profile Dropdown Menu */}
+                  {profileDropdownOpen && (
+                    <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl z-50 animate-in fade-in zoom-in-95 duration-100">
+                      <div className="px-3 py-2 border-b border-slate-100 mb-1">
+                        <p className="text-xs font-bold text-slate-900">{user.firstName} {user.lastName}</p>
+                        <p className="text-[10px] text-slate-500 truncate">{user.email}</p>
+                        <span className="mt-1 inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[9px] font-bold text-[#2563eb]">
+                          {labels[user.role] ?? user.role}
+                        </span>
+                      </div>
+
+                      {user.role === "STAFF" || user.role === "ACCOUNTANT" ? (
+                        <Link
+                          to={user.role === "ACCOUNTANT" ? "/accountant/profile" : "/staff/profile"}
+                          onClick={() => setProfileDropdownOpen(false)}
+                          className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#2563eb] transition-colors"
+                        >
+                          <User className="h-3.5 w-3.5 text-slate-400" />
+                          My Profile
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileDropdownOpen(false);
+                            setProfileModalOpen(true);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#2563eb] transition-colors cursor-pointer"
+                        >
+                          <User className="h-3.5 w-3.5 text-slate-400" />
+                          Edit Profile
+                        </button>
+                      )}
+
+                      {user.role === "SCHOOL_ADMIN" && (
+                        <Link
+                          to="/school/settings"
+                          onClick={() => setProfileDropdownOpen(false)}
+                          className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                        >
+                          <Settings className="h-3.5 w-3.5 text-slate-400" />
+                          School Settings
+                        </Link>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileDropdownOpen(false);
+                          onLogout();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors border-t border-slate-100 mt-1 cursor-pointer"
+                      >
+                        <LogOut className="h-3.5 w-3.5 text-rose-500" />
+                        Sign Out
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </header>
+
+        {/* Modal for editing profile & photo */}
+        {profileModalOpen && (
+          <ProfileModal
+            user={user}
+            onClose={() => setProfileModalOpen(false)}
+            onUserUpdated={(updated) => {
+              onUserUpdated?.(updated);
+            }}
+          />
+        )}
+
+        {/* 3. INDEPENDENT SCROLLING MAIN CONTENT AREA */}
+        <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-[#f8fafc] custom-scrollbar">
+          <div className="w-full max-w-[1920px] mx-auto p-3 sm:p-5 lg:p-6 min-h-full flex flex-col justify-between">
+            <div>
+              {hideShellTitle ? null : user.actingFromSuperAdmin && user.school ? (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-100 bg-white px-4 py-3 shadow-sm">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-sky-600">School</p>
+                    <p className="text-xl font-bold text-slate-950">{user.school.name}</p>
+                  </div>
+                  {onExitSchool ? (
+                    <button type="button" className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-sm font-semibold text-sky-800 hover:bg-sky-100 cursor-pointer" onClick={onExitSchool}>Back to schools</button>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="flex items-center gap-1.5 text-xs sm:text-sm text-slate-400">
+                  <span className="font-bold text-slate-700">{user.organizationName || "Ilays Academy"}</span>
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                  <span className="font-semibold text-blue-600">{labels[user.role] ?? user.role}</span>
+                </p>
+              )}
+              {hideShellTitle ? null : (
+                <>
+                  <h1 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-slate-950">{title}</h1>
+                  <p className="mt-1 text-xs text-[#64748b]">{subtitle}</p>
+                </>
+              )}
+              <div className="mt-4">{children}</div>
+            </div>
+          </div>
+        </main>
+      </section>
+    </div>
+  );
+}
+
+export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = (searchParams.get("tab") || "schools").toUpperCase();
+  const normalizedTab = rawTab === "STAFF_POSITIONS" ? "STAFF" : rawTab;
+  const validTabs = [
+    "SCHOOLS",
+    "ALUMNI",
+    "EMPLOYEES",
+    "ADMINS",
+    "TEACHERS",
+    "STAFF",
+    "ACCOUNTANTS",
+    "SALARIES",
+    "PAYROLL",
+    "JOB_TIMES",
+    "POSITION_REQUESTS",
+    "GLOBAL_REGISTRY",
+  ] as const;
+  type SuperTab = (typeof validTabs)[number];
+  const activeSuperTab: SuperTab = validTabs.includes(normalizedTab as any) ? (normalizedTab as SuperTab) : "SCHOOLS";
+
+  function setActiveSuperTab(tab: SuperTab) {
+    setSearchParams({ tab: tab.toLowerCase() });
+  }
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [orgs, setOrgs] = useState<OrgRow[]>([]);
+  const [heritageOrg, setHeritageOrg] = useState<OrganizationHeritage | null>(null);
+  const [heritageModalOpen, setHeritageModalOpen] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [deletedFeedback, setDeletedFeedback] = useState<{ name: string; message: string } | null>(null);
+  const [confirmSchool, setConfirmSchool] = useState<Summary["schoolList"][number] | null>(null);
+  const [deleteSchool, setDeleteSchool] = useState<Summary["schoolList"][number] | null>(null);
+  const [deletePhrase, setDeletePhrase] = useState("");
+  const [inviteLink, setInviteLink] = useState<{ email: string; url: string } | null>(null);
+  const [createSchoolOpen, setCreateSchoolOpen] = useState(false);
+  const [assignAdminOpen, setAssignAdminOpen] = useState(false);
+  const [assignAdminMode, setAssignAdminMode] = useState<"EXISTING" | "NEW">("EXISTING");
+  const [adminSearchQuery, setAdminSearchQuery] = useState("");
+  const [adminFilterTab, setAdminFilterTab] = useState<"UNASSIGNED" | "ALL">("UNASSIGNED");
+  const [existingAdmins, setExistingAdmins] = useState<Array<{
+    id: string;
+    publicId: string;
+    name: string;
+    email: string;
+    phone?: string | null;
+    photoUrl?: string | null;
+    branches: Array<{ schoolId: string; schoolName: string }>;
+  }>>([]);
+  const [selectedExistingAdminId, setSelectedExistingAdminId] = useState("");
+  const [assigningAdminLoading, setAssigningAdminLoading] = useState(false);
+  const [schoolSearch, setSchoolSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [typeFilter, setTypeFilter] = useState("ALL");
+  const [schoolForm, setSchoolForm] = useState({
+    organizationId: "",
+    organizationName: "",
+    name: "",
+    address: "",
+    type: "PRIMARY_AND_SECONDARY",
+    primaryColor: "#4f46e5",
+    accentColor: "#10b981",
+    iconKey: "school",
+  });
+  const [adminForm, setAdminForm] = useState({
+    schoolId: "",
+    firstName: "",
+    middleName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    photoUrl: "",
+    nationalId: "",
+    dateOfBirth: "",
+    description: "",
+  });
+  const [uploadingAdminPhoto, setUploadingAdminPhoto] = useState(false);
+  const [viewingImage, setViewingImage] = useState<{ url?: string | null; title: string; subtitle?: string } | null>(null);
+  const adminPhotoFileRef = useRef<HTMLInputElement>(null);
+
+  async function handleAdminPhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAdminPhoto(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await api<{ ok: boolean; photoUrl: string }>("/api/v1/superadmin/upload-photo", {
+        method: "POST",
+        body: formData,
+      });
+      if (res.photoUrl) {
+        setAdminForm((curr) => ({ ...curr, photoUrl: res.photoUrl }));
+      }
+    } catch {
+      // Fallback: client-side FileReader
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = ev.target?.result as string;
+        if (dataUrl) setAdminForm((curr) => ({ ...curr, photoUrl: dataUrl }));
+      };
+      reader.readAsDataURL(file);
+    } finally {
+      setUploadingAdminPhoto(false);
+    }
+  }
+  const [editSchool, setEditSchool] = useState<Summary["schoolList"][number] | null>(null);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    address: "",
+    type: "PRIMARY_AND_SECONDARY",
+    adminId: "",
+    firstName: "",
+    middleName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+  });
+
+  async function load() {
+    const [summaryRows, orgRows, orgData] = await Promise.all([
+      api<Summary>("/api/v1/dashboard/summary"),
+      api<OrgRow[]>("/api/v1/superadmin/organizations"),
+      api<OrganizationHeritage>("/api/v1/superadmin/organization").catch(() => null),
+    ]);
+    setSummary(summaryRows);
+    setOrgs(orgRows);
+    if (orgData) setHeritageOrg(orgData);
+    setSchoolForm((current) => ({
+      ...current,
+      organizationId: current.organizationId || orgRows[0]?.id || "",
+    }));
+    setAdminForm((current) => ({
+      ...current,
+      schoolId: current.schoolId || summaryRows.schoolList[0]?.id || "",
+    }));
+  }
+
+  useEffect(() => {
+    load().catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not load dashboard."));
+  }, []);
+
+  useEffect(() => {
+    if (!deletedFeedback) return;
+    const timer = setTimeout(() => setDeletedFeedback(null), 6000);
+    return () => clearTimeout(timer);
+  }, [deletedFeedback]);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(""), 6000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  useEffect(() => {
+    if (!error) return;
+    const timer = setTimeout(() => setError(""), 6000);
+    return () => clearTimeout(timer);
+  }, [error]);
+
+  async function confirmToggle() {
+    if (!confirmSchool) return;
+    setError("");
+    try {
+      await api(`/api/v1/superadmin/schools/${confirmSchool.id}/toggle`, { method: "POST" });
+      setConfirmSchool(null);
+      setMessage(confirmSchool.isActive ? `${confirmSchool.name} deactivated.` : `${confirmSchool.name} activated.`);
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Toggle failed.");
+    }
+  }
+
+  async function confirmDeleteSchool() {
+    if (!deleteSchool) return;
+    const targetName = deleteSchool.name;
+    setError("");
+    try {
+      await api(`/api/v1/superadmin/schools/${deleteSchool.id}`, { method: "DELETE" });
+      setDeleteSchool(null);
+      setDeletePhrase("");
+      setDeletedFeedback({ name: targetName, message: `${targetName} deleted.` });
+      setMessage(`${targetName} deleted.`);
+      await load();
+    } catch (caught) {
+      setDeleteSchool(null);
+      setError(caught instanceof Error ? caught.message : "School could not be deleted.");
+    }
+  }
+
+  async function createSchool(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    try {
+      const selectedOrg = orgs.find((org) => org.name === "Ilays Academy" || org.name === "Educationnetwork") ?? orgs[0];
+      const created = await api<{ id: string; name: string }>("/api/v1/superadmin/schools", {
+        method: "POST",
+        body: JSON.stringify({
+          name: schoolForm.name,
+          address: schoolForm.address.trim(),
+          type: schoolForm.type,
+          ...(selectedOrg ? { organizationId: selectedOrg.id } : {}),
+        }),
+      });
+      setSchoolForm((current) => ({
+        ...current,
+        name: "",
+        address: "",
+      }));
+      setCreateSchoolOpen(false);
+      setMessage(`${created.name} created.`);
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not create school.");
+    }
+  }
+
+  async function openAssignAdminModal(schoolId: string) {
+    setAdminForm((current) => ({
+      ...current,
+      schoolId,
+      firstName: "",
+      middleName: "",
+      lastName: "",
+      email: "",
+      phone: "",
+      photoUrl: "",
+      nationalId: "",
+      dateOfBirth: "",
+      description: "",
+    }));
+    setSelectedExistingAdminId("");
+    setAdminSearchQuery("");
+    setAssignAdminMode("EXISTING");
+    setAssignAdminOpen(true);
+    setError("");
+    try {
+      const list = await api<any[]>("/api/v1/superadmin/admins");
+      setExistingAdmins(list);
+      // Prioritize admins with no active branch assignment
+      const unassigned = list.filter((adm: any) => !adm.currentBranch && (!adm.branches || adm.branches.length === 0));
+      setAdminFilterTab(unassigned.length > 0 ? "UNASSIGNED" : "ALL");
+      if (unassigned.length > 0) {
+        setSelectedExistingAdminId(unassigned[0].id);
+      } else {
+        const available = list.filter((adm: any) => !adm.branches?.some((b: any) => b.schoolId === schoolId));
+        if (available.length > 0) setSelectedExistingAdminId(available[0].id);
+      }
+    } catch (caught) {
+      console.error("Could not fetch admins for assignment:", caught);
+    }
+  }
+
+  async function handleAssignExistingAdmin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedExistingAdminId || !adminForm.schoolId) return;
+    setError("");
+    setAssigningAdminLoading(true);
+    try {
+      const res = await api<{ ok: boolean; setPasswordPath?: string; email?: string }>(
+        "/api/v1/superadmin/admins/assign-existing",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            adminId: selectedExistingAdminId,
+            schoolId: adminForm.schoolId,
+          }),
+        }
+      );
+      const chosen = existingAdmins.find((a) => a.id === selectedExistingAdminId);
+      setMessage(`School Admin ${chosen?.publicId || ""} assigned to school successfully.`);
+      setAssignAdminOpen(false);
+      setSelectedExistingAdminId("");
+      if (res.setPasswordPath) {
+        setInviteLink({
+          email: res.email || chosen?.email || "",
+          url: `${window.location.origin}${res.setPasswordPath}`,
+        });
+      }
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not assign admin to school.");
+    } finally {
+      setAssigningAdminLoading(false);
+    }
+  }
+
+  async function assignSchoolAdmin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    try {
+      const invited = await api<{ id: string; setPasswordPath?: string; email: string; publicId: string }>(
+        "/api/v1/superadmin/admins",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            firstName: adminForm.firstName,
+            middleName: adminForm.middleName || null,
+            lastName: adminForm.lastName,
+            email: adminForm.email,
+            phone: adminForm.phone,
+            photoUrl: adminForm.photoUrl || null,
+            nationalId: adminForm.nationalId || null,
+            dateOfBirth: adminForm.dateOfBirth || null,
+            description: adminForm.description || null,
+            schoolId: adminForm.schoolId || null,
+          }),
+        }
+      );
+      if (invited.setPasswordPath) {
+        setInviteLink({ email: invited.email, url: `${window.location.origin}${invited.setPasswordPath}` });
+      }
+      setAdminForm((current) => ({
+        ...current,
+        firstName: "",
+        middleName: "",
+        lastName: "",
+        email: "",
+        phone: "",
+        photoUrl: "",
+        nationalId: "",
+        dateOfBirth: "",
+        description: "",
+      }));
+      setAssignAdminOpen(false);
+      setMessage(`School Admin ${invited.publicId || ""} registered and assigned successfully.`);
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not create admin.");
+    }
+  }
+
+  function openEdit(school: Summary["schoolList"][number]) {
+    const names = school.admin ? splitAdminName(school.admin.firstName, school.admin.lastName) : { firstName: "", middleName: "", lastName: "" };
+    setEditSchool(school);
+    setEditForm({
+      name: school.name,
+      address: school.address ?? "",
+      type: school.type,
+      adminId: school.admin?.id ?? "",
+      firstName: names.firstName,
+      middleName: names.middleName,
+      lastName: names.lastName,
+      email: school.admin?.email ?? "",
+      phone: school.admin?.phone ?? "",
+    });
+    setError("");
+  }
+
+  async function saveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editSchool) return;
+    setError("");
+    try {
+      await api(`/api/v1/superadmin/schools/${editSchool.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name: editForm.name, address: editForm.address, type: editForm.type }),
+      });
+      const adminBody = {
+        firstName: editForm.firstName,
+        middleName: editForm.middleName,
+        lastName: editForm.lastName,
+        email: editForm.email,
+        phone: editForm.phone,
+      };
+      const adminStarted = Object.values(adminBody).some((value) => value.trim());
+      if (editForm.adminId) {
+        await api(`/api/v1/superadmin/schools/${editSchool.id}/admins/${editForm.adminId}`, {
+          method: "PATCH",
+          body: JSON.stringify(adminBody),
+        });
+        setMessage(`${editForm.name} updated.`);
+      } else if (adminStarted) {
+        const invited = await api<{ setPasswordPath: string; email: string }>(`/api/v1/superadmin/schools/${editSchool.id}/admins`, {
+          method: "POST",
+          body: JSON.stringify(adminBody),
+        });
+        setInviteLink({ email: invited.email, url: `${window.location.origin}${invited.setPasswordPath}` });
+        setMessage(`${editForm.name} updated.`);
+      } else {
+        setMessage(`${editForm.name} updated.`);
+      }
+      setEditSchool(null);
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not update school.");
+    }
+  }
+
+  if (error && !summary) return <p className="text-red-600">{error}</p>;
+  if (!summary) return <p className="text-slate-500">Loading schools...</p>;
+
+  const normalizedSearch = schoolSearch.trim().toLowerCase();
+  const visibleSchools = summary.schoolList.filter((school) => {
+    const matchesSearch = !normalizedSearch || school.name.toLowerCase().includes(normalizedSearch) || (school.address ?? "").toLowerCase().includes(normalizedSearch);
+    const matchesStatus = statusFilter === "ALL" || (statusFilter === "ACTIVE" ? school.isActive : !school.isActive);
+    const matchesType =
+      typeFilter === "ALL"
+      || school.type === typeFilter
+      || (typeFilter === "PRIMARY_SUPPORTED" && school.type !== "SECONDARY_ONLY")
+      || (typeFilter === "SECONDARY_SUPPORTED" && school.type !== "PRIMARY_ONLY");
+    return matchesSearch && matchesStatus && matchesType;
+  });
+  const primarySchools = summary.schoolList.filter((school) => school.type !== "SECONDARY_ONLY");
+  const secondarySchools = summary.schoolList.filter((school) => school.type !== "PRIMARY_ONLY");
+  const activeSchools = summary.schoolList.filter((school) => school.isActive).length;
+  const organizationLabel = user?.organizationName || "Ilays Academy";
+  const deleteNameMatches = deleteSchool ? deletePhrase.trim() === deleteSchool.name : false;
+
+  const getSchoolTheme = (type: string) => {
+    switch (type) {
+      case "PRIMARY_ONLY":
+        return {
+          label: "Primary School",
+          badge: "bg-purple-50 text-purple-700 border-purple-200/80",
+          topBar: "from-purple-500 via-indigo-500 to-purple-600",
+          iconBg: "bg-purple-100/90 text-purple-700",
+          hoverBorder: "hover:border-purple-300",
+        };
+      case "SECONDARY_ONLY":
+        return {
+          label: "Secondary School",
+          badge: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+          topBar: "from-emerald-500 via-teal-500 to-emerald-600",
+          iconBg: "bg-emerald-100/90 text-emerald-700",
+          hoverBorder: "hover:border-emerald-300",
+        };
+      default:
+        return {
+          label: "Primary & Secondary",
+          badge: "bg-blue-50 text-blue-700 border-blue-200/80",
+          topBar: "from-blue-600 via-indigo-600 to-cyan-500",
+          iconBg: "bg-blue-100/90 text-blue-700",
+          hoverBorder: "hover:border-blue-300",
+        };
+    }
+  };
+
+  async function deactivateBeforeDelete() {
+    if (!deleteSchool) return;
+    setError("");
+    try {
+      await api(`/api/v1/superadmin/schools/${deleteSchool.id}/toggle`, { method: "POST" });
+      setDeleteSchool({ ...deleteSchool, isActive: false });
+      setDeletePhrase("");
+      setMessage(`${deleteSchool.name} deactivated. Type its name to delete it.`);
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not deactivate school.");
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {activeSuperTab === "SCHOOLS" ? (
+        <>
+          {/* Executive Command Center Banner */}
+          <section className="relative overflow-hidden rounded-2xl border border-indigo-900/40 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-4 sm:p-5 text-white shadow-lg">
+            <div className="pointer-events-none absolute -right-16 -top-16 h-60 w-60 rounded-full bg-indigo-500/15 blur-3xl" />
+            <div className="pointer-events-none absolute right-1/4 -bottom-20 h-52 w-52 rounded-full bg-blue-500/10 blur-3xl" />
+
+            <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0 max-w-2xl">
+                <div className="inline-flex items-center gap-2 rounded-full border border-indigo-400/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-300 backdrop-blur-sm">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400"></span>
+                  </span>
+                  <span>Super Admin Command Center · Centralized Control</span>
+                </div>
+                <h2 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-white">
+                  Welcome back, <span className="text-indigo-400">{user ? `${user.firstName} ${user.lastName}` : "Super Admin"}!</span>
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl">
+                  Centralized command center and institutional oversight across all organization campuses, students, parents, and finances.
+                </p>
+
+                <div className="mt-3 flex flex-wrap gap-2 text-xs font-medium text-slate-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] backdrop-blur-xs border border-white/10">
+                    <GraduationCap className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>{summary.students.toLocaleString()} Total Students</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] backdrop-blur-xs border border-white/10">
+                    <Users className="h-3.5 w-3.5 text-amber-400" />
+                    <span>{summary.parents.toLocaleString()} Parents & Guardians</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSuperTab("ALUMNI")}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] backdrop-blur-xs border border-white/10 transition cursor-pointer"
+                    title="View Alumni Directory"
+                  >
+                    <Award className="h-3.5 w-3.5 text-indigo-400" />
+                    <span>{summary.graduates.toLocaleString()} Alumni & Graduates</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-blue-500/20 transition-all cursor-pointer"
+                  onClick={() => setCreateSchoolOpen(true)}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add new school</span>
+                </button>
+                <a
+                  href="#schools-overview"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/15 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-xs transition-all"
+                >
+                  <span>View schools</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            </div>
+          </section>
+
+          {/* Primary Institutional KPI Metric Cards: Students, Parents, Alumni & Financial Collections */}
+          <div className="grid gap-3 sm:gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+            {/* Total Students */}
+            <article className="group relative overflow-hidden rounded-2xl border border-emerald-100/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:shadow-xs transition-all duration-200">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Total Students</span>
+                <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 group-hover:scale-105 transition-transform">
+                  <GraduationCap className="h-4 w-4" />
+                </div>
+              </div>
+              <p className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-slate-950">{summary.students.toLocaleString()}</p>
+              <div className="mt-1 flex items-center justify-between text-[11px] text-slate-600 font-medium">
+                <span>👦 {summary.maleStudents} Male</span>
+                <span>👧 {summary.femaleStudents} Female</span>
+              </div>
+              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Active Enrollments</span>
+                <span className="font-bold text-emerald-700">{summary.activeEnrollments}</span>
+              </div>
+            </article>
+
+            {/* Parents & Guardians */}
+            <article className="group relative overflow-hidden rounded-2xl border border-amber-100/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:shadow-xs transition-all duration-200">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Parents & Guardians</span>
+                <div className="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-600 group-hover:scale-105 transition-transform">
+                  <Users className="h-4 w-4" />
+                </div>
+              </div>
+              <p className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-slate-950">{summary.parents.toLocaleString()}</p>
+              <div className="mt-1 flex items-center justify-between text-[11px] text-slate-600 font-medium">
+                <span>👨‍👩‍👧 Families</span>
+                <span className="font-bold text-emerald-600">Active</span>
+              </div>
+              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Portal Access</span>
+                <span className="font-bold text-amber-700">{summary.parents} Connected</span>
+              </div>
+            </article>
+
+            {/* Alumni & Graduates */}
+            <article
+              onClick={() => setActiveSuperTab("ALUMNI")}
+              className="group relative overflow-hidden rounded-2xl border border-indigo-100/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:shadow-xs transition-all duration-200 cursor-pointer"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Alumni & Graduates</span>
+                <div className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-50 text-indigo-600 group-hover:scale-105 transition-transform">
+                  <Award className="h-4 w-4" />
+                </div>
+              </div>
+              <p className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-slate-950">{summary.graduates.toLocaleString()}</p>
+              <div className="mt-1 flex items-center justify-between text-[11px] text-slate-600 font-medium">
+                <span>🎓 Graduated</span>
+                <span className="font-bold text-indigo-600">Certified</span>
+              </div>
+              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Directory</span>
+                <span className="font-bold text-indigo-700 flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
+                  View All →
+                </span>
+              </div>
+            </article>
+
+            {/* Tuition Fees & Financial Overview */}
+            <article className="group relative overflow-hidden rounded-2xl border border-blue-100/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:shadow-xs transition-all duration-200">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">Fees & Finance</span>
+                <div className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600 group-hover:scale-105 transition-transform">
+                  <Wallet className="h-4 w-4" />
+                </div>
+              </div>
+              <p className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-slate-950">${summary.feesCollected.toLocaleString()}</p>
+              <div className="mt-1 flex items-center justify-between text-[11px]">
+                <span className="font-bold text-emerald-600">Collected</span>
+                <span className="font-bold text-rose-600">Unpaid: ${summary.feesOutstanding.toLocaleString()}</span>
+              </div>
+              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Collection Rate</span>
+                <span className="font-bold text-blue-700">
+                  {summary.feesCollected + summary.feesOutstanding > 0
+                    ? `${Math.round((summary.feesCollected / (summary.feesCollected + summary.feesOutstanding)) * 100)}%`
+                    : "100%"}
+                </span>
+              </div>
+            </article>
+          </div>
+
+          {/* Secondary Quick Metric Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="rounded-xl border border-slate-200/80 bg-white p-2.5 sm:p-3 shadow-2xs flex items-center gap-2.5">
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
+                <School className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] text-slate-500 font-medium">Campuses</p>
+                <p className="text-sm sm:text-base font-black text-slate-900">{summary.schools} ({activeSchools} Active)</p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200/80 bg-white p-2.5 sm:p-3 shadow-2xs flex items-center gap-2.5">
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-purple-50 text-purple-600">
+                <ArrowLeftRight className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] text-slate-500 font-medium">Transfers</p>
+                <p className="text-sm sm:text-base font-black text-slate-900">{summary.pendingTransfers}</p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200/80 bg-white p-2.5 sm:p-3 shadow-2xs flex items-center gap-2.5">
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600">
+                <User className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] text-slate-500 font-medium">System Users</p>
+                <p className="text-sm sm:text-base font-black text-slate-900">{summary.users}</p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200/80 bg-white p-2.5 sm:p-3 shadow-2xs flex items-center gap-2.5">
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-600">
+                <UsersRound className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] text-slate-500 font-medium">Faculty & Staff</p>
+                <p className="text-sm sm:text-base font-black text-slate-900">{summary.teachers}T · {summary.staff}S</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Schools Directory / Branches Section - Compact Premium UI */}
+          <section id="schools-overview" className="rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 sm:p-4.5 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#1D4ED8] border border-blue-200/70 shadow-2xs">
+                  <Building2 className="h-4.5 w-4.5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">Ilays Academy Branches</h3>
+                    <span className="rounded-full bg-blue-50 border border-blue-200/60 px-2.5 py-0.2 text-[11px] font-bold text-blue-700">
+                      {visibleSchools.length} {visibleSchools.length === 1 ? "Campus" : "Campuses"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Centralized management of institutions, campus principals, faculty, and capacity.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 active:bg-blue-800 px-3 py-1.5 text-xs font-bold text-white shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+                onClick={() => setCreateSchoolOpen(true)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add New Campus</span>
+              </button>
+            </div>
+
+            {/* Quick Network Stat Highlights */}
+            <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Branches</p>
+                <p className="text-sm sm:text-base font-black text-slate-900 mt-0.5">{summary.schoolList.length} Campuses</p>
+              </div>
+              <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Active Operational</p>
+                <p className="text-sm sm:text-base font-black text-emerald-800 mt-0.5">{activeSchools} Campuses</p>
+              </div>
+              <div className="rounded-xl border border-blue-200/80 bg-blue-50/40 p-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Network Students</p>
+                <p className="text-sm sm:text-base font-black text-blue-900 mt-0.5">
+                  {summary.schoolList.reduce((acc, s) => acc + (s.activeEnrollments || 0), 0)} Enrolled
+                </p>
+              </div>
+              <div className="rounded-xl border border-purple-200/80 bg-purple-50/40 p-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-purple-600">Faculty & Staff</p>
+                <p className="text-sm sm:text-base font-black text-purple-900 mt-0.5">
+                  {summary.schoolList.reduce((acc, s) => acc + (s.teachers || 0) + (s.staff || 0), 0)} Members
+                </p>
+              </div>
+            </div>
+
+            {/* Search & Filter Toolbar */}
+            <div className="mt-2.5 grid gap-2 sm:grid-cols-2 xl:grid-cols-[1fr_200px_160px]">
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-1 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-1 focus-within:ring-blue-100 transition-all">
+                <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <input
+                  className="w-full bg-transparent py-0.5 text-xs text-slate-900 placeholder:text-slate-400 outline-none"
+                  placeholder="Search branch name, town, or location..."
+                  value={schoolSearch}
+                  onChange={(event) => setSchoolSearch(event.target.value)}
+                />
+                {schoolSearch ? (
+                  <button
+                    type="button"
+                    onClick={() => setSchoolSearch("")}
+                    className="text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                ) : null}
+              </label>
+              <select
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 font-semibold outline-none focus:border-blue-500 cursor-pointer shadow-2xs"
+                value={typeFilter}
+                onChange={(event) => setTypeFilter(event.target.value)}
+              >
+                <option value="ALL">All Campus Types</option>
+                <option value="PRIMARY_ONLY">Primary Only</option>
+                <option value="SECONDARY_ONLY">Secondary Only</option>
+                <option value="PRIMARY_AND_SECONDARY">Primary & Secondary</option>
+                <option value="PRIMARY_SUPPORTED">All Primary Supported</option>
+                <option value="SECONDARY_SUPPORTED">All Secondary Supported</option>
+              </select>
+              <select
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 font-semibold outline-none focus:border-blue-500 cursor-pointer shadow-2xs"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+              >
+                <option value="ALL">All Status</option>
+                <option value="ACTIVE">Active Only</option>
+                <option value="INACTIVE">Inactive Only</option>
+              </select>
+            </div>
+
+            {/* Compact, Colorful, Elevated School Cards Grid (~260-280px compact height) */}
+            <div className="mt-3.5 grid gap-3 sm:gap-3.5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4">
+              {visibleSchools.map((school) => {
+                const adminName = school.admin ? `${school.admin.firstName} ${school.admin.lastName}`.trim() : "";
+                const theme = getSchoolTheme(school.type);
+                return (
+                  <article
+                    key={school.id}
+                    className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border-2 border-slate-200/90 bg-white shadow-2xs hover:shadow-xs transition-all duration-150 hover:-translate-y-0.5 ${theme.hoverBorder}`}
+                  >
+                    {/* Top colorful gradient accent bar */}
+                    <div className={`h-1 w-full bg-gradient-to-r ${theme.topBar}`} />
+
+                    <div className="flex flex-1 flex-col p-3 sm:p-3.5">
+                      {/* Top row: Icon + School Name + Status badge */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl font-bold shadow-2xs ${theme.iconBg}`}>
+                            <School className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h4 className="truncate font-bold text-xs sm:text-[13px] text-slate-900 leading-snug group-hover:text-blue-600 transition-colors" title={school.name}>
+                              {school.name}
+                            </h4>
+                            <p className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500 font-medium truncate" title={school.address || "Laascaanood, Sool"}>
+                              <MapPin className="h-2.5 w-2.5 shrink-0 text-slate-400" />
+                              <span className="truncate">{school.address || "Laascaanood, Sool"}</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Status pill */}
+                        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold border shadow-2xs ${school.isActive
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                          : "bg-slate-100 text-slate-500 border-slate-200"
+                          }`}>
+                          {school.isActive ? (
+                            <span className="relative flex h-1.5 w-1.5">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                            </span>
+                          ) : (
+                            <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+                          )}
+                          {school.isActive ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+
+                      {/* Level tag pill */}
+                      <div className="mt-2 flex items-center justify-between">
+                        <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider border ${theme.badge}`}>
+                          {theme.label}
+                        </span>
+                        <span className="text-[9px] font-semibold text-slate-400">Branch #{school.id.slice(0, 4)}</span>
+                      </div>
+
+                      {/* Compact stats pill (Students, Teachers, Staff) */}
+                      <div className="mt-2 grid grid-cols-3 divide-x divide-slate-100 rounded-xl bg-slate-50/90 border border-slate-200/70 py-1 px-1 text-center shadow-2xs">
+                        <div className="px-0.5">
+                          <p className="text-xs font-black text-blue-700">{school.activeEnrollments}</p>
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Students</p>
+                        </div>
+                        <div className="px-0.5">
+                          <p className="text-xs font-black text-purple-700">{school.teachers}</p>
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Teachers</p>
+                        </div>
+                        <div className="px-0.5">
+                          <p className="text-xs font-black text-slate-800">{school.staff}</p>
+                          <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Staff</p>
+                        </div>
+                      </div>
+
+                      {/* Compact Principal snippet */}
+                      <div className="mt-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-2 py-1.5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <AdminAvatar
+                            photoUrl={school.admin?.photoUrl}
+                            role="SCHOOL_ADMIN"
+                            name={adminName || "School Admin"}
+                            size="xs"
+                            className="shrink-0 border border-slate-200 shadow-2xs"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[11px] font-bold text-slate-900 leading-tight">
+                              {adminName || "No Admin Assigned"}
+                            </p>
+                            <p className="truncate text-[9px] text-slate-500 font-medium">
+                              {school.admin?.email || "Click Assign below"}
+                            </p>
+                          </div>
+                        </div>
+                        {!adminName ? (
+                          <span className="shrink-0 rounded-full bg-amber-100/90 px-1.5 py-0.2 text-[8px] font-bold text-amber-800 border border-amber-200">Unassigned</span>
+                        ) : null}
+                      </div>
+
+                      {/* Action buttons */}
+                      <div className="mt-2.5 space-y-1.5 pt-1.5 border-t border-slate-100">
+                        {school.isActive ? (
+                          <button
+                            type="button"
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 active:bg-blue-800 py-1.5 px-2.5 text-xs font-bold text-white shadow-2xs transition-all cursor-pointer"
+                            onClick={() => {
+                              setError("");
+                              api(`/api/v1/superadmin/schools/${school.id}/enter`, { method: "POST" })
+                                .then(() => { window.location.assign("/school/dashboard"); })
+                                .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not enter school."));
+                            }}
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            <span>Enter Campus Portal</span>
+                          </button>
+                        ) : null}
+
+                        <div className="grid grid-cols-4 gap-1">
+                          <button
+                            type="button"
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-700 shadow-2xs transition-all cursor-pointer"
+                            onClick={() => openEdit(school)}
+                            title="Edit school details"
+                          >
+                            <Pencil className="h-2.5 w-2.5 text-slate-500" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-700 shadow-2xs transition-all cursor-pointer"
+                            onClick={() => openAssignAdminModal(school.id)}
+                            title="Assign administrator"
+                          >
+                            <UserPlus className="h-2.5 w-2.5 text-slate-500" />
+                            <span>Assign</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-600 shadow-2xs transition-all cursor-pointer"
+                            onClick={() => setConfirmSchool(school)}
+                            title={school.isActive ? "Deactivate campus" : "Activate campus"}
+                          >
+                            <span>{school.isActive ? "Deact." : "Act."}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="inline-flex items-center justify-center rounded-lg border border-rose-100 bg-white hover:bg-rose-50 py-1 text-[10px] sm:text-[11px] font-semibold text-rose-600 shadow-2xs transition-all cursor-pointer"
+                            onClick={() => { setDeletePhrase(""); setDeleteSchool(school); }}
+                            title="Delete campus"
+                          >
+                            <Trash2 className="h-2.5 w-2.5 text-rose-500" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {!visibleSchools.length ? (
+              <div className="py-16 text-center">
+                <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-400">
+                  <School className="h-6 w-6" />
+                </div>
+                <p className="mt-3 text-sm font-semibold text-slate-700">No schools found</p>
+                <p className="mt-1 text-xs text-slate-500">Try adjusting your search query or filter options.</p>
+                {(schoolSearch || typeFilter !== "ALL" || statusFilter !== "ALL") && (
+                  <button
+                    type="button"
+                    onClick={() => { setSchoolSearch(""); setTypeFilter("ALL"); setStatusFilter("ALL"); }}
+                    className="mt-3 inline-flex items-center gap-1 rounded-lg bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
+                  >
+                    Clear all filters
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </section>
+        </>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between pb-1">
+            <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
+              <Link
+                to="/superadmin/dashboard"
+                className="hover:text-blue-600 transition flex items-center gap-1 font-semibold"
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" />
+                <span>Dashboard</span>
+              </Link>
+              <span>/</span>
+              <span className="text-slate-800 font-bold capitalize">
+                {activeSuperTab.replace(/_/g, " ").toLowerCase()}
+              </span>
+            </div>
+          </div>
+
+          <TabErrorBoundary key={activeSuperTab} tabName={activeSuperTab}>
+            {activeSuperTab === "ALUMNI" && <SuperAdminAlumniTab />}
+            {activeSuperTab === "EMPLOYEES" && <SuperAdminGlobalEmployeesTab />}
+            {activeSuperTab === "ADMINS" && <SuperAdminSchoolAdminsTab initialSchools={Array.isArray(summary?.schoolList) ? summary.schoolList : []} />}
+            {activeSuperTab === "TEACHERS" && <SuperAdminGlobalRegistryTab initialType="teachers" />}
+            {activeSuperTab === "STAFF" && <SuperAdminGlobalRegistryTab initialType="staff" />}
+            {activeSuperTab === "ACCOUNTANTS" && <SuperAdminAccountantsTab />}
+            {activeSuperTab === "SALARIES" && <SuperAdminSalaryContractsTab />}
+            {activeSuperTab === "PAYROLL" && <SuperAdminPayrollTab />}
+            {activeSuperTab === "JOB_TIMES" && <SuperAdminBranchJobTimesTab />}
+            {activeSuperTab === "POSITION_REQUESTS" && <SuperAdminPositionRequestsTab />}
+            {activeSuperTab === "GLOBAL_REGISTRY" && <SuperAdminGlobalRegistryTab />}
+          </TabErrorBoundary>
+        </div>
+      )}
+
+      {createSchoolOpen ? (
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/55 p-4 backdrop-blur-[2px]">
+          <form className="my-6 w-full max-w-lg rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-100" onSubmit={createSchool}>
+            <div className="flex items-start gap-3 pb-3 border-b border-slate-100">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-600 shrink-0"><Building2 className="h-5 w-5" /></div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg font-bold text-slate-950">Create New School</h3>
+                <p className="text-xs text-slate-500">Add a new campus to your organization network.</p>
+              </div>
+              <button type="button" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 transition cursor-pointer" onClick={() => setCreateSchoolOpen(false)}><X className="h-4 w-4" /></button>
+            </div>
+            <div className="mt-4 space-y-3">
+              <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-2.5 text-xs text-slate-700">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-blue-600">Organization</p>
+                <p className="mt-0.5 font-bold text-slate-900">{organizationLabel}</p>
+              </div>
+              <label className="block text-xs font-semibold text-slate-700">School name *
+                <div className="mt-1 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100 transition">
+                  <Building2 className="h-4 w-4 text-blue-500 shrink-0" />
+                  <input className="w-full bg-transparent text-xs text-slate-900 font-normal outline-none" placeholder="Enter school name" value={schoolForm.name} onChange={(event) => setSchoolForm({ ...schoolForm, name: event.target.value })} required />
+                </div>
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">Address
+                <div className="mt-1 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-1.5 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100 transition">
+                  <MapPin className="h-4 w-4 text-slate-400 shrink-0" />
+                  <input className="w-full bg-transparent text-xs text-slate-900 font-normal outline-none" placeholder="City, district or campus location" value={schoolForm.address} onChange={(event) => setSchoolForm({ ...schoolForm, address: event.target.value })} />
+                </div>
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">School level
+                <select className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-blue-500 focus:bg-white transition cursor-pointer" value={schoolForm.type} onChange={(event) => setSchoolForm({ ...schoolForm, type: event.target.value })}>
+                  <option value="PRIMARY_AND_SECONDARY">Primary & Secondary</option>
+                  <option value="PRIMARY_ONLY">Primary only</option>
+                  <option value="SECONDARY_ONLY">Secondary only</option>
+                </select>
+              </label>
+            </div>
+            <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <button type="button" className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer" onClick={() => setCreateSchoolOpen(false)}>Cancel</button>
+              <button className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 shadow-xs transition cursor-pointer"><Check className="h-4 w-4" /> Create School</button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {editSchool ? (
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/55 p-4 backdrop-blur-[2px]">
+          <form className="my-6 w-full max-w-lg rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-100" onSubmit={saveEdit}>
+            <div className="flex items-start gap-3 pb-3 border-b border-slate-100">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-slate-700 shrink-0"><Pencil className="h-4.5 w-4.5" /></div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-lg font-bold text-slate-950">Edit School</h3>
+                <p className="text-xs text-slate-500">Update school details and primary administrator.</p>
+              </div>
+              <button type="button" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 transition cursor-pointer" onClick={() => setEditSchool(null)}><X className="h-4 w-4" /></button>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 text-xs">
+              <label className="block font-semibold text-slate-700 sm:col-span-2">School name
+                <input className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-blue-500 focus:bg-white transition" value={editForm.name} onChange={(event) => setEditForm({ ...editForm, name: event.target.value })} required />
+              </label>
+              <label className="block font-semibold text-slate-700 sm:col-span-2">Address
+                <input className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-blue-500 focus:bg-white transition" placeholder="Optional" value={editForm.address} onChange={(event) => setEditForm({ ...editForm, address: event.target.value })} />
+              </label>
+              <label className="block font-semibold text-slate-700 sm:col-span-2">School level
+                <select className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-blue-500 cursor-pointer transition" value={editForm.type} onChange={(event) => setEditForm({ ...editForm, type: event.target.value })}>
+                  <option value="PRIMARY_AND_SECONDARY">Primary & Secondary</option>
+                  <option value="PRIMARY_ONLY">Primary only</option>
+                  <option value="SECONDARY_ONLY">Secondary only</option>
+                </select>
+              </label>
+              <p className="sm:col-span-2 pt-2 text-[11px] font-bold uppercase tracking-wide text-slate-400 border-t border-slate-100">School Admin</p>
+              <label className="block font-semibold text-slate-700">First name<input className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-blue-500 focus:bg-white transition" value={editForm.firstName} onChange={(event) => setEditForm({ ...editForm, firstName: event.target.value })} required={Boolean(editForm.adminId)} /></label>
+              <label className="block font-semibold text-slate-700">Middle name<input className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-blue-500 focus:bg-white transition" value={editForm.middleName} onChange={(event) => setEditForm({ ...editForm, middleName: event.target.value })} required={Boolean(editForm.adminId)} /></label>
+              <label className="block font-semibold text-slate-700 sm:col-span-2">Last name<input className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-blue-500 focus:bg-white transition" value={editForm.lastName} onChange={(event) => setEditForm({ ...editForm, lastName: event.target.value })} required={Boolean(editForm.adminId)} /></label>
+              <label className="block font-semibold text-slate-700 sm:col-span-2">Email<input type="email" className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-blue-500 focus:bg-white transition" value={editForm.email} onChange={(event) => setEditForm({ ...editForm, email: event.target.value })} required={Boolean(editForm.adminId)} /></label>
+              <label className="block font-semibold text-slate-700 sm:col-span-2">Phone number<input className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-blue-500 focus:bg-white transition" placeholder="+252..." value={editForm.phone} onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })} required={Boolean(editForm.adminId)} /></label>
+            </div>
+            <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <button type="button" className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer" onClick={() => setEditSchool(null)}>Cancel</button>
+              <button className="inline-flex items-center gap-1.5 rounded-xl bg-slate-950 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 transition cursor-pointer"><Check className="h-4 w-4" /> Save changes</button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {assignAdminOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 sm:p-6 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-100 flex flex-col">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="grid h-10 w-10 sm:h-11 sm:w-11 place-items-center rounded-2xl bg-blue-50 text-blue-600 border border-blue-100/80 shrink-0">
+                  <UserPlus className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold text-slate-950 truncate">
+                    Assign School Admin
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5 truncate">
+                    Assign an eligible administrator or register a new one for this branch.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="grid h-8 w-8 place-items-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer shrink-0"
+                onClick={() => setAssignAdminOpen(false)}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* TAB SELECTOR: EXISTING ADMIN vs REGISTER NEW ADMIN (ENGLISH ONLY) */}
+            <div className="mt-4 flex rounded-2xl bg-slate-100/90 p-1">
+              <button
+                type="button"
+                onClick={() => setAssignAdminMode("EXISTING")}
+                className={`flex-1 rounded-xl py-2 text-xs font-bold transition cursor-pointer ${assignAdminMode === "EXISTING"
+                    ? "bg-white text-blue-700 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                  }`}
+              >
+                Assign Existing Admin
+              </button>
+              <button
+                type="button"
+                onClick={() => setAssignAdminMode("NEW")}
+                className={`flex-1 rounded-xl py-2 text-xs font-bold transition cursor-pointer ${assignAdminMode === "NEW"
+                    ? "bg-white text-blue-700 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                  }`}
+              >
+                Register New Admin
+              </button>
+            </div>
+
+            {/* TARGET SCHOOL SELECTOR */}
+            <div className="mt-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                Target School / Branch
+              </label>
+              <select
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs outline-none focus:border-blue-500 transition cursor-pointer"
+                value={adminForm.schoolId}
+                onChange={(e) => {
+                  const sId = e.target.value;
+                  setAdminForm((curr) => ({ ...curr, schoolId: sId }));
+                  const unassigned = existingAdmins.filter(
+                    (adm) => !adm.branches || adm.branches.length === 0
+                  );
+                  if (unassigned.length > 0) {
+                    setSelectedExistingAdminId(unassigned[0].id);
+                  } else {
+                    const available = existingAdmins.filter(
+                      (adm) => !adm.branches?.some((b) => b.schoolId === sId)
+                    );
+                    setSelectedExistingAdminId(available.length > 0 ? available[0].id : "");
+                  }
+                }}
+              >
+                {summary.schoolList.map((school) => (
+                  <option key={school.id} value={school.id}>
+                    {school.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {assignAdminMode === "EXISTING" ? (
+              <form onSubmit={handleAssignExistingAdmin} className="mt-3.5 space-y-3.5">
+                {(() => {
+                  const unassignedAdmins = existingAdmins.filter(
+                    (adm) => !adm.branches || adm.branches.length === 0
+                  );
+                  const allAvailableAdmins = existingAdmins.filter(
+                    (adm) => !adm.branches?.some((b) => b.schoolId === adminForm.schoolId)
+                  );
+
+                  const baseList = adminFilterTab === "UNASSIGNED" ? unassignedAdmins : allAvailableAdmins;
+
+                  const search = adminSearchQuery.trim().toLowerCase();
+                  const displayedAdmins = baseList.filter((adm) => {
+                    if (!search) return true;
+                    const text = `${adm.name} ${adm.publicId} ${adm.email} ${adm.phone || ""}`.toLowerCase();
+                    return text.includes(search);
+                  });
+
+                  const selectedAdminObj = existingAdmins.find((a) => a.id === selectedExistingAdminId);
+                  const targetSchoolObj = summary.schoolList.find((s) => s.id === adminForm.schoolId);
+
+                  return (
+                    <>
+                      {/* Filter Controls: Unassigned Only vs All Admins */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="text-xs font-bold text-slate-800">
+                            Select Available Administrator *
+                          </label>
+                          {/* Filter Tabs */}
+                          <div className="flex items-center rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAdminFilterTab("UNASSIGNED");
+                                if (unassignedAdmins.length > 0 && !unassignedAdmins.some((a) => a.id === selectedExistingAdminId)) {
+                                  setSelectedExistingAdminId(unassignedAdmins[0].id);
+                                }
+                              }}
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition cursor-pointer ${adminFilterTab === "UNASSIGNED"
+                                  ? "bg-white text-emerald-700 shadow-2xs font-bold"
+                                  : "text-slate-500 hover:text-slate-700"
+                                }`}
+                            >
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                              <span>Unassigned ({unassignedAdmins.length})</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAdminFilterTab("ALL")}
+                              className={`rounded-md px-2 py-1 transition cursor-pointer ${adminFilterTab === "ALL"
+                                  ? "bg-white text-blue-700 shadow-2xs font-bold"
+                                  : "text-slate-500 hover:text-slate-700"
+                                }`}
+                            >
+                              <span>All ({allAvailableAdmins.length})</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Search Input */}
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                          <input
+                            type="text"
+                            placeholder="Search by name, ID, phone, or email..."
+                            value={adminSearchQuery}
+                            onChange={(e) => setAdminSearchQuery(e.target.value)}
+                            className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-8.5 pr-8 text-xs text-slate-800 placeholder:text-slate-400 shadow-2xs focus:border-blue-500 focus:outline-none transition"
+                          />
+                          {adminSearchQuery && (
+                            <button
+                              type="button"
+                              onClick={() => setAdminSearchQuery("")}
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Admins List or Empty States */}
+                      {adminFilterTab === "UNASSIGNED" && unassignedAdmins.length === 0 ? (
+                        <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-4 text-center space-y-2">
+                          <div className="mx-auto grid h-9 w-9 place-items-center rounded-xl bg-blue-100 text-blue-600">
+                            <Users className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <h5 className="font-bold text-slate-900 text-xs sm:text-sm">
+                              No Unassigned Admins Available
+                            </h5>
+                            <p className="text-[11px] text-slate-500 max-w-xs mx-auto mt-0.5 leading-relaxed">
+                              All registered School Admins currently have school assignments. Register a new administrator or view all admins.
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setAssignAdminMode("NEW")}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-blue-500 transition cursor-pointer"
+                            >
+                              <Plus className="h-3 w-3" />
+                              <span>Register New Admin</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAdminFilterTab("ALL")}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                            >
+                              <span>View All ({allAvailableAdmins.length})</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : displayedAdmins.length === 0 ? (
+                        <div className="rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400">
+                          No administrators match "{adminSearchQuery}".
+                        </div>
+                      ) : (
+                        <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                          {displayedAdmins.map((adm) => {
+                            const isSelected = selectedExistingAdminId === adm.id;
+                            const isUnassigned = !adm.branches || adm.branches.length === 0;
+
+                            return (
+                              <div
+                                key={adm.id}
+                                onClick={() => setSelectedExistingAdminId(adm.id)}
+                                className={`flex items-center justify-between p-2.5 sm:p-3 rounded-2xl border transition-all cursor-pointer ${isSelected
+                                    ? "border-blue-500 bg-blue-50/70 shadow-xs ring-2 ring-blue-500/20"
+                                    : "border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/70"
+                                  }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  {/* Radio indicator */}
+                                  <div
+                                    className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border transition ${isSelected
+                                        ? "border-blue-600 bg-blue-600 text-white"
+                                        : "border-slate-300 bg-white"
+                                      }`}
+                                  >
+                                    {isSelected && <div className="h-1.5 w-1.5 rounded-full bg-white" />}
+                                  </div>
+
+                                  <AdminAvatar
+                                    photoUrl={adm.photoUrl}
+                                    name={adm.name}
+                                    size="sm"
+                                    className="shrink-0 ring-1 ring-slate-200"
+                                    onClick={() =>
+                                      setViewingImage({
+                                        url: adm.photoUrl || null,
+                                        title: adm.name,
+                                        subtitle: adm.publicId,
+                                      })
+                                    }
+                                  />
+
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                      <p className="text-xs font-bold text-slate-900 truncate">{adm.name}</p>
+                                      <span className="font-mono text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md">
+                                        {adm.publicId}
+                                      </span>
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                                      {adm.phone || "No phone"} {adm.email ? `• ${adm.email}` : ""}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="shrink-0 text-right ml-2">
+                                  {isUnassigned ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                      <span>Unassigned</span>
+                                    </span>
+                                  ) : (
+                                    <span className="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                                      {adm.branches[0]?.schoolName || "1 branch"}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Selected Admin Confirmation Preview */}
+                      {selectedAdminObj && (
+                        <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-50/80 to-indigo-50/40 p-3 text-xs shadow-2xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="grid h-7 w-7 place-items-center rounded-xl bg-blue-600 text-white shrink-0 shadow-2xs">
+                                <Check className="h-3.5 w-3.5" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 truncate">
+                                  <span className="font-bold text-slate-900 truncate">{selectedAdminObj.name}</span>
+                                  <span className="font-mono text-[10px] font-bold text-blue-700 bg-blue-100 px-1.5 py-0.2 rounded shrink-0">
+                                    {selectedAdminObj.publicId}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-500 truncate">
+                                  {selectedAdminObj.phone || selectedAdminObj.email}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <span className="text-[9px] uppercase font-bold text-slate-400 block tracking-wider">
+                                Assigning To
+                              </span>
+                              <span className="font-bold text-blue-700 text-xs">
+                                {targetSchoolObj?.name || "Target School"}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Footer Actions */}
+                      <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                        <button
+                          type="button"
+                          className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                          onClick={() => setAssignAdminOpen(false)}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={!selectedExistingAdminId || assigningAdminLoading}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50 shadow-xs transition cursor-pointer"
+                        >
+                          <UserCheck className="h-3.5 w-3.5" />
+                          <span>{assigningAdminLoading ? "Assigning..." : "Assign to School"}</span>
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()}
+              </form>
+            ) : (
+              <form onSubmit={assignSchoolAdmin} className="mt-4 space-y-3.5 text-xs">
+                {/* Photo Upload with Live Avatar Preview */}
+                <div className="flex items-center gap-3.5 rounded-2xl border border-blue-100 bg-blue-50/40 p-3">
+                  <div
+                    onClick={() => {
+                      if (adminForm.photoUrl) {
+                        setViewingImage({
+                          url: adminForm.photoUrl,
+                          title: `${adminForm.firstName} ${adminForm.lastName}`.trim() || "Admin Photo",
+                          subtitle: adminForm.email,
+                        });
+                      }
+                    }}
+                    className={`relative grid h-14 w-14 shrink-0 place-items-center rounded-2xl border-2 overflow-hidden shadow-2xs ${adminForm.photoUrl
+                      ? "border-blue-400 cursor-pointer hover:opacity-90"
+                      : "border-dashed border-blue-200 bg-white"
+                      }`}
+                    title={adminForm.photoUrl ? "Click to view full photo" : "No photo uploaded"}
+                  >
+                    {adminForm.photoUrl ? (
+                      <img src={adminForm.photoUrl} alt="Preview" className="h-full w-full object-cover" />
+                    ) : (
+                      <Camera className="h-5 w-5 text-blue-400" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-xs font-bold text-slate-800">Profile Photo</span>
+                    <span className="block text-[11px] text-slate-500 mt-0.5">Real picture file (JPG, PNG, WebP)</span>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => adminPhotoFileRef.current?.click()}
+                        disabled={uploadingAdminPhoto}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1 text-xs font-semibold text-white shadow-2xs hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
+                      >
+                        <Upload className="h-3 w-3" />
+                        <span>{uploadingAdminPhoto ? "Uploading..." : adminForm.photoUrl ? "Change Photo" : "Upload Photo"}</span>
+                      </button>
+                      {adminForm.photoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setAdminForm((prev) => ({ ...prev, photoUrl: "" }))}
+                          className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )}
+                      <input
+                        ref={adminPhotoFileRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={handleAdminPhotoUpload}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  <label className="text-xs font-semibold text-slate-700">
+                    First Name *
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-blue-500 focus:bg-white transition"
+                      value={adminForm.firstName}
+                      onChange={(event) => setAdminForm({ ...adminForm, firstName: event.target.value })}
+                      required
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Middle Name
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-blue-500 focus:bg-white transition"
+                      value={adminForm.middleName}
+                      onChange={(event) => setAdminForm({ ...adminForm, middleName: event.target.value })}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Last Name *
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-blue-500 focus:bg-white transition"
+                      value={adminForm.lastName}
+                      onChange={(event) => setAdminForm({ ...adminForm, lastName: event.target.value })}
+                      required
+                    />
+                  </label>
+                </div>
+
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-slate-700">
+                    National ID / NIRA (Optional)
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-blue-500 focus:bg-white transition"
+                      placeholder="e.g. NIRA-12345"
+                      value={adminForm.nationalId}
+                      onChange={(event) => setAdminForm({ ...adminForm, nationalId: event.target.value })}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Date of Birth (Optional)
+                    <input
+                      type="date"
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-blue-500 focus:bg-white transition"
+                      value={adminForm.dateOfBirth}
+                      onChange={(event) => setAdminForm({ ...adminForm, dateOfBirth: event.target.value })}
+                    />
+                  </label>
+                </div>
+
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Email *
+                    <div className="mt-1 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 focus-within:border-blue-500 focus-within:bg-white transition">
+                      <Mail className="h-3.5 w-3.5 text-slate-400" />
+                      <input
+                        type="email"
+                        className="w-full bg-transparent text-xs font-normal outline-none"
+                        placeholder="admin@school.com"
+                        value={adminForm.email}
+                        onChange={(event) => setAdminForm({ ...adminForm, email: event.target.value })}
+                        required
+                      />
+                    </div>
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Phone Number *
+                    <div className="mt-1 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 focus-within:border-blue-500 focus-within:bg-white transition">
+                      <Phone className="h-3.5 w-3.5 text-slate-400" />
+                      <input
+                        className="w-full bg-transparent text-xs font-normal outline-none"
+                        placeholder="+252..."
+                        value={adminForm.phone}
+                        onChange={(event) => setAdminForm({ ...adminForm, phone: event.target.value })}
+                        required
+                      />
+                    </div>
+                  </label>
+                </div>
+
+                <label className="block text-xs font-semibold text-slate-700">
+                  Description / Bio (Optional)
+                  <textarea
+                    rows={2}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs outline-none focus:border-blue-500 focus:bg-white transition"
+                    placeholder="Brief background or notes..."
+                    value={adminForm.description}
+                    onChange={(event) => setAdminForm({ ...adminForm, description: event.target.value })}
+                  />
+                </label>
+
+                <div className="mt-4 flex justify-end gap-2 border-t border-slate-100 pt-3">
+                  <button
+                    type="button"
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                    onClick={() => setAssignAdminOpen(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={uploadingAdminPhoto}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 shadow-xs transition cursor-pointer"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    <span>Register & Assign Admin</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {confirmSchool ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 p-4 backdrop-blur-[2px]">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-100">
+            <h3 className="text-base font-bold text-slate-900">
+              {confirmSchool.isActive ? "Deactivate school?" : "Activate school?"}
+            </h3>
+            <p className="mt-1.5 text-xs text-slate-600">
+              {confirmSchool.isActive
+                ? `This will lock ${confirmSchool.name}. Students, teachers, and staff will lose access until it is activated again.`
+                : `This will restore access for ${confirmSchool.name}.`}
+            </p>
+            <p className="mt-2.5 rounded-xl bg-amber-50 border border-amber-200/60 px-3 py-2 text-xs text-amber-800">
+              Confirm only if you intend to change school access. This action is audited.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer" onClick={() => setConfirmSchool(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs cursor-pointer ${confirmSchool.isActive ? "bg-rose-600 hover:bg-rose-500" : "bg-emerald-600 hover:bg-emerald-500"}`}
+                onClick={() => void confirmToggle()}
+              >
+                {confirmSchool.isActive ? "Yes, deactivate" : "Yes, activate"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {deleteSchool ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 p-4 backdrop-blur-[2px]">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-100">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-rose-50 text-rose-600">
+              <Trash2 className="h-5 w-5" />
+            </div>
+            <h3 className="mt-3 text-base font-bold text-slate-900">Delete {deleteSchool.name}?</h3>
+            {deleteSchool.isActive ? (
+              <>
+                <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium leading-5 text-rose-800">
+                  This school is still active. Deactivate it before it can be deleted. Deactivation locks students, teachers, and staff out of the school.
+                </p>
+                <div className="mt-4 flex justify-end gap-2">
+                  <button type="button" className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer" onClick={() => setDeleteSchool(null)}>Cancel</button>
+                  <button type="button" className="rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 shadow-xs cursor-pointer" onClick={() => void deactivateBeforeDelete()}>Deactivate first</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium leading-5 text-rose-800">
+                  This permanently deletes {deleteSchool.name} and everything in it: students, teachers, staff, classes, marks, and fees. This cannot be undone.
+                </p>
+                <label className="mt-3 block text-xs font-semibold text-slate-700">Type the school name to confirm
+                  <input className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal outline-none focus:border-rose-400 focus:bg-white transition" value={deletePhrase} placeholder={deleteSchool.name} onChange={(event) => setDeletePhrase(event.target.value)} autoComplete="off" />
+                </label>
+                <div className="mt-4 flex justify-end gap-2">
+                  <button type="button" className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer" onClick={() => { setDeleteSchool(null); setDeletePhrase(""); }}>Cancel</button>
+                  <button type="button" className="rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 disabled:cursor-not-allowed disabled:bg-rose-300 shadow-xs cursor-pointer" disabled={!deleteNameMatches} onClick={() => void confirmDeleteSchool()}>Delete permanently</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {inviteLink ? <PasswordLinkDialog email={inviteLink.email} url={inviteLink.url} onClose={() => setInviteLink(null)} /> : null}
+
+      {/* Prominent Success Toast with Green Checkmark Tick */}
+      {deletedFeedback ? (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] w-full max-w-md px-4 transition-all duration-300">
+          <div className="flex items-center gap-3.5 rounded-2xl border border-emerald-300 bg-white p-4 shadow-[0_12px_40px_rgba(16,185,129,0.25)] ring-1 ring-emerald-500/15">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-500 text-white shadow-md shadow-emerald-500/30">
+              <Check className="h-6 w-6 stroke-[3]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700">
+                <span>School Deleted</span>
+                <span>·</span>
+                <span className="font-semibold text-emerald-600">Success</span>
+              </div>
+              <p className="mt-0.5 text-base font-bold text-slate-900 leading-snug">
+                {deletedFeedback.message}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDeletedFeedback(null)}
+              className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      ) : message ? (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] w-full max-w-md px-4 transition-all duration-300">
+          <div className="flex items-center gap-3.5 rounded-2xl border border-emerald-300 bg-white p-4 shadow-[0_12px_40px_rgba(16,185,129,0.25)] ring-1 ring-emerald-500/15">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-500 text-white shadow-md shadow-emerald-500/30">
+              <Check className="h-6 w-6 stroke-[3]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-slate-900">{message}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMessage("")}
+              className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] w-full max-w-md px-4 transition-all duration-300">
+          <div className="flex items-center gap-3.5 rounded-2xl border border-rose-300 bg-white p-4 shadow-[0_12px_40px_rgba(244,63,94,0.25)] ring-1 ring-rose-500/15">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-500 text-white shadow-md shadow-rose-500/30">
+              <X className="h-5 w-5 stroke-[3]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-rose-600">Error</p>
+              <p className="mt-0.5 text-sm font-bold text-slate-900">{error}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setError("")}
+              className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {heritageModalOpen && (
+        <OrganizationHeritageEditorModal
+          isOpen={heritageModalOpen}
+          onClose={() => setHeritageModalOpen(false)}
+          initialData={heritageOrg}
+          onSaved={(updated) => {
+            setHeritageOrg(updated);
+            setMessage("Ilays Academy presentation updated successfully across all branches.");
+          }}
+        />
+      )}
+
+      <ImageViewerModal
+        isOpen={Boolean(viewingImage)}
+        onClose={() => setViewingImage(null)}
+        src={viewingImage?.url}
+        title={viewingImage?.title}
+        subtitle={viewingImage?.subtitle}
+      />
+    </div>
+  );
+}
+
+export function SchoolDashboard({ user }: { user?: SessionUser }) {
+  const [data, setData] = useState<SchoolDash | null>(null);
+  const [error, setError] = useState("");
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [downloadingReport, setDownloadingReport] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user?.role === "SCHOOL_ADMIN" && (!user.school || !user.assignedBranches || user.assignedBranches.length === 0)) {
+      return;
+    }
+    api<SchoolDash>("/api/v1/dashboard/school")
+      .then(setData)
+      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not load dashboard."));
+  }, [user]);
+
+  if (user?.role === "SCHOOL_ADMIN" && (!user.school || !user.assignedBranches || user.assignedBranches.length === 0)) {
+    return (
+      <div className="mx-auto max-w-xl py-16 px-4 text-center">
+        <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-amber-50 text-amber-600 border border-amber-200 shadow-sm">
+          <Clock className="h-8 w-8" />
+        </div>
+        <h2 className="mt-5 text-2xl font-bold tracking-tight text-slate-950">
+          Account Created — Awaiting School Assignment
+        </h2>
+        <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+          Ku soo dhawoow nidaamka EMP. Account-kaaga School Admin (<span className="font-mono font-semibold text-slate-800">{user?.email}</span>) waa la abuuray, balse weli wax laan dugsi ah laguma xilsaarin.
+        </p>
+        <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-600">
+          <p className="font-semibold text-slate-800">Maxaa ku xiga?</p>
+          <p className="mt-1 text-slate-500">
+            Super Admin-ka ayaa ku xilsaari doona laanta ama laamaha aad maamulayso. Isla marka laguu xilsaaro dugsi, boggan iyo dhammaan qaybaha maamulka dugsiga (ardayda, macallimiinta, imtixaannada, joogitaanka) si toos ah ayay kuu furmi doonaan.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  async function downloadReport(type: "fees" | "attendance") {
+    setDownloadingReport(type);
+    try {
+      const endpoint =
+        type === "fees" ? "/api/v1/reports/fee-defaulters.csv" : "/api/v1/reports/attendance-summary.csv";
+      const response = await fetch(endpoint, { credentials: "include" });
+      if (!response.ok) throw new Error("Could not download report.");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${type}-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (caught) {
+      alert(caught instanceof Error ? caught.message : "Download failed.");
+    } finally {
+      setDownloadingReport(null);
+    }
+  }
+
+  if (error) return <p className="text-red-600">{error}</p>;
+  if (!data) return <p className="text-slate-500">Loading dashboard...</p>;
+
+  const adminName = user ? `${user.firstName} ${user.lastName}`.trim() : "Admin";
+  const schoolName = data.school.name || "School";
+
+  // Formatted date string matching "Mon, 26 May 2025" style
+  const now = new Date();
+  const day = now.getDate();
+  const month = now.toLocaleDateString("en-US", { month: "short" });
+  const weekday = now.toLocaleDateString("en-US", { weekday: "short" });
+  const year = now.getFullYear();
+  const dateFormatted = `${weekday}, ${day} ${month} ${year}`;
+
+  const presentCount = data.attendanceToday?.present ?? (data.attendanceRate != null ? `${data.attendanceRate}%` : "—");
+  const absentCount = data.attendanceToday?.absent ?? "—";
+  const lateCount = data.attendanceToday?.late ?? "—";
+  const onLeaveCount = data.attendanceToday?.onLeave ?? "—";
+
+  return (
+    <div className="space-y-3.5 sm:space-y-4">
+      {/* 1. Welcome Hero Banner - Compact Premium */}
+      <section className="relative overflow-hidden rounded-2xl border-2 border-slate-200/90 bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-white p-4 sm:p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+        <div className="relative z-10 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 text-[#1D4ED8] px-2.5 py-0.5 text-[11px] font-extrabold border border-blue-200 shadow-2xs">
+              <School className="h-3 w-3" />
+              {schoolName}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-[11px] font-bold border border-emerald-200 shadow-2xs">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Active Campus
+            </span>
+            {data.academicYear && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-700 px-2 py-0.5 text-[11px] font-semibold border border-slate-200">
+                <GraduationCap className="h-3 w-3 text-blue-600" />
+                {data.academicYear}
+              </span>
+            )}
+          </div>
+          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+            Welcome back, <span className="text-[#1D4ED8]">{adminName}!</span>
+          </h2>
+          <p className="text-xs font-medium text-slate-500 max-w-xl">
+            Command center for <span className="font-bold text-slate-700">{schoolName}</span> — enrollments, attendance, operations, and fee collections.
+          </p>
+        </div>
+
+        {/* Date & Export Action on the right */}
+        <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 shadow-2xs">
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-[#1D4ED8] border border-blue-100">
+              <Calendar className="h-4 w-4" />
+            </div>
+            <div className="leading-tight text-left">
+              <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Today</div>
+              <div className="text-xs font-bold text-slate-900">{dateFormatted}</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReportModalOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-blue-500/20 transition cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export Reports</span>
+          </button>
+        </div>
+      </section>
+
+      {/* 2. Top 4 KPI Metric Cards - Compact Premium */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* Total Students */}
+        <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 shadow-2xs hover:border-blue-300 hover:shadow-xs transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">Students</span>
+            <div className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-[#1D4ED8] border border-blue-200">
+              <Users className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-black text-slate-900 mt-2">{data.students}</p>
+          <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+            <span>Active Enrollments</span>
+            <span className="font-bold text-blue-700">{data.activeEnrollments}</span>
+          </div>
+        </div>
+
+        {/* Teachers & Faculty */}
+        <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 shadow-2xs hover:border-purple-300 hover:shadow-xs transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-100">Faculty</span>
+            <div className="grid h-8 w-8 place-items-center rounded-xl bg-purple-50 text-purple-600 border border-purple-200">
+              <User className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-black text-slate-900 mt-2">{data.teachers}</p>
+          <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+            <span>Staff & Operations</span>
+            <span className="font-bold text-purple-700">{data.staff}</span>
+          </div>
+        </div>
+
+        {/* Tuition Collections & Finance */}
+        <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 shadow-2xs hover:border-emerald-300 hover:shadow-xs transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">Collections</span>
+            <div className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200">
+              <Wallet className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-black text-slate-900 mt-2">${data.fees.collected.toLocaleString()}</p>
+          <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
+            <span className="text-slate-500">Unpaid Balance</span>
+            <span className="font-bold text-rose-600">${data.fees.outstanding.toLocaleString()}</span>
+          </div>
+        </div>
+
+        {/* Graduates / Alumni */}
+        <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 shadow-2xs hover:border-amber-300 hover:shadow-xs transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-100">Graduates</span>
+            <div className="grid h-8 w-8 place-items-center rounded-xl bg-amber-50 text-amber-600 border border-amber-200">
+              <GraduationCap className="h-4 w-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-black text-slate-900 mt-2">{data.graduates}</p>
+          <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+            <span>Certified Alumni</span>
+            <span className="font-bold text-amber-700">Verified</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Middle Row: 3 Visual Analytics Cards - Compact Premium */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        {/* Card 1: Student Enrollment Trends (col-span-5) */}
+        <div className="lg:col-span-5 rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <BarChart2 className="h-4 w-4 text-[#1D4ED8]" />
+                <h3 className="font-bold text-slate-900 text-sm">Student Enrollment Trends</h3>
+              </div>
+              <p className="text-[10px] text-slate-400 mt-0.5">Academic Year enrollment growth across terms</p>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+              {data.academicYear || "Current Year"}
+            </span>
+          </div>
+
+          {/* Bar Chart Visualization */}
+          <div className="mt-2 flex items-end justify-between gap-2 h-32 pt-2 border-b border-slate-100 pb-2 px-1">
+            {[
+              { m: "Term 1", h: 70, count: Math.round(data.students * 0.7) },
+              { m: "Mid Term", h: 85, count: Math.round(data.students * 0.85) },
+              { m: "Term 2", h: 92, count: Math.round(data.students * 0.92) },
+              { m: "Current", h: 100, count: data.students },
+            ].map((item) => (
+              <div key={item.m} className="flex-1 flex flex-col items-center gap-1 h-full justify-end group">
+                <div
+                  className="w-full max-w-[32px] rounded-t-lg bg-blue-500 group-hover:bg-[#1D4ED8] transition-all relative"
+                  style={{ height: `${item.h}%` }}
+                >
+                  <span className="opacity-0 group-hover:opacity-100 absolute -top-6 left-1/2 -translate-x-1/2 text-[9px] font-bold text-white bg-slate-900 px-1.5 py-0.5 rounded shadow pointer-events-none transition-opacity">
+                    {item.count}
+                  </span>
+                </div>
+                <span className="text-[9px] font-semibold text-slate-500 group-hover:text-slate-900">{item.m}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+            <span>Total Enrolled</span>
+            <span className="font-bold text-slate-900">{data.students} Students</span>
+          </div>
+        </div>
+
+        {/* Card 2: Attendance Overview (col-span-3) */}
+        <div className="lg:col-span-3 rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-1.5">
+              <Activity className="h-4 w-4 text-[#1D4ED8]" />
+              <h3 className="font-bold text-slate-900 text-sm">Attendance Overview</h3>
+            </div>
+            <Link to="/school/attendance" className="text-slate-400 hover:text-[#1D4ED8] transition-colors" title="Open Attendance">
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="flex items-center justify-center py-1 gap-3">
+            {/* SVG Donut Ring */}
+            <div className="relative grid place-items-center w-24 h-24 shrink-0">
+              <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="38" stroke="#f1f5f9" strokeWidth="11" fill="none" />
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="38"
+                  stroke="#10b981"
+                  strokeWidth="11"
+                  strokeDasharray="238"
+                  strokeDashoffset={data.attendanceRate ? 238 - (238 * data.attendanceRate) / 100 : 70}
+                  strokeLinecap="round"
+                  fill="none"
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-sm font-extrabold text-slate-900 leading-none">
+                  {data.attendanceRate != null ? `${data.attendanceRate}%` : "—"}
+                </span>
+                <span className="text-[9px] font-bold text-emerald-700 mt-0.5">Rate</span>
+              </div>
+            </div>
+
+            {/* Donut Legend */}
+            <div className="space-y-1.5 text-xs flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-1">
+                <span className="flex items-center gap-1 text-slate-600 text-[10px]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  Present
+                </span>
+                <span className="font-bold text-xs text-slate-900">{presentCount}</span>
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span className="flex items-center gap-1 text-slate-600 text-[10px]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
+                  Absent
+                </span>
+                <span className="font-bold text-xs text-slate-900">{absentCount}</span>
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span className="flex items-center gap-1 text-slate-600 text-[10px]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
+                  Late
+                </span>
+                <span className="font-bold text-xs text-slate-900">{lateCount}</span>
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span className="flex items-center gap-1 text-slate-600 text-[10px]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shrink-0" />
+                  Leave
+                </span>
+                <span className="font-bold text-xs text-slate-900">{onLeaveCount}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-1.5 border-t border-slate-100 text-center">
+            <Link to="/school/attendance" className="text-[11px] font-bold text-[#1D4ED8] hover:underline">
+              View Detailed Attendance →
+            </Link>
+          </div>
+        </div>
+
+        {/* Card 3: Fee Collection Overview (col-span-4) */}
+        <div className="lg:col-span-4 rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="flex items-center gap-1.5">
+              <Wallet className="h-4 w-4 text-[#1D4ED8]" />
+              <h3 className="font-bold text-slate-900 text-sm">Fee Collection Health</h3>
+            </div>
+            <Link to="/school/fees" className="text-slate-400 hover:text-[#1D4ED8] transition-colors" title="Open Finance">
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="space-y-2 py-1">
+            <div className="flex items-baseline justify-between">
+              <span className="text-[11px] text-slate-500 font-medium">Collection Progress</span>
+              <span className="text-xs font-black text-emerald-700">
+                {data.fees.collected + data.fees.outstanding > 0
+                  ? `${Math.round((data.fees.collected / (data.fees.collected + data.fees.outstanding)) * 100)}%`
+                  : "100%"}
+              </span>
+            </div>
+            {/* Progress bar */}
+            <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
+              <div
+                className="bg-emerald-500 h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${data.fees.collected + data.fees.outstanding > 0
+                    ? Math.round((data.fees.collected / (data.fees.collected + data.fees.outstanding)) * 100)
+                    : 100
+                    }%`,
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2.5 border border-slate-100">
+              <div>
+                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Total Collected</p>
+                <p className="text-sm font-extrabold text-emerald-700 mt-0.5">${data.fees.collected.toLocaleString()}</p>
+              </div>
+              <div>
+                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Outstanding</p>
+                <p className="text-sm font-extrabold text-rose-600 mt-0.5">${data.fees.outstanding.toLocaleString()}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-1.5 border-t border-slate-100 text-center">
+            <Link to="/school/fees" className="text-[11px] font-bold text-[#1D4ED8] hover:underline">
+              Manage Tuition & Fees →
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Bottom Row: Recent Live Activities & Quick Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        {/* Card 1: Recent Real Activities (col-span-7) */}
+        <div className="lg:col-span-7 rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+            <div className="flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              <h3 className="font-bold text-slate-900 text-sm">Recent Campus Activities</h3>
+            </div>
+            <Link to="/school/audit" className="text-[11px] font-bold text-[#1D4ED8] hover:underline">
+              View Audit Log →
+            </Link>
+          </div>
+
+          <div className="py-2 space-y-2">
+            {data.recentActivities && data.recentActivities.length > 0 ? (
+              data.recentActivities.map((act) => (
+                <div key={act.id} className="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-white hover:border-slate-200 hover:shadow-2xs transition">
+                  <div className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg font-bold ${act.type === "PAYMENT" ? "bg-emerald-50 text-emerald-600 border border-emerald-100" :
+                    act.type === "ENROLLMENT" ? "bg-blue-50 text-blue-600 border border-blue-100" : "bg-amber-50 text-amber-600 border border-amber-100"
+                    }`}>
+                    {act.type === "PAYMENT" ? <Wallet className="h-3.5 w-3.5" /> :
+                      act.type === "ENROLLMENT" ? <UserPlus className="h-3.5 w-3.5" /> : <ClipboardList className="h-3.5 w-3.5" />}
+                  </div>
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <p className="text-xs font-bold text-slate-900">{act.title}</p>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">{act.subtitle}</p>
+                  </div>
+                  <span className="text-[10px] text-slate-400 whitespace-nowrap font-medium">
+                    {new Date(act.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <div className="py-6 text-center text-slate-400">
+                <Sparkles className="mx-auto h-7 w-7 text-slate-300" />
+                <p className="mt-1.5 text-xs font-bold text-slate-700">No recent campus activities logged</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">Live student enrollments, fee collections, and events will appear here.</p>
+              </div>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+            <span>Branch: <strong className="text-slate-800">{schoolName}</strong></span>
+            <span>Code: <code className="font-mono text-blue-700 font-bold">{data.school.code || "BR-01"}</code></span>
+          </div>
+        </div>
+
+        {/* Card 2: Quick Actions (col-span-5) */}
+        <div className="lg:col-span-5 rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+            <div className="flex items-center gap-1.5">
+              <Star className="h-3.5 w-3.5 text-[#1D4ED8] fill-[#1D4ED8]" />
+              <h3 className="font-bold text-slate-900 text-sm">Quick Actions</h3>
+            </div>
+            <span className="text-[10px] font-semibold text-slate-400">Shortcuts</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 py-1.5">
+            {/* Add Student */}
+            <Link
+              to="/school/students/new"
+              className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-blue-50/70 hover:bg-blue-100/70 border border-blue-200/60 transition-all text-center group"
+            >
+              <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#1D4ED8] text-white shadow-2xs group-hover:scale-105 transition-transform">
+                <UserPlus className="h-4 w-4" />
+              </div>
+              <span className="text-xs font-bold text-blue-900 mt-1.5">New Student</span>
+            </Link>
+
+            {/* Manage Teachers */}
+            <Link
+              to="/school/teachers"
+              className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-purple-50/70 hover:bg-purple-100/70 border border-purple-200/60 transition-all text-center group"
+            >
+              <div className="grid h-8 w-8 place-items-center rounded-lg bg-purple-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                <User className="h-4 w-4" />
+              </div>
+              <span className="text-xs font-bold text-purple-900 mt-1.5">Teachers</span>
+            </Link>
+
+            {/* Collect Fees */}
+            <Link
+              to="/school/fees"
+              className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-emerald-50/70 hover:bg-emerald-100/70 border border-emerald-200/60 transition-all text-center group"
+            >
+              <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                <Wallet className="h-4 w-4" />
+              </div>
+              <span className="text-xs font-bold text-emerald-900 mt-1.5">Collect Fees</span>
+            </Link>
+
+            {/* Mark Attendance */}
+            <Link
+              to="/school/attendance"
+              className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-amber-50/70 hover:bg-amber-100/70 border border-amber-200/60 transition-all text-center group"
+            >
+              <div className="grid h-8 w-8 place-items-center rounded-lg bg-amber-500 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                <CheckSquare className="h-4 w-4" />
+              </div>
+              <span className="text-xs font-bold text-amber-900 mt-1.5">Attendance</span>
+            </Link>
+
+            {/* Announcements */}
+            <Link
+              to="/school/announcements"
+              className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-rose-50/70 hover:bg-rose-100/70 border border-rose-200/60 transition-all text-center group"
+            >
+              <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-500 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                <MessageSquare className="h-4 w-4" />
+              </div>
+              <span className="text-xs font-bold text-rose-900 mt-1.5">Notices</span>
+            </Link>
+
+            {/* Generate Report */}
+            <button
+              type="button"
+              onClick={() => setReportModalOpen(true)}
+              className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-sky-50/70 hover:bg-sky-100/70 border border-sky-200/60 transition-all text-center group cursor-pointer"
+            >
+              <div className="grid h-8 w-8 place-items-center rounded-lg bg-sky-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                <BarChart3 className="h-4 w-4" />
+              </div>
+              <span className="text-xs font-bold text-sky-900 mt-1.5">Reports</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive Report Generator Modal */}
+      {reportModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm overflow-y-auto animate-in fade-in">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white p-6 sm:p-8 shadow-2xl space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="grid h-10 w-10 place-items-center rounded-2xl bg-sky-50 text-sky-600">
+                  <BarChart3 className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Generate School Report</h3>
+                  <p className="text-xs text-slate-500">Instant CSV exports & analytics summaries.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportModalOpen(false)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {/* Option 1: Fees */}
+              <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200/80 hover:border-blue-200 bg-white hover:bg-slate-50/50 transition">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-600">
+                    <Wallet className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">Fee Defaulters & Balance Report</h4>
+                    <p className="text-[11px] text-slate-500">Student balances, unpaid bills, and statuses.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={downloadingReport !== null}
+                  onClick={() => downloadReport("fees")}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{downloadingReport === "fees" ? "Exporting..." : "Export CSV"}</span>
+                </button>
+              </div>
+
+              {/* Option 2: Attendance */}
+              <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200/80 hover:border-blue-200 bg-white hover:bg-slate-50/50 transition">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-[#2563eb]">
+                    <CheckSquare className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">Attendance Summary by Section</h4>
+                    <p className="text-[11px] text-slate-500">Daily presence, absence, and percentage rates.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={downloadingReport !== null}
+                  onClick={() => downloadReport("attendance")}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{downloadingReport === "attendance" ? "Exporting..." : "Export CSV"}</span>
+                </button>
+              </div>
+
+              {/* Option 3: Full Reports Hub */}
+              <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200/80 hover:border-blue-200 bg-white hover:bg-slate-50/50 transition">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-purple-50 text-purple-600">
+                    <GraduationCap className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">Alumni & Complete Reports Center</h4>
+                    <p className="text-[11px] text-slate-500">Open full reporting dashboard with search and tables.</p>
+                  </div>
+                </div>
+                <Link
+                  to="/school/reports"
+                  onClick={() => setReportModalOpen(false)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 transition"
+                >
+                  <span>Open Hub</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setReportModalOpen(false)}
+                className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AccountantDashboard() {
+  const [data, setData] = useState<AccountantDash | null>(null);
+  const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api<AccountantDash>("/api/v1/dashboard/accountant")
+      .then(setData)
+      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not load dashboard."));
+    api<SessionUser>("/api/v1/auth/me").then(setCurrentUser).catch(() => { });
+  }, []);
+
+  if (error) return <p className="text-red-600">{error}</p>;
+  if (!data) return <p className="text-slate-500">Loading dashboard...</p>;
+
+  return (
+    <div className="space-y-6">
+      {currentUser?.school && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-white p-4 shadow-xs">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600">
+              <Building2 className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Laanta aad hadda maamulayso (Active Branch)</p>
+              <p className="text-base font-bold text-slate-900">{currentUser.school.name}</p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            Finance Operations Active
+          </span>
+        </div>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <Card label="Collected" value={data.collected} tone="green" />
+        <Card label="Outstanding" value={data.outstanding} tone="amber" />
+        <Card label="Payments" value={data.paymentCount} tone="blue" />
+        <Card label="Unpaid bills" value={data.unpaid} tone="amber" />
+        <Card label="Partial bills" value={data.partial} tone="violet" />
+        <Card label="Waived" value={data.waived} tone="blue" />
+      </div>
+      <div className="space-y-3">
+        <h2 className="text-lg font-semibold text-slate-900">Recent payments</h2>
+        {data.recentPayments.map((payment) => (
+          <article key={payment.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="font-semibold text-slate-900">{payment.receiptNumber} · {payment.amount}</p>
+            <p className="text-sm text-slate-500">{payment.student}</p>
+          </article>
+        ))}
+        {!data.recentPayments.length ? <p className="text-slate-500">No payments yet.</p> : null}
+      </div>
+    </div>
+  );
+}
+
+export function RoleHome({ user }: { user: SessionUser }) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <Card label="Signed in as" value={`${user.firstName} ${user.lastName}`} tone="violet" />
+      <Card label="Portal" value={labels[user.role] ?? user.role} tone="blue" />
+    </div>
+  );
+}
+
+function Card({
+  label,
+  value,
+  tone = "violet",
+  icon,
+}: {
+  label: string;
+  value: string | number;
+  tone?: "blue" | "green" | "violet" | "amber";
+  icon?: ReactNode;
+}) {
+  const tones = {
+    blue: "bg-blue-50 text-blue-600",
+    green: "bg-emerald-50 text-emerald-600",
+    violet: "bg-violet-50 text-violet-600",
+    amber: "bg-amber-50 text-amber-600",
+  };
+  return (
+    <article className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${tones[tone]}`}>{icon ?? <LayoutDashboard className="h-5 w-5" />}</span>
+      <div className="min-w-0">
+        <p className="truncate text-xs text-slate-500">{label}</p>
+        <p className="mt-0.5 truncate text-xl font-semibold text-slate-950">{value}</p>
+      </div>
+    </article>
+  );
+}

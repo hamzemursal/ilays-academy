@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="100%" height="100%">
+  <defs>
+    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EFF6FF" />
+      <stop offset="60%" stop-color="#DBEAFE" />
+      <stop offset="100%" stop-color="#BFDBFE" />
+    </linearGradient>
+    <linearGradient id="buildingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E3A8A" />
+      <stop offset="100%" stop-color="#173B70" />
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#3B82F6" />
+    </linearGradient>
+    <linearGradient id="groundGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E2E8F0" />
+      <stop offset="100%" stop-color="#CBD5E1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Sky -->
+  <rect width="800" height="500" fill="url(#skyGrad)" />
+
+  <!-- Sun / Academic Light Glow -->
+  <circle cx="700" cy="90" r="60" fill="#FDE047" opacity="0.3" filter="blur(20px)" />
+  <circle cx="700" cy="90" r="35" fill="#FEF08A" opacity="0.7" />
+
+  <!-- Subtle clouds -->
+  <path d="M 80 100 Q 110 80 140 100 Q 170 85 200 105 Q 220 115 210 130 L 70 130 Z" fill="#FFFFFF" opacity="0.7" />
+  <path d="M 450 70 Q 480 50 510 70 Q 540 55 570 75 L 440 85 Z" fill="#FFFFFF" opacity="0.5" />
+
+  <!-- Ground Plaza -->
+  <rect y="360" width="800" height="140" fill="url(#groundGrad)" />
+  <path d="M 0 360 L 800 360" stroke="#94A3B8" stroke-width="2" />
+  
+  <!-- Campus Lawn & Pathways -->
+  <path d="M 0 420 L 800 420 L 800 500 L 0 500 Z" fill="#10B981" opacity="0.15" />
+  <polygon points="340,360 460,360 520,500 280,500" fill="#F8FAFC" opacity="0.8" />
+  <line x1="400" y1="360" x2="400" y2="500" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="8 6" />
+
+  <!-- Main Campus Building (Central Hall) -->
+  <g transform="translate(160, 140)">
+    <!-- Rear Wings -->
+    <rect x="-60" y="80" width="120" height="140" fill="#1E293B" rx="4" />
+    <rect x="420" y="80" width="120" height="140" fill="#1E293B" rx="4" />
+
+    <!-- Main Hall Block -->
+    <rect x="60" y="40" width="360" height="180" fill="url(#buildingGrad)" rx="8" />
+    
+    <!-- Roof Pediment / Architectural Triangle -->
+    <polygon points="60,40 240,-20 420,40" fill="#0F172A" />
+    <polygon points="75,38 240,-12 405,38" fill="#1E3A8A" />
+
+    <!-- Central Crest Emblem -->
+    <circle cx="240" cy="18" r="16" fill="#FFFFFF" />
+    <circle cx="240" cy="18" r="13" fill="#1D4ED8" />
+    <path d="M 235 18 L 240 13 L 245 18 L 240 23 Z" fill="#FDE047" />
+
+    <!-- Upper Columns & Windows -->
+    <g fill="#93C5FD">
+      <rect x="90" y="60" width="35" height="45" rx="3" />
+      <rect x="145" y="60" width="35" height="45" rx="3" />
+      <rect x="200" y="60" width="35" height="45" rx="3" />
+      <rect x="245" y="60" width="35" height="45" rx="3" />
+      <rect x="300" y="60" width="35" height="45" rx="3" />
+      <rect x="355" y="60" width="35" height="45" rx="3" />
+
+      <rect x="90" y="120" width="35" height="40" rx="3" />
+      <rect x="145" y="120" width="35" height="40" rx="3" />
+      <rect x="300" y="120" width="35" height="40" rx="3" />
+      <rect x="355" y="120" width="35" height="40" rx="3" />
+    </g>
+
+    <!-- Grand Entrance Portal -->
+    <path d="M 205 120 Q 240 100 275 120 L 275 220 L 205 220 Z" fill="#0F172A" />
+    <rect x="212" y="130" width="56" height="90" fill="#38BDF8" opacity="0.6" rx="2" />
+    <line x1="240" y1="130" x2="240" y2="220" stroke="#0F172A" stroke-width="2" />
+
+    <!-- Portico Pillars -->
+    <rect x="195" y="55" width="8" height="165" fill="#F8FAFC" />
+    <rect x="277" y="55" width="8" height="165" fill="#F8FAFC" />
+
+    <!-- Entrance Steps -->
+    <rect x="170" y="215" width="140" height="5" fill="#E2E8F0" />
+    <rect x="160" y="220" width="160" height="5" fill="#CBD5E1" />
+
+    <!-- Building Sign -->
+    <rect x="140" y="42" width="200" height="10" rx="2" fill="#FFFFFF" />
+    <text x="240" y="50" font-family="system-ui, -apple-system, sans-serif" font-size="7" font-weight="900" fill="#1E3A8A" text-anchor="middle" letter-spacing="1">ILAYS ACADEMY · LAASCAANOOD</text>
+  </g>
+
+  <!-- Trees & Campus Landscaping -->
+  <g transform="translate(60, 310)">
+    <rect x="22" y="30" width="6" height="25" fill="#78350F" />
+    <circle cx="25" cy="20" r="24" fill="#059669" />
+    <circle cx="20" cy="12" r="16" fill="#10B981" />
+  </g>
+  <g transform="translate(680, 310)">
+    <rect x="22" y="30" width="6" height="25" fill="#78350F" />
+    <circle cx="25" cy="20" r="24" fill="#059669" />
+    <circle cx="28" cy="14" r="16" fill="#10B981" />
+  </g>
+
+  <!-- Flagpole with Flag -->
+  <line x1="120" y1="200" x2="120" y2="360" stroke="#64748B" stroke-width="3" />
+  <circle cx="120" cy="198" r="3" fill="#F59E0B" />
+  <rect x="122" y="202" width="36" height="22" fill="#1D4ED8" rx="2" />
+  <polygon points="135,208 140,218 130,214" fill="#FFFFFF" />
+</svg>

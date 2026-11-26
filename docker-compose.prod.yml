@@ -1,0 +1,102 @@
+# ==============================================================================
+# Production Docker Compose Configuration for Ilays Academy EMP
+# Multi-container production stack: PostgreSQL + API + Nginx Web SPA
+# ==============================================================================
+
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: emp-postgres-prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-emp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-education}
+    volumes:
+      - emp_postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db:/docker-entrypoint-initdb.d
+    networks:
+      - emp-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-emp} -d ${POSTGRES_DB:-education}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: emp-api-prod
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-emp}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-education}?schema=public&connection_limit=20
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      WEB_ORIGIN: ${WEB_ORIGIN:-https://emp.ilaysacademy.com}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
+    volumes:
+      - emp_app_storage:/app/storage
+    networks:
+      - emp-internal
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/api/v1/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: emp-web-prod
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    networks:
+      - emp-internal
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/nginx-health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+volumes:
+  emp_postgres_data:
+    name: emp_postgres_data
+  emp_app_storage:
+    name: emp_app_storage
+
+networks:
+  emp-internal:
+    name: emp-internal
+    driver: bridge

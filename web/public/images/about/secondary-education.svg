@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="100%" height="100%">
+  <defs>
+    <linearGradient id="secBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F1F5F9" />
+      <stop offset="100%" stop-color="#E2E8F0" />
+    </linearGradient>
+  </defs>
+  <rect width="600" height="400" fill="url(#secBg)" />
+
+  <!-- Science Lab & Mathematics Blackboard -->
+  <g transform="translate(100, 60)">
+    <rect width="400" height="190" fill="#1E293B" rx="12" stroke="#475569" stroke-width="6" />
+    <!-- Math & Science Formulas -->
+    <text x="30" y="50" font-family="'Courier New', monospace" font-size="18" fill="#38BDF8" font-weight="bold">E = mc²</text>
+    <text x="30" y="90" font-family="'Courier New', monospace" font-size="16" fill="#FACC15" font-weight="bold">a² + b² = c²</text>
+    <text x="30" y="130" font-family="'Courier New', monospace" font-size="15" fill="#4ADE80" font-weight="bold">H₂O + CO₂ → C₆H₁₂O₆ + O₂</text>
+    <text x="250" y="55" font-family="'Courier New', monospace" font-size="16" fill="#F472B6" font-weight="bold">f(x) = ∫ 2x dx</text>
+    <text x="250" y="95" font-family="'Courier New', monospace" font-size="16" fill="#A78BFA" font-weight="bold">F = G(m₁m₂)/r²</text>
+    <text x="250" y="135" font-family="'Courier New', monospace" font-size="16" fill="#FB923C" font-weight="bold">DNA: A-T, C-G</text>
+    <!-- Chalk Tray -->
+    <rect x="-10" y="190" width="420" height="10" fill="#64748B" rx="2" />
+    <rect x="40" y="186" width="30" height="4" fill="#FFFFFF" rx="1" />
+    <rect x="90" y="186" width="25" height="4" fill="#FACC15" rx="1" />
+  </g>
+
+  <!-- Laboratory Table -->
+  <rect x="80" y="270" width="440" height="18" fill="#334155" rx="3" />
+  <rect x="120" y="288" width="16" height="92" fill="#1E293B" />
+  <rect x="464" y="288" width="16" height="92" fill="#1E293B" />
+
+  <!-- Science Flasks & Microscopes -->
+  <g transform="translate(180, 270)">
+    <!-- Conical Flask -->
+    <polygon points="-25,0 -10,-45 10,-45 25,0" fill="#67E8F9" opacity="0.8" stroke="#0891B2" stroke-width="2" />
+    <rect x="-8" y="-60" width="16" height="16" fill="#E0F2FE" stroke="#0891B2" stroke-width="2" />
+    <!-- Liquid inside -->
+    <polygon points="-22,0 -15,-25 15,-25 22,0" fill="#06B6D4" opacity="0.9" />
+    <!-- Bubbles -->
+    <circle cx="-5" cy="-10" r="3" fill="#FFFFFF" />
+    <circle cx="8" cy="-18" r="2" fill="#FFFFFF" />
+  </g>
+
+  <!-- Microscope -->
+  <g transform="translate(340, 270)">
+    <rect x="-30" y="-8" width="60" height="8" fill="#475569" rx="2" />
+    <path d="M 0 -8 L 0 -50 A 25 25 0 0 1 25 -75 L 25 -95" fill="none" stroke="#1E293B" stroke-width="10" stroke-linecap="round" />
+    <rect x="15" y="-120" width="20" height="30" fill="#2563EB" rx="3" />
+    <rect x="20" y="-130" width="10" height="12" fill="#1E40AF" />
+    <rect x="12" y="-60" width="26" height="8" fill="#94A3B8" />
+  </g>
+
+  <!-- Secondary Badge -->
+  <g transform="translate(300, 360)">
+    <rect x="-110" y="-14" width="220" height="28" rx="14" fill="#173B70" />
+    <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#FFFFFF" text-anchor="middle" letter-spacing="1">SECONDARY EDUCATION</text>
+  </g>
+</svg>

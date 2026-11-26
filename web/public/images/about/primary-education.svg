@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="100%" height="100%">
+  <defs>
+    <linearGradient id="primaryBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EFF6FF" />
+      <stop offset="100%" stop-color="#DBEAFE" />
+    </linearGradient>
+  </defs>
+  <rect width="600" height="400" fill="url(#primaryBg)" />
+  <circle cx="500" cy="80" r="100" fill="#FDE047" opacity="0.3" filter="blur(30px)" />
+  
+  <!-- Desk & Learning Station -->
+  <rect x="100" y="270" width="400" height="20" fill="#92400E" rx="4" />
+  <rect x="140" y="290" width="20" height="90" fill="#78350F" />
+  <rect x="440" y="290" width="20" height="90" fill="#78350F" />
+
+  <!-- Open Book & ABC / 123 Blocks -->
+  <g transform="translate(230, 180)">
+    <!-- Book pages -->
+    <path d="M 0 70 Q 70 50 140 70 L 140 30 Q 70 10 0 30 Z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" />
+    <path d="M 0 70 Q -70 50 -140 70 L -140 30 Q -70 10 0 30 Z" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2" />
+    <line x1="0" y1="28" x2="0" y2="72" stroke="#94A3B8" stroke-width="3" />
+    <!-- Text lines -->
+    <line x1="-120" y1="40" x2="-20" y2="40" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" />
+    <line x1="-120" y1="50" x2="-40" y2="50" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" />
+    <line x1="-120" y1="60" x2="-30" y2="60" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" />
+    <line x1="20" y1="40" x2="120" y2="40" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" />
+    <line x1="40" y1="50" x2="120" y2="50" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" />
+    <line x1="30" y1="60" x2="120" y2="60" stroke="#93C5FD" stroke-width="3" stroke-linecap="round" />
+  </g>
+
+  <!-- Colorful Learning Blocks -->
+  <g transform="translate(130, 210)">
+    <rect x="0" y="10" width="50" height="50" fill="#EF4444" rx="8" />
+    <text x="25" y="44" font-family="system-ui, sans-serif" font-size="28" font-weight="900" fill="#FFFFFF" text-anchor="middle">A</text>
+  </g>
+  <g transform="translate(190, 210)">
+    <rect x="0" y="10" width="50" height="50" fill="#3B82F6" rx="8" />
+    <text x="25" y="44" font-family="system-ui, sans-serif" font-size="28" font-weight="900" fill="#FFFFFF" text-anchor="middle">B</text>
+  </g>
+  <g transform="translate(420, 210)">
+    <rect x="0" y="10" width="50" height="50" fill="#10B981" rx="8" />
+    <text x="25" y="44" font-family="system-ui, sans-serif" font-size="28" font-weight="900" fill="#FFFFFF" text-anchor="middle">1</text>
+  </g>
+
+  <!-- Globe on Desk -->
+  <g transform="translate(390, 150)">
+    <circle cx="0" cy="0" r="28" fill="#38BDF8" stroke="#0284C7" stroke-width="2" />
+    <path d="M -15 -10 Q 0 -5 10 -20 Q 20 0 10 15 Q -10 10 -15 -10 Z" fill="#22C55E" />
+    <path d="M -20 10 Q -5 20 0 24" fill="#22C55E" />
+    <!-- Stand -->
+    <path d="M 0 28 A 36 36 0 0 0 0 -28" fill="none" stroke="#64748B" stroke-width="4" />
+    <line x1="0" y1="28" x2="0" y2="60" stroke="#64748B" stroke-width="4" />
+    <ellipse cx="0" cy="60" rx="16" ry="6" fill="#475569" />
+  </g>
+
+  <!-- Educational Badge -->
+  <g transform="translate(300, 70)">
+    <circle cx="0" cy="0" r="32" fill="#1D4ED8" />
+    <circle cx="0" cy="0" r="28" fill="#EFF6FF" />
+    <path d="M -12 4 L -4 12 L 14 -6" fill="none" stroke="#1D4ED8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+  <text x="300" y="125" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#173B70" text-anchor="middle" letter-spacing="1">PRIMARY EDUCATION</text>
+</svg>

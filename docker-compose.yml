@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: emp
+      POSTGRES_PASSWORD: emp
+      POSTGRES_DB: education
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - emp_pg:/var/lib/postgresql/data
+
+volumes:
+  emp_pg:

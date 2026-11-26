@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="100%" height="100%">
+  <defs>
+    <linearGradient id="studentBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <linearGradient id="capGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#1E293B" />
+    </linearGradient>
+  </defs>
+
+  <!-- Circular Base -->
+  <circle cx="32" cy="32" r="32" fill="url(#studentBg)" />
+
+  <!-- Background Decorative Academic Ring -->
+  <circle cx="32" cy="32" r="30.5" fill="none" stroke="#60A5FA" stroke-width="1" opacity="0.3" />
+
+  <!-- Student Shoulders / Uniform -->
+  <path d="M 12 60 C 12 47 21 41 32 41 C 43 41 52 47 52 60 Z" fill="#1E3A8A" />
+
+  <!-- School Uniform Shirt Collar -->
+  <polygon points="32,41 24,49 27,49 32,45 37,49 40,49" fill="#FFFFFF" />
+
+  <!-- Student Backpack Straps -->
+  <path d="M 18 45 L 21 60" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round" />
+  <path d="M 46 45 L 43 60" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round" />
+
+  <!-- Student Neck -->
+  <rect x="29" y="34" width="6" height="8" fill="#F8FAFC" rx="1" />
+
+  <!-- Student Head / Face -->
+  <circle cx="32" cy="25" r="9" fill="#F1F5F9" />
+
+  <!-- Youthful Smile / Cheerful Expression -->
+  <path d="M 29.5 27 Q 32 30 34.5 27" fill="none" stroke="#64748B" stroke-width="1.2" stroke-linecap="round" />
+  <circle cx="28.5" cy="23.5" r="1.1" fill="#475569" />
+  <circle cx="35.5" cy="23.5" r="1.1" fill="#475569" />
+
+  <!-- Graduation Mortarboard Cap (Student Milestone Emblem) -->
+  <!-- Cap Skull Base -->
+  <path d="M 23 18 Q 32 21 41 18 L 40 14 Q 32 17 24 14 Z" fill="#0F172A" />
+
+  <!-- Mortarboard Diamond Top -->
+  <polygon points="32,8 49,14 32,20 15,14" fill="url(#capGrad)" stroke="#38BDF8" stroke-width="0.8" />
+
+  <!-- Golden Tassel Button & String -->
+  <circle cx="32" cy="14" r="1.8" fill="#FACC15" />
+  <path d="M 32 14 Q 40 16 43 23" fill="none" stroke="#FACC15" stroke-width="1.5" stroke-linecap="round" />
+  <rect x="41.5" y="23" width="3" height="4" rx="1" fill="#EAB308" />
+</svg>

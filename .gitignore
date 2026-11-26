@@ -1,0 +1,34 @@
+node_modules/
+dist/
+
+# Environment files
+.env
+.env.*
+.env*.local
+*.env
+!.env.example
+
+*.log
+.DS_Store
+coverage/
+
+# Database dumps (preserve Prisma migration SQL)
+*.dump
+*.sql
+*.dump.sql
+backup*.sql
+!api/prisma/migrations/**/migration.sql
+
+# Build caches & tool configs
+*.tsbuildinfo
+.postman/
+postman/
+
+api/storage/
+storage/
+mobile/.dart_tool/
+mobile/.flutter-plugins-dependencies
+mobile/build/
+mobile/.idea/
+mobile/**/Generated.xcconfig
+mobile/**/flutter_export_environment.sh
