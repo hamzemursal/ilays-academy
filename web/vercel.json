@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://education-platform-2vmq.onrender.com/api/:path*"
+      "destination": "https://ilays-api.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
