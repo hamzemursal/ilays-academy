@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { api, homeByRole, type SessionUser } from "./lib/api";
 import { AcademicYearPage, AcademicYearsPage, ClassGroupPage, SectionPage, SubjectsPage } from "./pages/AcademicPages";
+import { SectionsDirectoryPage } from "./pages/SectionsDirectoryPage";
 import { AttendancePage } from "./pages/AttendancePage";
 import { SchoolAttendanceDashboard } from "./pages/SchoolAttendanceDashboard";
 import { SchoolSettingsPage } from "./pages/SchoolSettingsPage";
@@ -76,6 +77,8 @@ export function App() {
       <Route path="/school/audit" element={<Protected user={user} onUserUpdated={setUser} role="SCHOOL_ADMIN" title="Audit"><AuditPage /></Protected>} />
       <Route path="/school/academic-years" element={<Protected user={user} role="SCHOOL_ADMIN" title="Academic years"><AcademicYearsPage /></Protected>} />
       <Route path="/school/academic-years/:academicYearId" element={<Protected user={user} role="SCHOOL_ADMIN" title="Classes"><AcademicYearPage /></Protected>} />
+      <Route path="/school/sections" element={<Protected user={user} role="SCHOOL_ADMIN" title="Classes & Sections"><SectionsDirectoryPage /></Protected>} />
+      <Route path="/school/classes" element={<Protected user={user} role="SCHOOL_ADMIN" title="Classes & Sections"><SectionsDirectoryPage /></Protected>} />
       <Route path="/school/classes/:classGroupId" element={<Protected user={user} role="SCHOOL_ADMIN" title="Sections"><ClassGroupPage /></Protected>} />
       <Route path="/school/sections/:sectionId" element={<Protected user={user} role="SCHOOL_ADMIN" title="Section students"><SectionPage /></Protected>} />
       <Route path="/school/subjects" element={<Protected user={user} role="SCHOOL_ADMIN" title="Subjects"><SubjectsPage /></Protected>} />

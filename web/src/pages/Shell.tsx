@@ -22,6 +22,7 @@ import {
   FileSpreadsheet,
   FileText,
   GraduationCap,
+  Layers,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -203,6 +204,7 @@ type AccountantDash = {
 type NavIconKey =
   | "dashboard"
   | "academic"
+  | "sections"
   | "students"
   | "teachers"
   | "staff"
@@ -236,6 +238,7 @@ const iconClass = "h-5 w-5 shrink-0";
 const navIcons: Record<NavIconKey, ReactNode> = {
   dashboard: <LayoutDashboard className={iconClass} />,
   academic: <BookOpen className={iconClass} />,
+  sections: <Layers className={iconClass} />,
   students: <Users className={iconClass} />,
   teachers: <UserPlus className={iconClass} />,
   staff: <ClipboardList className={iconClass} />,
@@ -347,23 +350,24 @@ export function Shell({
         ]
         : [
           { to: "/school/dashboard", label: "Dashboard", icon: "dashboard" },
-          { to: "/school/subjects", label: "Subjects", icon: "subjects" },
-          { to: "/school/audit", label: "Audit log", icon: "audit" },
-          { to: "/school/academic-years", label: "Academic years", icon: "academic" },
-          { to: "/school/students", label: "Students", icon: "students" },
-          { to: "/school/parents", label: "Parents", icon: "parents" },
-          { to: "/school/teachers", label: "Teachers", icon: "teachers" },
-          { to: "/school/staff", label: "Staff Members", icon: "staff" },
-          { to: "/school/accountants", label: "Accountants", icon: "accountants" },
-          { to: "/school/attendance", label: "Attendance", icon: "attendance" },
-          { to: "/school/conduct", label: "Conduct & Welfare", icon: "conduct" },
+          { to: "/school/sections", label: "Classes & Sections", icon: "sections" },
           { to: "/school/exams", label: "Exams", icon: "exams" },
           { to: "/school/results", label: "Results", icon: "reports" },
+          { to: "/school/students", label: "Students", icon: "students" },
+          { to: "/school/attendance", label: "Attendance", icon: "attendance" },
+          { to: "/school/teachers", label: "Teachers", icon: "teachers" },
+          { to: "/school/academic-years", label: "Academic years", icon: "academic" },
+          { to: "/school/subjects", label: "Subjects", icon: "subjects" },
+          { to: "/school/parents", label: "Parents", icon: "parents" },
+          { to: "/school/staff", label: "Staff Members", icon: "staff" },
+          { to: "/school/accountants", label: "Accountants", icon: "accountants" },
+          { to: "/school/conduct", label: "Conduct & Welfare", icon: "conduct" },
           { to: "/school/promotion", label: "Promotion", icon: "promotion" },
           { to: "/school/alumni", label: "Alumni", icon: "alumni" },
           { to: "/school/transfers", label: "Transfers", icon: "transfers" },
           { to: "/school/fees", label: "Finance", icon: "finance" },
           { to: "/school/reports", label: "Reports", icon: "reports" },
+          { to: "/school/audit", label: "Audit log", icon: "audit" },
           { to: "/school/announcements", label: "Announcements", icon: "announcements" },
           { to: "/school/settings", label: "Settings", icon: "settings" },
           { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },
@@ -470,7 +474,9 @@ export function Shell({
                           ? "Your teacher record."
                           : location.pathname.startsWith("/teacher")
                             ? "Your classes, exams, and marks."
-                            : location.pathname.startsWith("/school/results")
+                            : location.pathname.startsWith("/school/sections")
+                              ? "Browse and manage classes, sections, and students by academic year."
+                              : location.pathname.startsWith("/school/results")
                               ? "Review submitted marks, approve them, then publish the approved results."
                               : location.pathname.startsWith("/school/exams")
                                 ? "Choose the year, dates, classes, sections, and subjects. You can edit the exam later."
@@ -522,6 +528,7 @@ export function Shell({
     schoolMenu &&
     (title === "Parents" ||
       title === "Students" ||
+      title === "Classes & Sections" ||
       title === "Attendance" ||
       title === "Student profile" ||
       title === "Dashboard" ||
