@@ -32,49 +32,12 @@ async function resolveMainOrg(userSchoolOrgId?: string | null): Promise<string |
 
 const DEFAULT_STAFF_CATEGORIES = [
   {
-    name: "Administration & Management",
-    description: "Executive leadership, campus administration, and office operations",
+    name: "Staff Roles",
+    description: "Core institution operational staff positions",
     positions: [
-      { name: "Principal / Headmaster", description: "Overall school leader and academic head" },
-      { name: "Deputy Principal", description: "Assistant head of school and administrator" },
-      { name: "School Administrator", description: "General school operations and documentation" },
-      { name: "Registrar / Admissions Officer", description: "Student admissions and records management" },
-      { name: "Secretary / Receptionist", description: "Front desk, communications, and visitor reception" },
-      { name: "Human Resources Officer", description: "Staff welfare, contracts, and attendance" },
-    ],
-  },
-  {
-    name: "Finance & Accounts",
-    description: "Financial control, fee collection, and accounting records",
-    positions: [
-      { name: "School Accountant", description: "Financial reporting, payroll, and budget management" },
-      { name: "Cashier / Bursar", description: "Student fee receipts and cashiering" },
-      { name: "Procurement & Storekeeper", description: "Supplies, textbook inventory, and purchasing" },
-    ],
-  },
-  {
-    name: "Academic Support & Student Welfare",
-    description: "Direct academic support, student discipline, counseling, and library",
-    positions: [
-      { name: "Librarian", description: "Library cataloging and reading resource management" },
-      { name: "Science Lab Technician", description: "Science laboratory maintenance and apparatus" },
-      { name: "IT Support / Computer Lab Attendant", description: "School network, computer lab, and digital systems" },
-      { name: "Guidance & Student Counselor", description: "Counseling and student emotional support" },
-      { name: "Discipline & Welfare Master", description: "Campus conduct and student behavior" },
-      { name: "Matron / Boarding Master", description: "Dormitory and student boarding care" },
-    ],
-  },
-  {
-    name: "Facilities, Security & Logistics",
-    description: "Campus safety, student transport, cleaning, and maintenance",
-    positions: [
-      { name: "School Bus Driver", description: "Student transit and bus safety" },
-      { name: "Security Guard / Watchman", description: "Gate security and campus safety" },
-      { name: "Head Chef / Cook", description: "Kitchen meals preparation" },
-      { name: "Kitchen Assistant", description: "Dining hall and dish cleaning" },
-      { name: "Cleaner / Janitor", description: "Classroom and compound sanitation" },
-      { name: "Maintenance & Electrician", description: "Plumbing, electrical, and facility repair" },
-      { name: "School Nurse / First Aider", description: "Campus clinic and student health" },
+      { name: "Attendance", description: "Class attendance tracking and verification" },
+      { name: "Accountant", description: "Finance, billing, fees, and accounting" },
+      { name: "Guard", description: "Campus security, gate control, and safety" },
     ],
   },
 ];

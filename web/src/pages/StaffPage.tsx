@@ -2460,10 +2460,9 @@ export function StaffProfilePage() {
                     onChange={(e) => setAssignForm({ ...assignForm, responsibility: e.target.value as any })}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 outline-none transition"
                   >
-                    <option value="ATTENDANCE">Attendance Tracking</option>
-                    <option value="FINANCE">Fees &amp; Billing</option>
-                    <option value="ACCOUNTING">Accounting &amp; Finance</option>
-                    <option value="GUARD">Security &amp; Gate Control</option>
+                    <option value="ATTENDANCE">Attendance</option>
+                    <option value="ACCOUNTING">Accountant</option>
+                    <option value="GUARD">Guard</option>
                   </select>
                 </div>
 
