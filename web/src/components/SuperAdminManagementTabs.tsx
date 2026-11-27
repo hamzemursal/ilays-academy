@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { AdminAvatar } from "./AdminAvatar";
+import { EditablePositionCombobox } from "./EditablePositionCombobox";
+import { PasswordLinkDialog, passwordLinkUrl } from "./PasswordLinkDialog";
 
 type CategoryWithPositions = {
   id: string;
@@ -684,6 +686,44 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
   const [toggleReason, setToggleReason] = useState("");
   const [toggling, setToggling] = useState(false);
 
+  // Cross-school registration for Super Admin
+  const [schools, setSchools] = useState<Array<{ id: string; name: string }>>([]);
+  const [categories, setCategories] = useState<CategoryWithPositions[]>([]);
+  const [showCreateTeacherModal, setShowCreateTeacherModal] = useState(false);
+  const [showCreateStaffModal, setShowCreateStaffModal] = useState(false);
+  const [creatingTeacher, setCreatingTeacher] = useState(false);
+  const [creatingStaff, setCreatingStaff] = useState(false);
+  const [passwordLink, setPasswordLink] = useState<{ url: string; email?: string } | null>(null);
+
+  const [teacherForm, setTeacherForm] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    qualification: "",
+    schoolId: "",
+  });
+
+  const [staffForm, setStaffForm] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    designation: "",
+    positionId: "",
+    schoolId: "",
+    createLogin: true,
+  });
+
+  useEffect(() => {
+    api<Array<{ id: string; name: string }>>("/api/v1/superadmin/schools")
+      .then((res) => setSchools(res || []))
+      .catch(() => {});
+    api<CategoryWithPositions[]>("/api/v1/staff-categories")
+      .then((res) => setCategories(res || []))
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (initialType) setRegistryType(initialType);
   }, [initialType]);
@@ -705,6 +745,68 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
   useEffect(() => {
     load();
   }, [registryType, statusFilter]);
+
+  async function handleCreateTeacher(e: React.FormEvent) {
+    e.preventDefault();
+    setCreatingTeacher(true);
+    setError("");
+    setMessage("");
+    try {
+      const res = await api<{ id: string; publicId: string; setPasswordPath?: string }>("/api/v1/teachers", {
+        method: "POST",
+        body: JSON.stringify({
+          firstName: teacherForm.firstName.trim(),
+          lastName: teacherForm.lastName.trim(),
+          email: teacherForm.email.trim(),
+          phone: teacherForm.phone.trim(),
+          qualification: teacherForm.qualification.trim() || undefined,
+          schoolId: teacherForm.schoolId || undefined,
+        }),
+      });
+      setMessage(`Teacher ${teacherForm.firstName} ${teacherForm.lastName} registered successfully.`);
+      setShowCreateTeacherModal(false);
+      if (res.setPasswordPath) {
+        setPasswordLink({ url: passwordLinkUrl(res.setPasswordPath), email: teacherForm.email.trim() });
+      }
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to register teacher.");
+    } finally {
+      setCreatingTeacher(false);
+    }
+  }
+
+  async function handleCreateStaff(e: React.FormEvent) {
+    e.preventDefault();
+    setCreatingStaff(true);
+    setError("");
+    setMessage("");
+    try {
+      const res = await api<{ id: string; publicId: string; setPasswordPath?: string }>("/api/v1/staff", {
+        method: "POST",
+        body: JSON.stringify({
+          firstName: staffForm.firstName.trim(),
+          lastName: staffForm.lastName.trim(),
+          email: staffForm.email.trim() || undefined,
+          phone: staffForm.phone.trim(),
+          designation: staffForm.designation.trim() || undefined,
+          positionId: staffForm.positionId || undefined,
+          schoolId: staffForm.schoolId || undefined,
+          createLogin: staffForm.createLogin,
+        }),
+      });
+      setMessage(`Staff member ${staffForm.firstName} ${staffForm.lastName} registered successfully.`);
+      setShowCreateStaffModal(false);
+      if (res.setPasswordPath) {
+        setPasswordLink({ url: passwordLinkUrl(res.setPasswordPath), email: staffForm.email.trim() });
+      }
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to register staff member.");
+    } finally {
+      setCreatingStaff(false);
+    }
+  }
 
   async function handleConfirmGlobalToggle() {
     if (!toggleTarget) return;
@@ -811,15 +913,61 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
           />
         </form>
 
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500"
-        >
-          <option value="ALL">All Global Statuses</option>
-          <option value="ACTIVE">Global ACTIVE</option>
-          <option value="INACTIVE">Global INACTIVE</option>
-        </select>
+        <div className="flex items-center gap-2">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500"
+          >
+            <option value="ALL">All Global Statuses</option>
+            <option value="ACTIVE">Global ACTIVE</option>
+            <option value="INACTIVE">Global INACTIVE</option>
+          </select>
+
+          {registryType === "teachers" && (
+            <button
+              type="button"
+              onClick={() => {
+                setTeacherForm({
+                  firstName: "",
+                  lastName: "",
+                  email: "",
+                  phone: "",
+                  qualification: "",
+                  schoolId: schools[0]?.id || "",
+                });
+                setShowCreateTeacherModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>+ Register Teacher</span>
+            </button>
+          )}
+
+          {registryType === "staff" && (
+            <button
+              type="button"
+              onClick={() => {
+                setStaffForm({
+                  firstName: "",
+                  lastName: "",
+                  email: "",
+                  phone: "",
+                  designation: "",
+                  positionId: "",
+                  schoolId: schools[0]?.id || "",
+                  createLogin: true,
+                });
+                setShowCreateStaffModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>+ Register Staff Member</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Table */}
@@ -1199,6 +1347,287 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
             </div>
           </div>
         </div>
+      )}
+
+      {/* SUPER ADMIN: REGISTER TEACHER MODAL */}
+      {showCreateTeacherModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleCreateTeacher}
+            className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 animate-in fade-in"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600">
+                  <User className="h-5 w-5" />
+                </div>
+                <div>
+                  <h4 className="text-base font-bold text-slate-900">Register New Teacher</h4>
+                  <p className="text-xs text-slate-500">Register teacher identity and link to campus.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateTeacherModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                School Campus / Branch *
+                <select
+                  required
+                  value={teacherForm.schoolId}
+                  onChange={(e) => setTeacherForm({ ...teacherForm, schoolId: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                >
+                  <option value="">Select school campus...</option>
+                  {schools.map((sc) => (
+                    <option key={sc.id} value={sc.id}>
+                      {sc.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block text-xs font-semibold text-slate-700">
+                  First Name *
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Mahad"
+                    value={teacherForm.firstName}
+                    onChange={(e) => setTeacherForm({ ...teacherForm, firstName: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-slate-700">
+                  Last Name *
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Warsame"
+                    value={teacherForm.lastName}
+                    onChange={(e) => setTeacherForm({ ...teacherForm, lastName: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Email Address *
+                  <input
+                    type="email"
+                    required
+                    placeholder="teacher@example.com"
+                    value={teacherForm.email}
+                    onChange={(e) => setTeacherForm({ ...teacherForm, email: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-slate-700">
+                  Phone Number *
+                  <input
+                    type="tel"
+                    required
+                    placeholder="+252 61..."
+                    value={teacherForm.phone}
+                    onChange={(e) => setTeacherForm({ ...teacherForm, phone: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </label>
+              </div>
+
+              <label className="block text-xs font-semibold text-slate-700">
+                Academic Qualification
+                <input
+                  type="text"
+                  placeholder="e.g. B.Ed in Science & Mathematics"
+                  value={teacherForm.qualification}
+                  onChange={(e) => setTeacherForm({ ...teacherForm, qualification: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                />
+              </label>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                onClick={() => setShowCreateTeacherModal(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={creatingTeacher}
+                className="rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-2 text-xs font-semibold text-white shadow-xs transition disabled:opacity-50 cursor-pointer"
+              >
+                {creatingTeacher ? "Registering..." : "Register Teacher"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* SUPER ADMIN: REGISTER STAFF MODAL */}
+      {showCreateStaffModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleCreateStaff}
+            className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 animate-in fade-in"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600">
+                  <Briefcase className="h-5 w-5" />
+                </div>
+                <div>
+                  <h4 className="text-base font-bold text-slate-900">Register New Staff Member</h4>
+                  <p className="text-xs text-slate-500">Register employee and assign campus &amp; job position.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateStaffModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                School Campus / Branch *
+                <select
+                  required
+                  value={staffForm.schoolId}
+                  onChange={(e) => setStaffForm({ ...staffForm, schoolId: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                >
+                  <option value="">Select school campus...</option>
+                  {schools.map((sc) => (
+                    <option key={sc.id} value={sc.id}>
+                      {sc.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block text-xs font-semibold text-slate-700">
+                  First Name *
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Farhan"
+                    value={staffForm.firstName}
+                    onChange={(e) => setStaffForm({ ...staffForm, firstName: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-slate-700">
+                  Last Name *
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Jama"
+                    value={staffForm.lastName}
+                    onChange={(e) => setStaffForm({ ...staffForm, lastName: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Phone Number *
+                  <input
+                    type="tel"
+                    required
+                    placeholder="+252 61..."
+                    value={staffForm.phone}
+                    onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-slate-700">
+                  Email Address {staffForm.createLogin ? "*" : "(Optional)"}
+                  <input
+                    type="email"
+                    required={staffForm.createLogin}
+                    placeholder="staff@example.com"
+                    value={staffForm.email}
+                    onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </label>
+              </div>
+
+              {/* Position Combobox with Custom Typing Support */}
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5">
+                <EditablePositionCombobox
+                  categories={categories}
+                  value={staffForm.designation}
+                  selectedPositionId={staffForm.positionId}
+                  onChange={(desig, posId) => {
+                    setStaffForm({ ...staffForm, designation: desig, positionId: posId || "" });
+                  }}
+                  label="Job Position & Department"
+                  placeholder="Select position or type custom..."
+                  allowUnassigned={true}
+                />
+              </div>
+
+              <label className="flex items-center gap-2 cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={staffForm.createLogin}
+                  onChange={(e) => setStaffForm({ ...staffForm, createLogin: e.target.checked })}
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="text-xs font-semibold text-slate-700">
+                  Grant portal login access (generates activation link)
+                </span>
+              </label>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                onClick={() => setShowCreateStaffModal(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={creatingStaff}
+                className="rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-2 text-xs font-semibold text-white shadow-xs transition disabled:opacity-50 cursor-pointer"
+              >
+                {creatingStaff ? "Registering..." : "Register Staff Member"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Password Link Dialog */}
+      {passwordLink && (
+        <PasswordLinkDialog
+          url={passwordLink.url}
+          email={passwordLink.email}
+          onClose={() => setPasswordLink(null)}
+        />
       )}
     </div>
   );

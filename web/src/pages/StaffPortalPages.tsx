@@ -852,16 +852,35 @@ export function StaffMyProfilePage({ user }: { user: SessionUser }) {
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Active at School
                 </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/80">
+                  <Briefcase className="h-3 w-3 text-blue-600" />
+                  {profile.positionName || (user.role === "ACCOUNTANT" ? "Accountant" : "Staff Member")}
+                </span>
               </div>
 
-              <p className="mt-1 text-xs sm:text-sm font-semibold text-slate-600 flex items-center gap-1.5 flex-wrap">
-                <span className="text-blue-600 font-bold">{profile.positionName}</span>
-                {profile.categoryName && (
-                  <span className="text-slate-400 font-medium">({profile.categoryName})</span>
+              {/* Working Campuses Badges */}
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
+                  <Building2 className="h-3.5 w-3.5 text-indigo-600" />
+                  Campuses:
+                </span>
+                {profile.employments && profile.employments.length > 0 ? (
+                  profile.employments.map((emp) => (
+                    <span
+                      key={emp.id}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 text-[11px] font-bold text-indigo-800 shadow-2xs"
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+                      {emp.schoolName}
+                    </span>
+                  ))
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 text-[11px] font-bold text-indigo-800 shadow-2xs">
+                    <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+                    {profile.school?.name}
+                  </span>
                 )}
-                <span>•</span>
-                <span>{profile.school?.name}</span>
-              </p>
+              </div>
 
               <div className="mt-2 flex flex-wrap items-center gap-3.5 text-xs text-slate-500 font-medium">
                 <span className="inline-flex items-center gap-1.5">
@@ -911,101 +930,68 @@ export function StaffMyProfilePage({ user }: { user: SessionUser }) {
           </div>
         </div>
 
-        {/* 4-Item Quick Architecture Strip */}
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 border-t border-slate-100 pt-3.5">
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-2.5 sm:p-3 shadow-2xs hover:border-blue-200 transition">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Position Architecture</span>
-            <div className="mt-0.5 truncate text-xs sm:text-sm font-bold text-slate-900">{profile.positionName}</div>
-            <div className="truncate text-[11px] text-slate-500">{profile.categoryName || "General Staff Department"}</div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-2.5 sm:p-3 shadow-2xs hover:border-blue-200 transition">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Date Joined Job</span>
-            <div className="mt-0.5 flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-900">
-              <Calendar className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-              <span>{formatDate(profile.joinedAt)}</span>
+        {/* Compact Responsive Metrics Strip */}
+        <div className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3 border-t border-slate-100 pt-4">
+          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 hover:bg-white hover:shadow-xs transition">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Assigned Campuses</span>
+              <div className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
+                <Building2 className="h-3.5 w-3.5" />
+              </div>
             </div>
-            <div className="truncate text-[11px] text-slate-500">Status: {profile.schoolStatus}</div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-2.5 sm:p-3 shadow-2xs hover:border-emerald-200 transition">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Allocated Salary</span>
-            <div className="mt-0.5 flex items-center gap-1 text-xs sm:text-sm font-bold text-emerald-700">
-              <DollarSign className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-              <span>{profile.salary ? `$${profile.salary.baseSalary.toLocaleString()} ${profile.salary.currency}` : "Not Allocated"}</span>
+            <div className="mt-1.5 text-base sm:text-lg font-bold text-slate-900 truncate">
+              {profile.employments?.length || 1} {profile.employments?.length === 1 ? "Branch" : "Branches"}
             </div>
-            <div className="truncate text-[11px] text-slate-500">{profile.salary ? (profile.salary.payFrequency === "MONTHLY" ? "month" : profile.salary.payFrequency.toLowerCase()) : "Pending Allocation"}</div>
+            <div className="truncate text-[11px] text-slate-500 font-medium">
+              {profile.employments?.map((e) => e.schoolName).join(", ") || profile.school?.name}
+            </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-2.5 sm:p-3 shadow-2xs hover:border-teal-200 transition">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">System Registry</span>
-            <div className="mt-0.5 flex items-center gap-1.5 text-xs sm:text-sm font-bold text-emerald-700">
+          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 hover:bg-white hover:shadow-xs transition">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Job Position</span>
+              <div className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-600">
+                <Briefcase className="h-3.5 w-3.5" />
+              </div>
+            </div>
+            <div className="mt-1.5 text-base sm:text-lg font-bold text-slate-900 truncate">
+              {profile.positionName || (user.role === "ACCOUNTANT" ? "Accountant" : "Staff Member")}
+            </div>
+            <div className="truncate text-[11px] text-slate-500 font-medium">
+              {profile.categoryName || "General Staff Department"}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 hover:bg-white hover:shadow-xs transition">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Allocated Salary</span>
+              <div className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
+                <Wallet className="h-3.5 w-3.5" />
+              </div>
+            </div>
+            <div className="mt-1.5 text-base sm:text-lg font-bold text-emerald-700 truncate">
+              ${profile.salary ? profile.salary.baseSalary.toLocaleString() : "0"} {profile.salary?.currency || "USD"}
+            </div>
+            <div className="truncate text-[11px] text-slate-500 font-medium">
+              {profile.salary ? (profile.salary.payFrequency === "MONTHLY" ? "Monthly Pay" : profile.salary.payFrequency.toLowerCase()) : "Pending Allocation"}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 hover:bg-white hover:shadow-xs transition">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-600">Employment Status</span>
+              <div className="grid h-7 w-7 place-items-center rounded-lg bg-teal-50 text-teal-600">
+                <ShieldCheck className="h-3.5 w-3.5" />
+              </div>
+            </div>
+            <div className="mt-1.5 flex items-center gap-1.5 text-base sm:text-lg font-bold text-slate-900 truncate">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               <span>Global ACTIVE</span>
             </div>
-            <div className="truncate text-[11px] text-slate-500">Registered: {formatDate(profile.createdAt)}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* 4 Super Admin Style KPI Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
-        {/* Global Registration */}
-        <div className="rounded-2xl border border-blue-200/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:shadow-xs hover:border-blue-300 transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">Global Registration</span>
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600">
-              <Calendar className="h-4 w-4" />
+            <div className="truncate text-[11px] text-slate-500 font-medium">
+              Joined: {formatDate(profile.joinedAt)}
             </div>
           </div>
-          <p className="mt-1 text-base sm:text-lg font-black tracking-tight text-slate-950">
-            {formatDate(profile.createdAt)}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">Registration Date</p>
-        </div>
-
-        {/* Assigned Campuses */}
-        <div className="rounded-2xl border border-indigo-200/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:shadow-xs hover:border-indigo-300 transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Assigned Campuses</span>
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
-              <Building2 className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-slate-950">
-            {profile.employments && profile.employments.length > 0 ? `${profile.employments.length} Branches` : "1 Branches"}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">Active campus assignments</p>
-        </div>
-
-        {/* Total Allocated Salary */}
-        <div className="rounded-2xl border border-emerald-200/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:shadow-xs hover:border-emerald-300 transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Total Allocated Salary</span>
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
-              <Wallet className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-slate-950">
-            {profile.salary ? `$${profile.salary.baseSalary.toLocaleString()}` : "$0"}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500 font-medium">
-            {profile.salary ? `${profile.salary.currency} / month` : "Not Allocated"}
-          </p>
-        </div>
-
-        {/* Active Roles & Duties */}
-        <div className="rounded-2xl border border-teal-200/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:shadow-xs hover:border-teal-300 transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700">Active Roles &amp; Duties</span>
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-teal-50 text-teal-600">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-slate-950">
-            {profile.employments ? `${profile.employments.filter((e) => e.status === "ACTIVE").length || 1} Active Roles` : "1 Active Roles"}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">Authorized Personnel</p>
         </div>
       </div>
 

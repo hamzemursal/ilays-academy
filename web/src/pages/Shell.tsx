@@ -525,14 +525,17 @@ export function Shell({
 
   const schoolMenu = user.role === "SCHOOL_ADMIN";
   const hideShellTitle =
-    schoolMenu &&
-    (title === "Parents" ||
-      title === "Students" ||
-      title === "Classes & Sections" ||
-      title === "Attendance" ||
-      title === "Student profile" ||
-      title === "Dashboard" ||
-      title === "School dashboard");
+    (schoolMenu &&
+      (title === "Parents" ||
+        title === "Students" ||
+        title === "Classes & Sections" ||
+        title === "Attendance" ||
+        title === "Student profile" ||
+        title === "Dashboard" ||
+        title === "School dashboard")) ||
+    title === "Accountant profile" ||
+    title === "Staff profile" ||
+    title === "Profile";
 
   return (
     <div className="flex h-screen h-[100dvh] w-full overflow-hidden bg-[#f8fafc] text-slate-900">

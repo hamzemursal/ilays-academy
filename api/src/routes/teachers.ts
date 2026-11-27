@@ -22,6 +22,7 @@ const teacherSchema = z.object({
   email: z.string().email(),
   phone: z.string().trim().min(5),
   qualification: z.string().trim().max(120).optional().nullable(),
+  schoolId: z.string().optional().nullable(),
   assignment: z.object({
     sectionId: z.string().min(1),
     subjectIds: z.array(z.string().min(1)).min(1),
@@ -545,9 +546,14 @@ teachersRouter.patch("/teachers/:id", async (req, res, next) => {
 
 teachersRouter.post("/teachers", async (req, res, next) => {
   try {
-    const school = await schoolOfAdmin(req.authUser!.id);
+    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN" || Boolean((req.authUser as any)?.actingFromSuperAdmin);
+    let school = await schoolOfAdmin(req.authUser!.id);
     const body = teacherSchema.safeParse(req.body);
     if (!body.success) throw new HttpError(400, "Teacher name, email, and phone are required.");
+    if (isSuperAdmin && body.data.schoolId) {
+      const explicitSchool = await prisma.school.findUnique({ where: { id: body.data.schoolId } });
+      if (explicitSchool) school = explicitSchool;
+    }
     const email = body.data.email.toLowerCase();
     const existing = await prisma.user.findUnique({ where: { email }, include: { teacher: true } });
     if (existing?.teacher) {
