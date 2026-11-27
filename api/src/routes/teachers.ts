@@ -732,6 +732,7 @@ teachersRouter.post("/teachers/:id/access", async (req, res, next) => {
 teachersRouter.post("/teachers/:id/toggle-status", async (req, res, next) => {
   try {
     const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN" || req.authUser?.actingFromSuperAdmin;
+    const isActingInSchool = Boolean((req.authUser as any)?.actingFromSuperAdmin) || Boolean(req.authUser?.schoolId);
     const school = await schoolOfAdmin(req.authUser!.id);
     const teacher = await prisma.teacher.findFirst({
       where: {
@@ -744,7 +745,8 @@ teachersRouter.post("/teachers/:id/toggle-status", async (req, res, next) => {
 
     const requestedScope = String(req.body?.scope ?? "SCHOOL_ONLY");
 
-    if (isSuperAdmin && requestedScope === "ALL_ORGANIZATION") {
+    // Strictly protect multi-branch teachers: when acting inside a specific school, never affect other schools
+    if (isSuperAdmin && !isActingInSchool && requestedScope === "ALL_ORGANIZATION") {
       // Global deactivation
       const nextActive = !teacher.isActive;
       await prisma.$transaction([
@@ -868,6 +870,7 @@ teachersRouter.delete("/teachers/:id/photo", async (req, res, next) => {
 teachersRouter.delete("/teachers/:id", async (req, res, next) => {
   try {
     const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN" || req.authUser?.actingFromSuperAdmin;
+    const isActingInSchool = Boolean((req.authUser as any)?.actingFromSuperAdmin) || Boolean(req.authUser?.schoolId);
     const school = await schoolOfAdmin(req.authUser!.id);
     const teacher = await prisma.teacher.findFirst({
       where: {
@@ -883,7 +886,7 @@ teachersRouter.delete("/teachers/:id", async (req, res, next) => {
     if (!teacher) throw new HttpError(404, "Teacher was not found.");
 
     const requestedScope = (req.body?.scope || req.query?.scope || "SCHOOL_ONLY") as string;
-    const isOrgWide = isSuperAdmin && requestedScope === "ALL_ORGANIZATION";
+    const isOrgWide = isSuperAdmin && !isActingInSchool && requestedScope === "ALL_ORGANIZATION";
 
     const otherSchools = teacher.schools.filter((ts) => ts.schoolId !== school.id);
     const hasOtherSchools = otherSchools.length > 0;

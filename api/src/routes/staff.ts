@@ -1184,9 +1184,10 @@ staffRouter.post("/staff/:id/toggle-status", async (req, res, next) => {
     if (!staff) throw new HttpError(404, "Staff member was not found.");
 
     const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN" || req.authUser?.actingFromSuperAdmin;
+    const isActingInSchool = Boolean((req.authUser as any)?.actingFromSuperAdmin) || Boolean(req.authUser?.schoolId);
     const requestedScope = String(req.body?.scope ?? "SCHOOL_ONLY");
 
-    if (isSuperAdmin && requestedScope === "ALL_ORGANIZATION") {
+    if (isSuperAdmin && !isActingInSchool && requestedScope === "ALL_ORGANIZATION") {
       const nextActive = !staff.isActive;
       await prisma.$transaction([
         prisma.staffMember.update({ where: { id: staff.id }, data: { isActive: nextActive } }),
@@ -1266,8 +1267,9 @@ staffRouter.delete("/staff/:id", async (req, res, next) => {
     if (!staff) throw new HttpError(404, "Staff member was not found.");
 
     const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN" || req.authUser?.actingFromSuperAdmin;
+    const isActingInSchool = Boolean((req.authUser as any)?.actingFromSuperAdmin) || Boolean(req.authUser?.schoolId);
     const requestedScope = (req.body?.scope || req.query?.scope || "SCHOOL_ONLY") as string;
-    const isOrgWide = isSuperAdmin && requestedScope === "ALL_ORGANIZATION";
+    const isOrgWide = isSuperAdmin && !isActingInSchool && requestedScope === "ALL_ORGANIZATION";
 
     const otherEmployments = staff.employments.filter((e) => e.schoolId !== school.id);
     const hasOtherSchools = otherEmployments.length > 0 || (staff.schoolId !== school.id);

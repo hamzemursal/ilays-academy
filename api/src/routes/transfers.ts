@@ -524,6 +524,132 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
           status: "ACTIVE",
         },
       });
+
+      // Preserve & carry over previous term marks for mid-year transfers within the same academic year
+      const sourceResults = await tx.subjectResult.findMany({
+        where: { enrollmentId: source.id, state: "PUBLISHED" },
+        include: {
+          examSubject: {
+            include: {
+              exam: true,
+            },
+          },
+        },
+      });
+
+      if (sourceResults.length > 0) {
+        for (const sr of sourceResults) {
+          const sourceSubjectId = sr.examSubject.subjectId;
+          const sourceSubject = await tx.subject.findUnique({ where: { id: sourceSubjectId } });
+          if (!sourceSubject) continue;
+
+          // Find or match subject in destination school by code or name
+          let destSubject = await tx.subject.findFirst({
+            where: {
+              schoolId: school.id,
+              OR: [
+                { code: sourceSubject.code },
+                { name: { equals: sourceSubject.name, mode: "insensitive" } },
+              ],
+            },
+          });
+          if (!destSubject) {
+            destSubject = await tx.subject.create({
+              data: {
+                schoolId: school.id,
+                name: sourceSubject.name,
+                code: sourceSubject.code,
+                isActive: true,
+              },
+            });
+          }
+
+          // Find or create destination Exam for this term (e.g. TERM_1)
+          let destExam = await tx.exam.findUnique({
+            where: {
+              academicYearId_term: {
+                academicYearId: targetYearId,
+                term: sr.examSubject.exam.term,
+              },
+            },
+          });
+          if (!destExam) {
+            destExam = await tx.exam.create({
+              data: {
+                schoolId: school.id,
+                academicYearId: targetYearId,
+                term: sr.examSubject.exam.term,
+                generalMax: sr.examSubject.exam.generalMax || 100,
+                examDate: sr.examSubject.exam.examDate,
+                endDate: sr.examSubject.exam.endDate,
+              },
+            });
+          }
+
+          // Ensure destination ExamClass and ExamSection are linked
+          await tx.examClass.upsert({
+            where: { examId_classGroupId: { examId: destExam.id, classGroupId: section.classGroupId } },
+            update: {},
+            create: { examId: destExam.id, classGroupId: section.classGroupId },
+          });
+          await tx.examSection.upsert({
+            where: { examId_sectionId: { examId: destExam.id, sectionId: section.id } },
+            update: {},
+            create: { examId: destExam.id, sectionId: section.id },
+          });
+
+          // Ensure ExamSubject exists
+          let destExamSubject = await tx.examSubject.findUnique({
+            where: {
+              examId_classGroupId_subjectId: {
+                examId: destExam.id,
+                classGroupId: section.classGroupId,
+                subjectId: destSubject.id,
+              },
+            },
+          });
+          if (!destExamSubject) {
+            destExamSubject = await tx.examSubject.create({
+              data: {
+                examId: destExam.id,
+                classGroupId: section.classGroupId,
+                subjectId: destSubject.id,
+                maxMarks: sr.examSubject.maxMarks || 100,
+                minMarks: sr.examSubject.minMarks || 50,
+                status: "ACTIVE",
+              },
+            });
+          }
+
+          // Upsert carried-over Term 1 marks as PUBLISHED so student doesn't need re-examination
+          await tx.subjectResult.upsert({
+            where: {
+              enrollmentId_examSubjectId: {
+                enrollmentId: enrollment.id,
+                examSubjectId: destExamSubject.id,
+              },
+            },
+            update: {
+              marks: sr.marks,
+              isAbsent: sr.isAbsent,
+              state: "PUBLISHED",
+              comment: `Carried over from transfer (${source.academicYear.name} - ${sr.examSubject.exam.term})`,
+              publishedAt: new Date(),
+              publishedByUserId: req.authUser!.id,
+            },
+            create: {
+              enrollmentId: enrollment.id,
+              examSubjectId: destExamSubject.id,
+              marks: sr.marks,
+              isAbsent: sr.isAbsent,
+              state: "PUBLISHED",
+              comment: `Carried over from transfer (${source.academicYear.name} - ${sr.examSubject.exam.term})`,
+              publishedAt: new Date(),
+              publishedByUserId: req.authUser!.id,
+            },
+          });
+        }
+      }
       await tx.student.update({
         where: { id: request.studentId },
         data: {

@@ -228,6 +228,7 @@ export function TransfersPage() {
   const [placement, setPlacement] = useState<Placement[]>([]);
   const [schools, setSchools] = useState<School[]>([]);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [internalMode, setInternalMode] = useState<"incoming" | "outgoing" | "history">("incoming");
   const [requestFilter, setRequestFilter] = useState<RequestFilter>("ALL");
   const [sourceYearId, setSourceYearId] = useState("");
   const [sourceSectionId, setSourceSectionId] = useState("");
@@ -1114,8 +1115,8 @@ export function TransfersPage() {
         </button>
       </div>
 
-      {/* TAB 1: SECTION MOVE & TAB 2: INTERNAL TRANSFER */}
-      {(activeTab === "section_move" || activeTab === "internal_transfer") && (
+      {/* TAB 1: SECTION MOVE (INSIDE SAME SCHOOL) */}
+      {activeTab === "section_move" && (
         <div className="grid gap-6 lg:grid-cols-12">
           {/* LEFT COLUMN: STUDENT PICKER (8 Cols) */}
           <div className="space-y-4 lg:col-span-8">
@@ -1310,9 +1311,8 @@ export function TransfersPage() {
 
           {/* RIGHT COLUMN: ACTION PANEL (4 Cols) */}
           <div className="space-y-4 lg:col-span-4">
-            {activeTab === "section_move" ? (
-              /* SECTION MOVE ACTION CARD */
-              <div className="sticky top-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            {/* SECTION MOVE ACTION CARD */}
+            <div className="sticky top-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div className="flex items-center gap-2.5">
                   <div className="grid h-10 w-10 place-items-center rounded-2xl bg-blue-50 text-blue-600">
                     <UsersRound className="h-5 w-5" />
@@ -1379,177 +1379,543 @@ export function TransfersPage() {
                   </button>
                 </div>
               </div>
-            ) : (
-              /* EXTERNAL SCHOOL TRANSFER ACTION CARD */
-              <div className="sticky top-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div className="flex items-center gap-2.5">
-                  <div className="grid h-10 w-10 place-items-center rounded-2xl bg-indigo-50 text-indigo-600">
-                    <Building2 className="h-5 w-5" />
+            </div>
+          </div>
+      )}
+
+      {/* TAB 2: INTERNAL TRANSFER (ACROSS SCHOOL BRANCHES) */}
+      {activeTab === "internal_transfer" && (
+        <div className="space-y-6">
+          {/* SUB-TABS: INCOMING, OUTGOING, ALL REQUESTS */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-100/90 p-1.5 border border-slate-200 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setInternalMode("incoming")}
+                className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+                  internalMode === "incoming"
+                    ? "bg-white text-blue-600 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Sparkles className="h-4 w-4" />
+                Incoming Requests
+                {pendingIncomingCount > 0 ? (
+                  <span className="rounded-full bg-amber-500 text-white px-2 py-0.5 text-[10px] font-black">
+                    {pendingIncomingCount}
+                  </span>
+                ) : null}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setInternalMode("outgoing")}
+                className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+                  internalMode === "outgoing"
+                    ? "bg-white text-blue-600 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Send className="h-4 w-4" />
+                Transfer Out to Another Campus
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setInternalMode("history")}
+                className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+                  internalMode === "history"
+                    ? "bg-white text-blue-600 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <History className="h-4 w-4" />
+                Transfer History & Status ({transfers.length})
+              </button>
+            </div>
+          </div>
+
+          {/* 1. INCOMING MODE */}
+          {internalMode === "incoming" && (
+            <div className="space-y-6">
+              {/* INCOMING GRADUATES (CLASS 8 -> FORM 1) HERO NOTICE */}
+              {incomingForm1.length > 0 && (
+                <div className="overflow-hidden rounded-3xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-blue-50 p-6 shadow-sm">
+                  <div className="flex items-start gap-4">
+                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-indigo-600 text-white shadow-md">
+                      <GraduationCap className="h-6 w-6" />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="text-lg font-bold text-indigo-950">
+                        Incoming Primary Graduates (Class 8 → Form 1)
+                      </h3>
+                      <p className="mt-1 text-xs text-indigo-800">
+                        You have {incomingForm1.length} student{incomingForm1.length === 1 ? "" : "s"} waiting for Form 1 section admission. Choose your Form 1 academic year and section below:
+                      </p>
+
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        <label className="block text-xs font-bold text-slate-700">
+                          Form 1 Academic Year
+                          <select
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold text-slate-800"
+                            value={formYearId}
+                            onChange={(e) => {
+                              setFormYearId(e.target.value);
+                              setFormSectionId("");
+                            }}
+                          >
+                            {formYears.map((y) => (
+                              <option key={y.id} value={y.id}>
+                                {y.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        <label className="block text-xs font-bold text-slate-700">
+                          Target Section
+                          <select
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold text-slate-800"
+                            value={formSectionId}
+                            onChange={(e) => setFormSectionId(e.target.value)}
+                          >
+                            <option value="">Choose Form 1 Section...</option>
+                            {formSections.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                Section {s.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedRequestIds(
+                              chosenIncoming.length === incomingForm1.length
+                                ? []
+                                : incomingForm1.map((r) => r.id),
+                            )
+                          }
+                          className="text-xs font-bold text-indigo-700 hover:underline"
+                        >
+                          {chosenIncoming.length === incomingForm1.length
+                            ? "Deselect All"
+                            : "Select All Incoming Graduates"}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={!chosenIncoming.length || !formSectionId}
+                          onClick={() => void acceptSelected(chosenIncoming)}
+                          className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow hover:bg-indigo-500 disabled:opacity-40"
+                        >
+                          Admit {chosenIncoming.length || 0} Student{chosenIncoming.length === 1 ? "" : "s"} into Section
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="font-extrabold text-slate-900">Step 2: Choose Destination School</h3>
-                    <p className="text-xs text-slate-500">Partner School in Organization</p>
+                </div>
+              )}
+
+              {/* INCOMING TRANSFER REQUESTS LIST */}
+              {transfers.filter((t) => t.incoming && ["PENDING", "WAITING_FOR_SECTION"].includes(t.status)).length > 0 ? (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900">Incoming Student Transfers</h2>
+                      <p className="text-xs text-slate-500">Students transferred to this campus awaiting your section placement and acceptance</p>
+                    </div>
+                    <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-bold text-amber-800">
+                      {transfers.filter((t) => t.incoming && ["PENDING", "WAITING_FOR_SECTION"].includes(t.status)).length} Pending Review
+                    </span>
+                  </div>
+
+                  {transfers
+                    .filter((t) => t.incoming && ["PENDING", "WAITING_FOR_SECTION"].includes(t.status))
+                    .map((row) => (
+                      <div
+                        key={row.id}
+                        className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-slate-300"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-4">
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-2.5">
+                              <span className="text-lg font-black text-slate-900">{row.name}</span>
+                              <span className="font-mono text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                                {row.permanentId}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                              <span className="text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md border border-indigo-100">
+                                {row.fromSchool}
+                              </span>
+                              <ArrowRight className="h-4 w-4 text-slate-400" />
+                              <span className="text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-100">
+                                {row.toSchool}
+                              </span>
+                            </div>
+
+                            <p className="text-xs text-slate-500 font-medium">
+                              {row.sourceYear} · {row.sourceLevel} · Section {row.sourceSection}
+                            </p>
+
+                            <div className="flex items-center gap-3 text-[11px] text-slate-400 pt-0.5">
+                              <span>Requested: {transferDate(row.requestedAt)}</span>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col items-end gap-2">
+                            <TransferStatus status={row.status} />
+                            <span className="text-[11px] font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                              Action Required
+                            </span>
+                          </div>
+                        </div>
+
+                        {row.note && (
+                          <div className="mt-3.5 rounded-2xl bg-slate-50 p-3.5 text-xs text-slate-700 border border-slate-100">
+                            <strong className="text-slate-900">Transfer Reason:</strong> {row.note}
+                          </div>
+                        )}
+
+                        {/* MID-YEAR EXAM & MARKS PRESERVATION NOTICE */}
+                        <div className="mt-4 flex items-start gap-3 rounded-2xl bg-emerald-50/90 border border-emerald-200/90 p-4 text-xs text-emerald-950">
+                          <div className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-600 text-white shrink-0 shadow-xs">
+                            <Sparkles className="h-4 w-4" />
+                          </div>
+                          <div className="space-y-0.5">
+                            <p className="font-extrabold text-emerald-950">Mid-Year Transfer · Term 1 Marks Preserved</p>
+                            <p className="text-[11px] text-emerald-800 leading-relaxed">
+                              If this student already has published Term 1 marks at <strong>{row.fromSchool}</strong>, all marks are carried over and preserved automatically upon acceptance. The student is exempt from re-taking Term 1 exams and will proceed directly to Term 2 exams.
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* SECTION ASSIGNMENT & APPROVE / REJECT */}
+                        <div className="mt-4 rounded-2xl bg-slate-50/90 p-4 border border-slate-200">
+                          {row.kind === "FORM_1" ? (
+                            <div className="flex items-center justify-between gap-3">
+                              <p className="text-xs font-semibold text-slate-700">
+                                Check student academic history before admitting.
+                              </p>
+                              <Link
+                                className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-blue-700 border border-blue-200 shadow-sm hover:bg-blue-50"
+                                to={`/school/alumni/${row.studentId}`}
+                              >
+                                Review Student Academic File
+                              </Link>
+                            </div>
+                          ) : matchingSections(row).length ? (
+                            <div>
+                              <label className="block text-xs font-bold text-slate-800">
+                                Select Destination Section for Placement:
+                              </label>
+                              <select
+                                className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-white p-3 text-xs font-bold text-slate-800 shadow-xs focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                                value={placementChoices[row.id] ?? ""}
+                                onChange={(e) =>
+                                  setPlacementChoices({ ...placementChoices, [row.id]: e.target.value })
+                                }
+                              >
+                                <option value="">Select Section...</option>
+                                {matchingSections(row).map((sec) => (
+                                  <option key={sec.id} value={sec.id}>
+                                    {sec.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          ) : (
+                            <p className="flex items-center gap-2 text-xs font-semibold text-amber-800">
+                              <Clock3 className="h-4 w-4" />
+                              No matching section currently exists for this level in your school. Please create a matching section under Academic Years first.
+                            </p>
+                          )}
+
+                          <div className="mt-4 flex flex-wrap gap-2.5">
+                            <button
+                              onClick={() => decide(row, "approve")}
+                              className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:bg-blue-500 transition active:scale-95"
+                            >
+                              {row.kind === "FORM_1"
+                                ? "Accept into Form 1"
+                                : placementChoices[row.id]
+                                  ? "Accept & Place into Section"
+                                  : "Accept · Wait for Section"}
+                            </button>
+
+                            {row.status === "PENDING" && (
+                              <button
+                                onClick={() => decide(row, "reject")}
+                                className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 transition"
+                              >
+                                Reject Request
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              ) : (
+                <div className="rounded-3xl border border-slate-200 bg-white p-12 text-center text-slate-400">
+                  <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-500 mb-2" />
+                  <h3 className="text-base font-bold text-slate-800">No Pending Incoming Requests</h3>
+                  <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
+                    You have reviewed all incoming student transfers for this campus. When another branch campus initiates a student transfer to your school, they will appear right here.
+                  </p>
+                  <div className="mt-4 flex justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setInternalMode("outgoing")}
+                      className="rounded-xl bg-blue-50 border border-blue-200 px-4 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100"
+                    >
+                      Transfer Out a Student
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInternalMode("history")}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      View Transfer History
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 2. OUTGOING MODE */}
+          {internalMode === "outgoing" && (
+            <div className="grid gap-6 lg:grid-cols-12">
+              {/* LEFT COLUMN: STUDENT PICKER (8 Cols) */}
+              <div className="space-y-4 lg:col-span-8">
+                {/* SOURCE CLASS & YEAR FILTER CARD */}
+                <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+                    <Filter className="h-3.5 w-3.5 text-blue-600" />
+                    Step 1: Choose Source Section
+                  </div>
+
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="text-xs font-bold text-slate-700">Academic Year</span>
+                      <div className="relative mt-1">
+                        <select
+                          className="w-full appearance-none rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100"
+                          value={sourceYearId}
+                          onChange={(event) => {
+                            const next = placement.find((year) => year.id === event.target.value);
+                            setSourceYearId(event.target.value);
+                            setSourceSectionId(next?.classes[0]?.sections[0]?.id ?? "");
+                            setDestSectionId("");
+                          }}
+                        >
+                          {placement.map((year) => (
+                            <option key={year.id} value={year.id}>
+                              {year.name} {year.isCurrent ? "(Current Year)" : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </label>
+
+                    <label className="block">
+                      <span className="text-xs font-bold text-slate-700">Class & Section</span>
+                      <div className="relative mt-1">
+                        <select
+                          className="w-full appearance-none rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100"
+                          value={sourceSectionId}
+                          onChange={(event) => {
+                            setSourceSectionId(event.target.value);
+                            setDestSectionId("");
+                          }}
+                        >
+                          {placement
+                            .find((year) => year.id === sourceYearId)
+                            ?.classes.flatMap((item) =>
+                              item.sections.map((section) => (
+                                <option key={section.id} value={section.id}>
+                                  {item.label} · Section {section.name}
+                                </option>
+                              )),
+                            )}
+                        </select>
+                      </div>
+                    </label>
                   </div>
                 </div>
 
-                <div className="mt-5 space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700">
-                      Partner School
-                    </label>
-                    <select
-                      className="mt-1.5 w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm transition focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
-                      value={toSchoolId}
-                      onChange={(e) => setToSchoolId(e.target.value)}
-                    >
-                      {compatibleSchools.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} ({s.code})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                {/* STUDENT ROSTER LIST WITH SEARCH & SELECT */}
+                <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-3">
+                      <label className="flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={allSelected}
+                          onChange={toggleSelectAll}
+                          className="h-4 w-4 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <span className="text-xs font-bold text-slate-700">Select All in Class</span>
+                      </label>
+                      <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-700">
+                        {selectedEnrollmentIds.length} of {filteredStudents.length} chosen
+                      </span>
+                    </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700">
-                      Reason for Transfer *
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={transferReason}
-                      onChange={(e) => setTransferReason(e.target.value)}
-                      maxLength={500}
-                      placeholder="e.g. Student relocated to another district, requested by parent..."
-                      className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100"
-                    />
-                    <div className="text-right text-[11px] font-mono text-slate-400">
-                      {transferReason.length}/500
+                    <div className="relative flex-1 sm:max-w-xs">
+                      <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                      <input
+                        type="text"
+                        value={studentSearch}
+                        onChange={(e) => setStudentSearch(e.target.value)}
+                        placeholder="Search by name or ID..."
+                        className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-4 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100"
+                      />
                     </div>
                   </div>
 
-                  <div className="rounded-2xl bg-indigo-50/70 p-3.5 text-xs text-indigo-900 border border-indigo-100 leading-relaxed">
-                    <strong>Note:</strong> The student records and past terms remain preserved here. The receiving school will review and assign them to a matching section.
-                  </div>
-                </div>
+                  {loadingStudents ? (
+                    <div className="py-12 text-center text-slate-400">
+                      <Loader2 className="mx-auto h-6 w-6 animate-spin text-blue-600" />
+                      <p className="mt-2 text-xs font-semibold">Loading student list...</p>
+                    </div>
+                  ) : filteredStudents.length ? (
+                    <div className="mt-4 divide-y divide-slate-100 max-h-[500px] overflow-y-auto pr-1">
+                      {filteredStudents.map((student) => {
+                        const isSelected = selectedEnrollmentIds.includes(student.enrollmentId);
+                        return (
+                          <div
+                            key={student.enrollmentId}
+                            onClick={() => toggleStudent(student.enrollmentId)}
+                            className={`group flex items-center justify-between py-3 px-2 rounded-2xl cursor-pointer transition ${
+                              isSelected ? "bg-blue-50/70" : "hover:bg-slate-50"
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => {}}
+                                className="h-4 w-4 rounded-md border-slate-300 text-blue-600 focus:ring-blue-500 pointer-events-none"
+                              />
+                              <div className="min-w-0">
+                                <p className="font-extrabold text-sm text-slate-900 truncate">
+                                  {student.name}
+                                </p>
+                                <div className="flex items-center gap-2 text-xs text-slate-500">
+                                  <span className="font-mono text-[11px] font-semibold text-slate-400">
+                                    {student.permanentId}
+                                  </span>
+                                  {student.rollNumber ? (
+                                    <span>· Roll #{student.rollNumber}</span>
+                                  ) : null}
+                                  <span>· {student.gender}</span>
+                                </div>
+                              </div>
+                            </div>
 
-                <div className="mt-6 border-t border-slate-100 pt-5 space-y-2">
-                  <button
-                    type="button"
-                    disabled={
-                      !selectedEnrollmentIds.length ||
-                      !toSchoolId ||
-                      transferReason.trim().length < 3
-                    }
-                    onClick={() => setSchoolReviewIds(selectedEnrollmentIds)}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 py-3.5 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition hover:bg-indigo-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Transfer {selectedEnrollmentIds.length || 0} Selected
-                    <Send className="h-4 w-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={
-                      !students.length ||
-                      !toSchoolId ||
-                      transferReason.trim().length < 3
-                    }
-                    onClick={() => setSchoolReviewIds(students.map((s) => s.enrollmentId))}
-                    className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Transfer Entire Section ({students.length})
-                  </button>
+                            <div className="flex items-center gap-2 text-xs font-semibold">
+                              <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-slate-600">
+                                Sec {student.section}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="py-12 text-center text-slate-400 text-xs">
+                      No active students in this section. Graduates are transferred from Alumni.
+                    </div>
+                  )}
                 </div>
               </div>
-            )}
-          </div>
-        </div>
-      )}
 
-      {/* TAB 2 SUB-SECTION: INTERNAL TRANSFER REQUESTS & STATUS */}
-      {activeTab === "internal_transfer" && (
-        <div className="space-y-6 pt-6 border-t border-slate-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-black text-slate-900">Partner School Transfer Requests</h2>
-              <p className="text-xs text-slate-500">Track and review student movement between organization schools</p>
-            </div>
-          </div>
-          {/* INCOMING GRADUATES (CLASS 8 -> FORM 1) HERO NOTICE */}
-          {incomingForm1.length > 0 && (
-            <div className="overflow-hidden rounded-3xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-blue-50 p-6 shadow-sm">
-              <div className="flex items-start gap-4">
-                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-indigo-600 text-white shadow-md">
-                  <GraduationCap className="h-6 w-6" />
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-lg font-bold text-indigo-950">
-                    Incoming Primary Graduates (Class 8 → Form 1)
-                  </h3>
-                  <p className="mt-1 text-xs text-indigo-800">
-                    You have {incomingForm1.length} student{incomingForm1.length === 1 ? "" : "s"} waiting for Form 1 section admission. Choose your Form 1 academic year and section below:
-                  </p>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <label className="block text-xs font-bold text-slate-700">
-                      Form 1 Academic Year
-                      <select
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold text-slate-800"
-                        value={formYearId}
-                        onChange={(e) => {
-                          setFormYearId(e.target.value);
-                          setFormSectionId("");
-                        }}
-                      >
-                        {formYears.map((y) => (
-                          <option key={y.id} value={y.id}>
-                            {y.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="block text-xs font-bold text-slate-700">
-                      Target Section
-                      <select
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold text-slate-800"
-                        value={formSectionId}
-                        onChange={(e) => setFormSectionId(e.target.value)}
-                      >
-                        <option value="">Choose Form 1 Section...</option>
-                        {formSections.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            Section {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+              {/* RIGHT COLUMN: DESTINATION SCHOOL PICKER (4 Cols) */}
+              <div className="space-y-4 lg:col-span-4">
+                <div className="sticky top-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+                  <div className="flex items-center gap-2.5">
+                    <div className="grid h-10 w-10 place-items-center rounded-2xl bg-indigo-50 text-indigo-600">
+                      <Building2 className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-extrabold text-slate-900">Step 2: Destination Campus</h3>
+                      <p className="text-xs text-slate-500">Select partner campus in organization</p>
+                    </div>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="mt-5 space-y-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700">
+                        Partner Campus
+                      </label>
+                      <select
+                        className="mt-1.5 w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm transition focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                        value={toSchoolId}
+                        onChange={(e) => setToSchoolId(e.target.value)}
+                      >
+                        {compatibleSchools.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} ({s.code})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700">
+                        Reason for Transfer *
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={transferReason}
+                        onChange={(e) => setTransferReason(e.target.value)}
+                        maxLength={500}
+                        placeholder="e.g. Student relocated to another district, requested by parent..."
+                        className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs font-medium text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100"
+                      />
+                      <div className="text-right text-[11px] font-mono text-slate-400">
+                        {transferReason.length}/500
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl bg-indigo-50/70 p-3.5 text-xs text-indigo-900 border border-indigo-100 leading-relaxed">
+                      <strong>Note:</strong> Past term results (Term 1) and academic files are preserved and carry over. The destination campus will review and assign them to a matching section.
+                    </div>
+                  </div>
+
+                  <div className="mt-6 border-t border-slate-100 pt-5 space-y-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setSelectedRequestIds(
-                          chosenIncoming.length === incomingForm1.length
-                            ? []
-                            : incomingForm1.map((r) => r.id),
-                        )
+                      disabled={
+                        !selectedEnrollmentIds.length ||
+                        !toSchoolId ||
+                        transferReason.trim().length < 3
                       }
-                      className="text-xs font-bold text-indigo-700 hover:underline"
+                      onClick={() => setSchoolReviewIds(selectedEnrollmentIds)}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 py-3.5 text-sm font-bold text-white shadow-md shadow-indigo-500/20 transition hover:bg-indigo-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      {chosenIncoming.length === incomingForm1.length
-                        ? "Deselect All"
-                        : "Select All Incoming Graduates"}
+                      Transfer {selectedEnrollmentIds.length || 0} Selected
+                      <Send className="h-4 w-4" />
                     </button>
 
                     <button
                       type="button"
-                      disabled={!chosenIncoming.length || !formSectionId}
-                      onClick={() => void acceptSelected(chosenIncoming)}
-                      className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow hover:bg-indigo-500 disabled:opacity-40"
+                      disabled={
+                        !students.length ||
+                        !toSchoolId ||
+                        transferReason.trim().length < 3
+                      }
+                      onClick={() => setSchoolReviewIds(students.map((s) => s.enrollmentId))}
+                      className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      Admit {chosenIncoming.length || 0} Student{chosenIncoming.length === 1 ? "" : "s"} into Section
+                      Transfer Entire Section ({students.length})
                     </button>
                   </div>
                 </div>
@@ -1557,160 +1923,108 @@ export function TransfersPage() {
             </div>
           )}
 
-          {/* REQUEST FILTER BUTTONS */}
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                ["ALL", "All Requests"],
-                ["INCOMING", "Incoming to us"],
-                ["OUTGOING", "Sent by us"],
-                ["COMPLETED", "Completed"],
-                ["REJECTED", "Rejected"],
-              ] as const
-            ).map(([code, label]) => (
-              <button
-                key={code}
-                onClick={() => setRequestFilter(code)}
-                className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${requestFilter === code
-                    ? "bg-slate-900 text-white"
-                    : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
-                  }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {/* 3. HISTORY & STATUS MODE */}
+          {internalMode === "history" && (
+            <div className="space-y-6 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-black text-slate-900">Partner School Transfer History</h2>
+                  <p className="text-xs text-slate-500">Track and review all incoming and outgoing student movements</p>
+                </div>
 
-          {/* REQUESTS LIST */}
-          <div className="space-y-3">
-            {filteredTransfers.length ? (
-              filteredTransfers.map((row) => (
-                <div
-                  key={row.id}
-                  className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-300"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-base font-extrabold text-slate-900">{row.name}</span>
-                        <span className="font-mono text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
-                          {row.permanentId}
-                        </span>
-                      </div>
+                {/* REQUEST FILTER BUTTONS */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      ["ALL", "All Requests"],
+                      ["INCOMING", "Incoming to us"],
+                      ["OUTGOING", "Sent by us"],
+                      ["COMPLETED", "Completed"],
+                      ["REJECTED", "Rejected"],
+                    ] as const
+                  ).map(([code, label]) => (
+                    <button
+                      key={code}
+                      onClick={() => setRequestFilter(code)}
+                      className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+                        requestFilter === code
+                          ? "bg-slate-900 text-white"
+                          : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-                      <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-                        <span className="text-slate-800">{row.fromSchool}</span>
-                        <ArrowRight className="h-3.5 w-3.5 text-blue-600" />
-                        <span className="text-slate-800">{row.toSchool}</span>
-                      </div>
+              {/* REQUESTS LIST */}
+              <div className="space-y-3">
+                {filteredTransfers.length ? (
+                  filteredTransfers.map((row) => (
+                    <div
+                      key={row.id}
+                      className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-300"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-base font-extrabold text-slate-900">{row.name}</span>
+                            <span className="font-mono text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                              {row.permanentId}
+                            </span>
+                          </div>
 
-                      <p className="text-xs text-slate-400">
-                        {row.sourceYear} · {row.sourceLevel} · Section {row.sourceSection}
-                      </p>
+                          <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                            <span className="text-slate-800">{row.fromSchool}</span>
+                            <ArrowRight className="h-3.5 w-3.5 text-blue-600" />
+                            <span className="text-slate-800">{row.toSchool}</span>
+                          </div>
 
-                      <div className="flex items-center gap-3 text-[11px] text-slate-400 pt-1">
-                        <span>Requested: {transferDate(row.requestedAt)}</span>
-                        {row.status !== "PENDING" && (
-                          <span>Updated: {transferDate(row.statusUpdatedAt)}</span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-2">
-                      <TransferStatus status={row.status} />
-                      <span className="text-[11px] font-bold text-slate-400">
-                        {row.incoming ? "Incoming Request" : "Outgoing Request"}
-                      </span>
-                    </div>
-                  </div>
-
-                  {row.note && (
-                    <div className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs text-slate-700 border border-slate-100">
-                      <strong className="text-slate-900">Reason:</strong> {row.note}
-                    </div>
-                  )}
-
-                  {row.rejectReason && (
-                    <div className="mt-2 rounded-2xl bg-rose-50 p-3 text-xs text-rose-800 border border-rose-200">
-                      <strong>Rejection note:</strong> {row.rejectReason}
-                    </div>
-                  )}
-
-                  {/* INCOMING ACTION CONTROLS */}
-                  {row.incoming && ["PENDING", "WAITING_FOR_SECTION"].includes(row.status) && (
-                    <div className="mt-4 rounded-2xl bg-blue-50/60 p-4 border border-blue-100">
-                      {row.kind === "FORM_1" ? (
-                        <div className="flex items-center justify-between gap-3">
-                          <p className="text-xs font-semibold text-slate-700">
-                            Check student history before admitting.
+                          <p className="text-xs text-slate-400">
+                            {row.sourceYear} · {row.sourceLevel} · Section {row.sourceSection}
                           </p>
-                          <Link
-                            className="rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-blue-700 border border-blue-200 shadow-sm hover:bg-blue-50"
-                            to={`/school/alumni/${row.studentId}`}
-                          >
-                            Review Student Academic File
-                          </Link>
+
+                          <div className="flex items-center gap-3 text-[11px] text-slate-400 pt-1">
+                            <span>Requested: {transferDate(row.requestedAt)}</span>
+                            {row.status !== "PENDING" && (
+                              <span>Updated: {transferDate(row.statusUpdatedAt)}</span>
+                            )}
+                          </div>
                         </div>
-                      ) : matchingSections(row).length ? (
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700">
-                            Select Matching Destination Section:
-                          </label>
-                          <select
-                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold text-slate-800"
-                            value={placementChoices[row.id] ?? ""}
-                            onChange={(e) =>
-                              setPlacementChoices({ ...placementChoices, [row.id]: e.target.value })
-                            }
-                          >
-                            <option value="">Select Section...</option>
-                            {matchingSections(row).map((sec) => (
-                              <option key={sec.id} value={sec.id}>
-                                {sec.label}
-                              </option>
-                            ))}
-                          </select>
+
+                        <div className="flex flex-col items-end gap-2">
+                          <TransferStatus status={row.status} />
+                          <span className="text-[11px] font-bold text-slate-400">
+                            {row.incoming ? "Incoming Request" : "Outgoing Request"}
+                          </span>
                         </div>
-                      ) : (
-                        <p className="flex items-center gap-2 text-xs font-semibold text-amber-800">
-                          <Clock3 className="h-4 w-4" />
-                          No matching section currently exists for this level in your school.
-                        </p>
+                      </div>
+
+                      {row.note && (
+                        <div className="mt-3 rounded-2xl bg-slate-50 p-3 text-xs text-slate-700 border border-slate-100">
+                          <strong className="text-slate-900">Reason:</strong> {row.note}
+                        </div>
                       )}
 
-                      <div className="mt-4 flex gap-2">
-                        <button
-                          onClick={() => decide(row, "approve")}
-                          className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-500"
-                        >
-                          {row.kind === "FORM_1"
-                            ? "Accept into Section"
-                            : placementChoices[row.id]
-                              ? "Accept & Place into Section"
-                              : "Accept · Wait for Section"}
-                        </button>
-
-                        {row.status === "PENDING" && (
-                          <button
-                            onClick={() => decide(row, "reject")}
-                            className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50"
-                          >
-                            Reject Request
-                          </button>
-                        )}
-                      </div>
+                      {row.rejectReason && (
+                        <div className="mt-2 rounded-2xl bg-rose-50 p-3 text-xs text-rose-800 border border-rose-200">
+                          <strong>Rejection note:</strong> {row.rejectReason}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              ))
-            ) : (
-              <div className="rounded-3xl border border-slate-200 bg-white p-12 text-center text-slate-400">
-                <ArrowLeftRight className="mx-auto h-8 w-8 text-slate-300" />
-                <p className="mt-2 text-sm font-semibold">No transfer requests in this category.</p>
+                  ))
+                ) : (
+                  <div className="rounded-3xl border border-slate-200 bg-white p-12 text-center text-slate-400">
+                    <ArrowLeftRight className="mx-auto h-8 w-8 text-slate-300" />
+                    <p className="mt-2 text-sm font-semibold">No transfer requests in this category.</p>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
+      
       )}
 
       {/* TAB 3: EXTERNAL TRANSFER WORKFLOW (PHASE 4) */}

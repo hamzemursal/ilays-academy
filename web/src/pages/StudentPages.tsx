@@ -160,6 +160,9 @@ type StudentRow = {
   parentPhone: string | null;
   feeBalance: number;
   feeStatus: string;
+  previousSchool?: string | null;
+  previousClass?: string | null;
+  leavingYear?: string | null;
 };
 
 type GuardianHit = { id: string; publicId: string; firstName: string; lastName: string; phone: string; email: string | null };
@@ -649,9 +652,14 @@ export function StudentsPage() {
                           <Link to={`/school/students/${row.id}${applied.yearId ? `?yearId=${encodeURIComponent(applied.yearId)}` : ""}`} className="font-bold text-sm text-slate-900 truncate block hover:text-blue-600">
                             {row.name}
                           </Link>
-                          <div className="flex items-center gap-2 text-xs text-slate-500 font-mono mt-0.5">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-mono mt-0.5">
                             <span>{row.permanentId}</span>
                             {row.rollNumber ? <span>· Roll #{row.rollNumber}</span> : null}
+                            {row.previousSchool && (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 border border-indigo-200/70 px-2 py-0.5 text-[10px] font-bold text-indigo-700 font-sans">
+                                <ArrowLeftRight className="h-3 w-3 text-indigo-500" /> Transferred from {row.previousSchool}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -751,7 +759,16 @@ export function StudentsPage() {
                       </td>
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600 whitespace-nowrap">{row.permanentId}</td>
                       <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{row.rollNumber ?? "—"}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">{row.name}</td>
+                      <td className="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <span>{row.name}</span>
+                          {row.previousSchool && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200/80 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700" title={`Transferred from ${row.previousSchool}`}>
+                              <ArrowLeftRight className="h-3 w-3 text-indigo-500" /> From {row.previousSchool}
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-4 py-3 text-slate-700 whitespace-nowrap">{row.level}</td>
                       <td className="px-4 py-3 text-slate-700 whitespace-nowrap">{row.section}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -2140,6 +2157,34 @@ export function StudentProfilePage() {
               </div>
             </div>
           </div>
+
+          {/* TRANSFER PROFILE NOTICE IF TRANSFERRED */}
+          {profile.previousSchool && (
+            <div className="rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/80 to-blue-50/50 p-4 shadow-xs">
+              <div className="flex items-start gap-3">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-xs">
+                  <ArrowLeftRight className="h-5 w-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-extrabold text-sm text-indigo-950">Campus Transfer Profile</span>
+                    <span className="rounded-full bg-indigo-100/90 border border-indigo-200 px-2 py-0.5 text-[11px] font-bold text-indigo-800">
+                      Transferred from {profile.previousSchool.name}
+                    </span>
+                    {profile.previousClass && (
+                      <span className="text-xs font-semibold text-indigo-700">· {profile.previousClass}</span>
+                    )}
+                    {profile.leavingYear && (
+                      <span className="text-xs text-indigo-600">({profile.leavingYear})</span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-indigo-800 leading-relaxed">
+                    Student transferred mid-year from <strong>{profile.previousSchool.name}</strong>. Previous term marks (Term 1) are preserved in reports. The student does not need to re-sit Term 1 exams and is ready for Term 2.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* 3. PORTAL ACCOUNT & STATUS CARD */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
