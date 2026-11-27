@@ -267,8 +267,6 @@ promotionRouter.get("/promotion/section", async (req, res, next) => {
     const allowed = new Set(levelsForSchool(school.type));
     if (!allowed.has(section.classGroup.level)) throw new HttpError(400, "That class is not part of this school.");
     const destinationClasses = toYear?.classes.filter((item) => allowed.has(item.level)) ?? [];
-    const blockers: string[] = [];
-    if (!terminal && !destinationClasses.length) blockers.push("The next academic year has no classes or sections yet.");
     const sectionsFor = (level: LevelCode | null) => {
       if (!level) return [];
       return destinationClasses.find((item) => item.level === level)?.sections.map((item) => ({ id: item.id, name: item.name })) ?? [];
@@ -276,9 +274,6 @@ promotionRouter.get("/promotion/section", async (req, res, next) => {
     const nextLevel = nextLevelFor(section.classGroup.level);
     const repeatSections = sectionsFor(section.classGroup.level);
     const promoteSections = sectionsFor(nextLevel);
-    if (!terminal && nextLevel && !promoteSections.length) blockers.push(`${levelLabel(nextLevel)} is not configured in ${toYear?.name ?? "the next year"}.`);
-    if (terminal && !toYear) blockers.push(`Students below 50% repeat ${levelLabel(section.classGroup.level)} in a later year. Create that year, add ${levelLabel(section.classGroup.level)}, then choose it here. Students who pass become alumni this year.`);
-    if (terminal && toYear && !repeatSections.length) blockers.push(`${levelLabel(section.classGroup.level)} is not configured in ${toYear.name}. Add it there before repeating.`);
     const examContext = await loadPromotionExams(prisma, school.id, fromYearId, section.classGroupId);
     const enrollments = await prisma.enrollment.findMany({
       where: {
@@ -296,6 +291,29 @@ promotionRouter.get("/promotion/section", async (req, res, next) => {
       },
       orderBy: [{ rollNumber: "asc" }, { student: { firstName: "asc" } }],
     });
+
+    const activeEnrollments = enrollments.filter((e) => e.status === "ACTIVE");
+    const activeFailing = activeEnrollments.filter((e) => {
+      const j = judgeStudentPerformance({
+        t1Subjects: examContext.t1Subjects,
+        t2Subjects: examContext.t2Subjects,
+        results: e.results,
+        terminal: isTerminalLevel(section.classGroup.level),
+      });
+      return j.status === "FAIL";
+    });
+
+    const blockers: string[] = [];
+    if (activeEnrollments.length > 0) {
+      if (!terminal && !destinationClasses.length) blockers.push("The next academic year has no classes or sections yet.");
+      if (!terminal && nextLevel && !promoteSections.length) blockers.push(`${levelLabel(nextLevel)} is not configured in ${toYear?.name ?? "the next year"}.`);
+      if (terminal && !toYear && activeFailing.length > 0) {
+        blockers.push(`Students below 50% repeat ${levelLabel(section.classGroup.level)} in a later year. Create that year, add ${levelLabel(section.classGroup.level)}, then choose it here. Students who pass become alumni this year.`);
+      }
+      if (terminal && toYear && !repeatSections.length && activeFailing.length > 0) {
+        blockers.push(`${levelLabel(section.classGroup.level)} is not configured in ${toYear.name}. Add it there before repeating.`);
+      }
+    }
     const rows = enrollments.map((enrollment) => {
       const judgement = judgeStudentPerformance({
         t1Subjects: examContext.t1Subjects,
@@ -368,6 +386,7 @@ promotionRouter.get("/promotion/section", async (req, res, next) => {
         term2Average: judgement.term2Average,
         annualAverage: judgement.annualAverage,
         status: judgement.status,
+        enrollmentStatus: enrollment.status,
         recommended,
         blocked,
         blockReason,

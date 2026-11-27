@@ -59,6 +59,7 @@ type PromotionRow = {
   term2Average: number | null;
   annualAverage?: number | null;
   status: "PASS" | "FAIL" | "REVIEW" | "GRADUATION" | "PENDING";
+  enrollmentStatus?: "ACTIVE" | "PROMOTED" | "RETAINED" | "ALUMNI" | string;
   recommended: "PROMOTE" | "RETAIN" | "ALUMNI" | null;
   blocked: boolean;
   blockReason: string | null;
@@ -354,14 +355,27 @@ export function PromotionPage() {
   const pageRows = visible.slice((safePage - 1) * pageSize, safePage * pageSize);
   const chosen = rows.filter((row) => row.selected && !assignmentProblem(row));
 
-  const summary = useMemo(() => ({
-    total: rows.length,
-    promote: rows.filter((row) => row.action === "PROMOTE").length,
-    repeat: rows.filter((row) => row.action === "RETAIN").length,
-    alumni: rows.filter((row) => row.action === "ALUMNI").length,
-    review: rows.filter((row) => row.status === "REVIEW").length,
-    blocked: rows.filter((row) => row.blocked).length,
-  }), [rows]);
+  const summary = useMemo(() => {
+    const isAlumniRow = (r: PromotionRow) => r.action === "ALUMNI" || r.enrollmentStatus === "ALUMNI" || (r.blockReason?.includes("Alumni") ?? false);
+    const isPromotedRow = (r: PromotionRow) => r.action === "PROMOTE" || r.enrollmentStatus === "PROMOTED" || (r.blockReason?.includes("promoted") ?? false);
+    const isRetainedRow = (r: PromotionRow) => r.action === "RETAIN" || r.enrollmentStatus === "RETAINED" || (r.blockReason?.includes("retained") ?? false);
+
+    return {
+      total: rows.length,
+      promote: rows.filter((r) => isPromotedRow(r)).length,
+      repeat: rows.filter((r) => isRetainedRow(r)).length,
+      alumni: rows.filter((r) => isAlumniRow(r)).length,
+      review: rows.filter((r) => r.status === "REVIEW").length,
+      blocked: rows.filter((r) => r.blocked && !isAlumniRow(r) && !isPromotedRow(r) && !isRetainedRow(r)).length,
+    };
+  }, [rows]);
+
+  const allProcessed = rows.length > 0 && rows.every(
+    (r) => r.enrollmentStatus === "ALUMNI" || r.enrollmentStatus === "PROMOTED" || r.enrollmentStatus === "RETAINED" || (r.blockReason?.includes("Already") ?? false)
+  );
+  const unprocessedRemaining = rows.filter(
+    (r) => (!r.enrollmentStatus || r.enrollmentStatus === "ACTIVE") && !r.blocked && !r.selected
+  ).length;
 
   const problems = chosen.length === 0 || rows.some((row) => row.selected && assignmentProblem(row));
   const selectedRows = rows.filter((row) => row.selected);
@@ -865,6 +879,13 @@ export function PromotionPage() {
             </div>
           </div>
 
+          {allProcessed && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 text-xs font-semibold text-emerald-900 flex items-center gap-2.5 shadow-2xs">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>All students in this section have completed their academic transition (Graduated to Alumni / Promoted). No further promotion decisions are required.</span>
+            </div>
+          )}
+
           {/* 6. UPGRADED STUDENT PROMOTION TABLE */}
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
             <div className="overflow-x-auto">
@@ -955,40 +976,60 @@ export function PromotionPage() {
 
                         {/* DECISION SELECTOR (ADMIN AUTHORITY) */}
                         <td className="px-4 py-3.5">
-                          <select
-                            disabled={row.blocked}
-                            value={row.action}
-                            onChange={(e) => {
-                              const action = e.target.value as PromotionRow["action"];
-                              updateRow(row.enrollmentId, {
-                                action,
-                                targetSectionId: defaultSection(row, action),
-                                selected: Boolean(action),
-                              });
-                            }}
-                            className={`w-full rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
-                              row.action === "PROMOTE" ? "border-emerald-300 bg-emerald-50 text-emerald-800" :
-                              row.action === "RETAIN" ? "border-amber-300 bg-amber-50 text-amber-800" :
-                              row.action === "ALUMNI" ? "border-purple-300 bg-purple-50 text-purple-800" :
-                              "border-slate-200 bg-white text-slate-700"
-                            }`}
-                          >
-                            <option value="">Choose Outcome</option>
-                            {canPromote(row) && (
-                              <option value="PROMOTE">Promote to {row.promoteLabel}</option>
-                            )}
-                            {!row.blocked && (
-                              <option value="RETAIN">Repeat {row.repeatLabel || row.levelLabel}</option>
-                            )}
-                            {canAlumni(row) && (
-                              <option value="ALUMNI">Graduate to Alumni</option>
-                            )}
-                          </select>
+                          {row.enrollmentStatus === "ALUMNI" || (row.blockReason?.includes("Alumni") ?? false) ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-3 py-1 text-xs font-bold text-purple-700 border border-purple-200">
+                              <Award className="h-3.5 w-3.5 text-purple-600" />
+                              <span>Graduated to Alumni</span>
+                            </span>
+                          ) : row.enrollmentStatus === "PROMOTED" || (row.blockReason?.includes("promoted") ?? false) ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 border border-emerald-200">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                              <span>Promoted</span>
+                            </span>
+                          ) : row.enrollmentStatus === "RETAINED" || (row.blockReason?.includes("retained") ?? false) ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700 border border-amber-200">
+                              <span>Retained</span>
+                            </span>
+                          ) : (
+                            <select
+                              disabled={row.blocked}
+                              value={row.action}
+                              onChange={(e) => {
+                                const action = e.target.value as PromotionRow["action"];
+                                updateRow(row.enrollmentId, {
+                                  action,
+                                  targetSectionId: defaultSection(row, action),
+                                  selected: Boolean(action),
+                                });
+                              }}
+                              className={`w-full rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
+                                row.action === "PROMOTE" ? "border-emerald-300 bg-emerald-50 text-emerald-800" :
+                                row.action === "RETAIN" ? "border-amber-300 bg-amber-50 text-amber-800" :
+                                row.action === "ALUMNI" ? "border-purple-300 bg-purple-50 text-purple-800" :
+                                "border-slate-200 bg-white text-slate-700"
+                              }`}
+                            >
+                              <option value="">Choose Outcome</option>
+                              {canPromote(row) && (
+                                <option value="PROMOTE">Promote to {row.promoteLabel}</option>
+                              )}
+                              {!row.blocked && (
+                                <option value="RETAIN">Repeat {row.repeatLabel || row.levelLabel}</option>
+                              )}
+                              {canAlumni(row) && (
+                                <option value="ALUMNI">Graduate to Alumni</option>
+                              )}
+                            </select>
+                          )}
                         </td>
 
                         {/* TARGET SECTION SELECTOR */}
                         <td className="px-3 py-3.5">
-                          {row.action === "ALUMNI" ? (
+                          {row.enrollmentStatus === "ALUMNI" || (row.blockReason?.includes("Alumni") ?? false) ? (
+                            <span className="text-xs font-semibold text-purple-600">Alumni Directory</span>
+                          ) : row.enrollmentStatus === "PROMOTED" || (row.blockReason?.includes("promoted") ?? false) ? (
+                            <span className="text-xs font-semibold text-emerald-700">{row.destinationLabel || "Next Year"}</span>
+                          ) : row.action === "ALUMNI" ? (
                             <span className="text-xs font-semibold text-purple-600">Alumni (N/A)</span>
                           ) : !row.action ? (
                             <span className="text-xs text-slate-400">—</span>
@@ -1009,7 +1050,15 @@ export function PromotionPage() {
 
                         {/* REMARKS */}
                         <td className="px-4 py-3.5 text-xs text-slate-500">
-                          {row.blocked ? (
+                          {row.enrollmentStatus === "ALUMNI" || (row.blockReason?.includes("Alumni") ?? false) ? (
+                            <span className="text-purple-700 font-semibold inline-flex items-center gap-1">
+                              <Check className="h-3 w-3" /> Graduated as Alumni
+                            </span>
+                          ) : row.enrollmentStatus === "PROMOTED" || (row.blockReason?.includes("promoted") ?? false) ? (
+                            <span className="text-emerald-700 font-semibold inline-flex items-center gap-1">
+                              <Check className="h-3 w-3" /> Promoted Successfully
+                            </span>
+                          ) : row.blocked ? (
                             <span className="text-rose-600 font-semibold">{row.blockReason}</span>
                           ) : row.status === "PASS" ? (
                             <span className="text-emerald-700 font-medium">Eligible based on Term 2 score</span>
@@ -1071,9 +1120,18 @@ export function PromotionPage() {
           {/* 7. BOTTOM ACTION EXECUTION BAR */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="text-xs text-slate-600">
-              <strong className="text-slate-900">{chosen.length}</strong> students ready for execution.
-              {rows.length - chosen.length > 0 && (
-                <span className="text-slate-400 ml-1">({rows.length - chosen.length} students remain in current class)</span>
+              {allProcessed ? (
+                <span className="text-emerald-700 font-semibold inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                  All students in this section have completed their academic transition.
+                </span>
+              ) : (
+                <>
+                  <strong className="text-slate-900">{chosen.length}</strong> students ready for execution.
+                  {unprocessedRemaining > 0 && (
+                    <span className="text-slate-400 ml-1">({unprocessedRemaining} students remain in current class)</span>
+                  )}
+                </>
               )}
             </div>
 
