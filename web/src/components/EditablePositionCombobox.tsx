@@ -18,11 +18,11 @@ type Props = {
   className?: string;
 };
 
-// The 3 standard operational staff roles strictly allowed in the institution
+// The ONLY 3 standard staff roles allowed across the entire institution
 export const STANDARD_STAFF_ROLES = [
-  { id: "std-attendance", name: "Attendance", description: "Class Attendance Tracking & Verification" },
-  { id: "std-accountant", name: "Accountant", description: "Finance, Billing & Fee Accounting" },
-  { id: "std-guard", name: "Guard", description: "Campus Security & Gate Control" },
+  { id: "std-attendance", name: "Attendance" },
+  { id: "std-accountant", name: "Accountant" },
+  { id: "std-guard", name: "Guard" },
 ];
 
 export function EditablePositionCombobox({
@@ -36,29 +36,33 @@ export function EditablePositionCombobox({
   required = false,
   className = "",
 }: Props) {
-  // Extract positions from database categories if they exist, or use the 3 standard roles
+  // Strictly filter positions: ONLY Attendance, Accountant, and Guard are EVER allowed!
   const standardPositions = useMemo(() => {
-    const list: Array<{ id: string; name: string }> = [];
+    const dbPositions: Array<{ id: string; name: string }> = [];
     if (categories && categories.length > 0) {
       for (const cat of categories) {
         for (const pos of cat.positions || []) {
-          list.push({ id: pos.id, name: pos.name });
+          dbPositions.push({ id: pos.id, name: pos.name });
         }
       }
     }
-    // If database returned standard roles, use them; otherwise use the standard 3 roles
-    if (list.length > 0) {
-      return list;
-    }
-    return STANDARD_STAFF_ROLES;
+
+    return STANDARD_STAFF_ROLES.map((std) => {
+      const match = dbPositions.find(
+        (dbp) => dbp.name.trim().toLowerCase() === std.name.toLowerCase()
+      );
+      return match || std;
+    });
   }, [categories]);
 
   // Clean label to avoid double asterisks if caller passes "Label *"
   const cleanLabel = label?.replace(/\s*\*+\s*$/, "");
 
-  // Check if current value matches one of the standard positions
+  // Check if current value matches one of the 3 standard positions
   const matched = standardPositions.find(
-    (p) => (selectedPositionId && p.id === selectedPositionId) || (value && p.name.toLowerCase() === value.trim().toLowerCase())
+    (p) =>
+      (selectedPositionId && p.id === selectedPositionId) ||
+      (value && p.name.toLowerCase() === value.trim().toLowerCase())
   );
 
   return (
@@ -86,10 +90,6 @@ export function EditablePositionCombobox({
       >
         <option value="">{placeholder}</option>
         {allowUnassigned && <option value="Not Assigned">Not Assigned</option>}
-        {/* If current value is legacy/unrecognized, show it as an option until changed */}
-        {value && value !== "Not Assigned" && !matched && (
-          <option value={value}>{value} (Current)</option>
-        )}
         {standardPositions.map((pos) => (
           <option key={pos.id} value={pos.name}>
             {pos.name}

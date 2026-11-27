@@ -42,44 +42,77 @@ const DEFAULT_STAFF_CATEGORIES = [
   },
 ];
 
+const ALLOWED_STAFF_POSITION_NAMES = ["Attendance", "Accountant", "Guard"];
+
 async function ensureDefaultCategories(orgId: string) {
-  for (const catDef of DEFAULT_STAFF_CATEGORIES) {
-    let cat = await prisma.staffCategory.findUnique({
-      where: { organizationId_name: { organizationId: orgId, name: catDef.name } },
+  // 1. Deactivate all legacy/cluttered categories
+  await prisma.staffCategory.updateMany({
+    where: {
+      organizationId: orgId,
+      name: { not: "Staff Roles" },
+    },
+    data: { isActive: false },
+  });
+
+  // 2. Deactivate any positions that are not among the 3 allowed standard roles
+  await prisma.jobPosition.updateMany({
+    where: {
+      organizationId: orgId,
+      name: { notIn: ALLOWED_STAFF_POSITION_NAMES },
+    },
+    data: { isActive: false },
+  });
+
+  // 3. Ensure "Staff Roles" category exists and is active
+  let cat = await prisma.staffCategory.findUnique({
+    where: { organizationId_name: { organizationId: orgId, name: "Staff Roles" } },
+  });
+  if (!cat) {
+    cat = await prisma.staffCategory.create({
+      data: {
+        organizationId: orgId,
+        name: "Staff Roles",
+        description: "Standard institution operational staff positions",
+        isActive: true,
+      },
     });
-    if (!cat) {
-      cat = await prisma.staffCategory.create({
+  } else if (!cat.isActive) {
+    cat = await prisma.staffCategory.update({
+      where: { id: cat.id },
+      data: { isActive: true },
+    });
+  }
+
+  // 4. Ensure the 3 standard positions exist and are active
+  for (const posDef of DEFAULT_STAFF_CATEGORIES[0].positions) {
+    const existing = await prisma.jobPosition.findUnique({
+      where: {
+        categoryId_name: {
+          categoryId: cat.id,
+          name: posDef.name,
+        },
+      },
+    });
+    if (!existing) {
+      await prisma.jobPosition.create({
         data: {
           organizationId: orgId,
-          name: catDef.name,
-          description: catDef.description,
+          categoryId: cat.id,
+          name: posDef.name,
+          description: posDef.description,
+          isActive: true,
         },
       });
-    }
-    for (const posDef of catDef.positions) {
-      const existing = await prisma.jobPosition.findUnique({
-        where: {
-          categoryId_name: {
-            categoryId: cat.id,
-            name: posDef.name,
-          },
-        },
+    } else if (!existing.isActive) {
+      await prisma.jobPosition.update({
+        where: { id: existing.id },
+        data: { isActive: true },
       });
-      if (!existing) {
-        await prisma.jobPosition.create({
-          data: {
-            organizationId: orgId,
-            categoryId: cat.id,
-            name: posDef.name,
-            description: posDef.description,
-          },
-        });
-      }
     }
   }
 }
 
-// Get all active categories with their active job positions (for dynamic dropdowns)
+// Get all active categories with their active job positions (strictly the 3 allowed roles)
 staffPositionsRouter.get("/staff-categories", requireAuth, async (req, res, next) => {
   try {
     const user = await prisma.user.findUnique({ where: { id: req.authUser!.id }, include: { school: true } });
@@ -92,30 +125,19 @@ staffPositionsRouter.get("/staff-categories", requireAuth, async (req, res, next
       return;
     }
 
-    let categories = await prisma.staffCategory.findMany({
-      where: { organizationId: orgId, isActive: true },
+    // Always ensure database is cleaned of clutter and standard 3 roles are present
+    await ensureDefaultCategories(orgId);
+
+    const categories = await prisma.staffCategory.findMany({
+      where: { organizationId: orgId, name: "Staff Roles", isActive: true },
       orderBy: { name: "asc" },
       include: {
         positions: {
-          where: { isActive: true },
+          where: { isActive: true, name: { in: ALLOWED_STAFF_POSITION_NAMES } },
           orderBy: { name: "asc" },
         },
       },
     });
-
-    if (categories.length === 0) {
-      await ensureDefaultCategories(orgId);
-      categories = await prisma.staffCategory.findMany({
-        where: { organizationId: orgId, isActive: true },
-        orderBy: { name: "asc" },
-        include: {
-          positions: {
-            where: { isActive: true },
-            orderBy: { name: "asc" },
-          },
-        },
-      });
-    }
 
     res.json(
       categories.map((cat) => ({

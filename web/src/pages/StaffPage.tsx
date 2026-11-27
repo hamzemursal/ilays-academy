@@ -713,10 +713,10 @@ export function StaffPage() {
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none"
           >
-            <option value="ALL">All Categories</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.name}>{c.name}</option>
-            ))}
+            <option value="ALL">All Roles</option>
+            <option value="Attendance">Attendance</option>
+            <option value="Accountant">Accountant</option>
+            <option value="Guard">Guard</option>
           </select>
 
           <select
@@ -1034,40 +1034,19 @@ export function StaffPage() {
                     School Position Assignment
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="text-xs font-semibold text-slate-700">
-                      Category *
-                      <select
-                        value={assignCategoryId}
-                        onChange={(e) => {
-                          setAssignCategoryId(e.target.value);
-                          const cat = categories.find((c) => c.id === e.target.value);
-                          if (cat && cat.positions.length > 0) {
-                            setAssignPositionId(cat.positions[0].id);
-                          }
-                        }}
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:outline-none"
-                      >
-                        {categories.map((c) => (
-                          <option key={c.id} value={c.id}>{c.name}</option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="text-xs font-semibold text-slate-700">
-                      Position *
-                      <select
-                        value={assignPositionId}
-                        onChange={(e) => setAssignPositionId(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-blue-500 focus:outline-none"
-                      >
-                        {categories
-                          .find((c) => c.id === assignCategoryId)
-                          ?.positions.map((p) => (
-                            <option key={p.id} value={p.id}>{p.name}</option>
-                          ))}
-                      </select>
-                    </label>
+                  <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5">
+                    <EditablePositionCombobox
+                      categories={categories}
+                      value={assignPositionId ? (categories.flatMap(c => c.positions).find(p => p.id === assignPositionId)?.name || "") : ""}
+                      selectedPositionId={assignPositionId}
+                      onChange={(desig, posId) => {
+                        setAssignPositionId(posId || "");
+                      }}
+                      label="School Position Assignment *"
+                      placeholder="Select position..."
+                      allowUnassigned={false}
+                      required={true}
+                    />
                   </div>
                 </div>
 
@@ -1142,7 +1121,7 @@ export function StaffPage() {
                 <input
                   required
                   type="text"
-                  placeholder="e.g. Campus Electrician, Senior Matron, Fleet Supervisor"
+                  placeholder="e.g. Campus Support, Operations"
                   value={requestForm.title}
                   onChange={(e) => setRequestForm({ ...requestForm, title: e.target.value })}
                   className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none"
