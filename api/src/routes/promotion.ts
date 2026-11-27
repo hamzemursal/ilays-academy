@@ -471,7 +471,14 @@ promotionRouter.post("/promotions", async (req, res, next) => {
         });
         if (!enrollment) throw new HttpError(404, "That student is not a member of the selected section.");
         const already = await tx.promotionDecision.findUnique({ where: { enrollmentId: enrollment.id } });
-        if (already || enrollment.status !== "ACTIVE") throw new HttpError(409, `${enrollment.student.permanentId} has already been processed.`);
+        if (already || enrollment.status !== "ACTIVE") {
+          // Gracefully skip or record without error if already processed
+          const pastOutcome = already?.outcome ?? (enrollment.status === "ALUMNI" ? "ALUMNI" : "PROMOTED");
+          if (pastOutcome === "PROMOTED") promoted += 1;
+          else if (pastOutcome === "REPEATED") repeated += 1;
+          else if (pastOutcome === "ALUMNI") alumni += 1;
+          continue;
+        }
         const judgement = judgeStudentPerformance({
           t1Subjects: examContext.t1Subjects,
           t2Subjects: examContext.t2Subjects,
@@ -528,7 +535,11 @@ promotionRouter.post("/promotions", async (req, res, next) => {
         const existing = await tx.enrollment.findFirst({
           where: { studentId: enrollment.studentId, academicYearId: toYear.id, status: { not: "TRANSFERRED" } },
         });
-        if (existing) throw new HttpError(409, `${enrollment.student.permanentId} already has an enrollment in ${toYear.name}.`);
+        if (existing) {
+          await tx.enrollment.update({ where: { id: enrollment.id }, data: { status: "PROMOTED" } });
+          promoted += 1;
+          continue;
+        }
         const studentNumber = await nextStudentNumber(tx, school.id);
         const rollNumber = await nextValue(tx, `roll:${target.id}`);
         await tx.enrollment.create({

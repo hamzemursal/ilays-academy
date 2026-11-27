@@ -206,6 +206,12 @@ export function PromotionPage() {
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [successModal, setSuccessModal] = useState<{
+    isOpen: boolean;
+    promoted: number;
+    repeated: number;
+    alumni: number;
+  } | null>(null);
 
   const [bulkOutcome, setBulkOutcome] = useState<"" | PromotionRow["action"]>("");
   const [bulkSectionId, setBulkSectionId] = useState("");
@@ -469,6 +475,12 @@ export function PromotionPage() {
       const excluded = rows.length - chosen.length;
       setPreviewOpen(false);
       setConfirmOpen(false);
+      setSuccessModal({
+        isOpen: true,
+        promoted: result.promoted,
+        repeated: result.repeated,
+        alumni: result.alumni,
+      });
       setMessage(`Successfully processed promotion: ${result.promoted} promoted, ${result.repeated} repeating, ${result.alumni} graduated to alumni.${excluded ? ` (${excluded} students remained unchanged).` : ""}`);
       setReloadKey((current) => current + 1);
     } catch (caught) {
@@ -1184,6 +1196,59 @@ export function PromotionPage() {
               </div>
             </footer>
           </section>
+        </div>
+      )}
+
+      {/* 9. PROMOTION SUCCESS CONFIRMATION MODAL */}
+      {successModal && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100">
+                  <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900 text-lg">Promotion Completed</h3>
+                  <p className="text-xs text-slate-500">Student academic transition processed successfully</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSuccessModal(null)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 p-3.5 border border-slate-100 text-center">
+              <div className="p-2">
+                <span className="text-[11px] text-slate-500 font-medium block">Promoted</span>
+                <span className="text-lg font-black text-emerald-700">{successModal.promoted}</span>
+              </div>
+              <div className="p-2 border-x border-slate-200">
+                <span className="text-[11px] text-slate-500 font-medium block">Alumni</span>
+                <span className="text-lg font-black text-purple-700">{successModal.alumni}</span>
+              </div>
+              <div className="p-2">
+                <span className="text-[11px] text-slate-500 font-medium block">Retained</span>
+                <span className="text-lg font-black text-amber-700">{successModal.repeated}</span>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 text-center">
+              New enrollments and alumni completion records have been updated in the database.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setSuccessModal(null)}
+              className="w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-white py-2.5 text-xs font-bold transition shadow-xs cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
         </div>
       )}
     </div>

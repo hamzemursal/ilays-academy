@@ -10,6 +10,7 @@ import {
   BookOpen,
   Calendar,
   CalendarCheck2,
+  Check,
   CheckCircle2,
   Clock,
   FileText,
@@ -257,6 +258,7 @@ export function ExamsPage() {
   const [generalMax, setGeneralMax] = useState(100);
   const [passMark, setPassMark] = useState(50);
   const [createSectionIds, setCreateSectionIds] = useState<string[]>([]);
+  const [sectionSubjectMap, setSectionSubjectMap] = useState<Record<string, string[]>>({});
   const [review, setReview] = useState<ReviewClass[]>([]);
   const [schoolType, setSchoolType] = useState<SchoolType>("SECONDARY_ONLY");
   const [error, setError] = useState("");
@@ -430,17 +432,33 @@ export function ExamsPage() {
       const selectedClasses = (year?.classes ?? []).filter((c) =>
         c.sections.some((s) => createSectionIds.includes(s.id))
       );
-      const subjects = selectedClasses.flatMap((classGroup) => {
-        const secSubjects = classGroup.sections
-          .filter((s) => createSectionIds.includes(s.id))
-          .flatMap((s) => subjectsOn(classGroup, s));
-        const unique = Array.from(new Map(secSubjects.map((s) => [s.id, s])).values());
-        return unique.map((s) => ({
-          classGroupId: classGroup.id,
-          subjectId: s.id,
-          examDay: startDate || undefined,
-        }));
-      });
+      const subjects: Array<{ classGroupId: string; subjectId: string; examDay?: string }> = [];
+      const added = new Set<string>();
+
+      for (const classGroup of selectedClasses) {
+        for (const sec of classGroup.sections) {
+          if (!createSectionIds.includes(sec.id)) continue;
+          const available = subjectsOn(classGroup, sec);
+          const chosenIds = sectionSubjectMap[sec.id] ?? available.map((s) => s.id);
+          for (const sId of chosenIds) {
+            const key = `${classGroup.id}|${sId}`;
+            if (!added.has(key)) {
+              added.add(key);
+              subjects.push({
+                classGroupId: classGroup.id,
+                subjectId: sId,
+                examDay: startDate || undefined,
+              });
+            }
+          }
+        }
+      }
+
+      if (subjects.length === 0) {
+        setError("Please select at least one subject for the participating sections.");
+        setBusy(false);
+        return;
+      }
 
       await api("/api/v1/exams", {
         method: "POST",
@@ -1166,13 +1184,13 @@ export function ExamsPage() {
               <div>
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Layers className="h-4 w-4 text-blue-600" />
-                  <span>2. Doorashada Fasallada & Qaybaha (Classes & Sections)</span>
+                  <span>2. Select Participating Classes & Sections</span>
                   <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-bold text-blue-700">
                     {createSectionIds.length} of {allYearSections.length} Sections Selected
                   </span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Dooro fasalka (Form 1, Class 1-8 iwm), kadibna calaamadee section-ka uu imtixaanku khuseeyo. Kuwa aad ka tagto dib ayaad ka abuuri kartaa.
+                  Select which classes and sections will participate in this examination. You can customize subjects for each section below.
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -1181,14 +1199,14 @@ export function ExamsPage() {
                   onClick={() => setCreateSectionIds(allYearSections.map((s) => s.id))}
                   className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 transition shadow-2xs cursor-pointer"
                 >
-                  Dooro Dhammaan ({allYearSections.length})
+                  Select All ({allYearSections.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setCreateSectionIds([])}
                   className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 transition shadow-2xs cursor-pointer"
                 >
-                  Ka Saar Dhammaan
+                  Clear All
                 </button>
               </div>
             </div>
@@ -1204,7 +1222,7 @@ export function ExamsPage() {
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <span>Dhammaan Fasallada</span>
+                <span>All Classes</span>
                 <span className="rounded-full bg-blue-100/70 px-1.5 py-0.2 text-[10px] font-black text-blue-800">
                   {createSectionIds.length}/{allYearSections.length}
                 </span>
@@ -1245,15 +1263,11 @@ export function ExamsPage() {
             </div>
 
             {/* Reassurance Info Callout */}
-            <div className="flex items-start gap-2.5 rounded-xl border border-blue-200/80 bg-blue-50/60 p-3 text-xs text-blue-900 shadow-2xs">
-              <ShieldCheck className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
-                <p className="font-bold">Xusuusin Muhiim ah:</p>
-                <p className="text-blue-800/90 leading-relaxed text-[11px] sm:text-xs">
-                  Haddii aad ka tagto qaybo (sections) ka mid ah fasallada sida Form 1 ama Class 1–8, wax dhibaato ah ma keenayso.
-                  Marka aad imtixaanka furto, sections-ka aad ka tagtay waxaad mar kasta kaga dari kartaa badhanka <strong>"+ Schedule Sections"</strong> adigoon lumin buundooyinkii hore ee la diiwaangeliyey.
-                </p>
-              </div>
+            <div className="flex items-center gap-2.5 rounded-xl border border-blue-200/80 bg-blue-50/60 p-3 text-xs text-blue-900 shadow-2xs">
+              <ShieldCheck className="h-4 w-4 text-blue-600 shrink-0" />
+              <p className="text-blue-800 text-[11px] sm:text-xs font-medium">
+                Tip: Sections or subjects omitted now can be scheduled later at any time without losing results.
+              </p>
             </div>
 
             {/* Display Classes & Section Selection Cards */}
@@ -1307,6 +1321,9 @@ export function ExamsPage() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                         {c.sections.map((sec) => {
                           const isChecked = createSectionIds.includes(sec.id);
+                          const availableSubjects = subjectsOn(c, sec);
+                          const chosenSubjIds = sectionSubjectMap[sec.id] ?? availableSubjects.map((s) => s.id);
+
                           return (
                             <div
                               key={sec.id}
@@ -1355,11 +1372,64 @@ export function ExamsPage() {
                                   <Users className="h-3 w-3 text-slate-400" />
                                   <span>{sec.studentsCount ?? 0} Students</span>
                                 </span>
-                                <span className="flex items-center gap-1 font-medium text-slate-400">
+                                <span className="flex items-center gap-1 font-medium text-slate-500">
                                   <BookOpen className="h-3 w-3 text-slate-400" />
-                                  <span>{sec.subjects?.length ?? c.subjects.length} Subjects</span>
+                                  <span>{isChecked ? `${chosenSubjIds.length}/` : ""}{availableSubjects.length} Subjects</span>
                                 </span>
                               </div>
+
+                              {/* Custom Subject Selection per Section */}
+                              {isChecked && availableSubjects.length > 0 && (
+                                <div
+                                  className="mt-1 border-t border-blue-200/60 pt-2 space-y-1.5"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <div className="flex items-center justify-between text-[11px]">
+                                    <span className="font-bold text-slate-700">Subjects to Test:</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const allIds = availableSubjects.map((s) => s.id);
+                                        setSectionSubjectMap((prev) => ({
+                                          ...prev,
+                                          [sec.id]: chosenSubjIds.length === allIds.length ? [] : allIds,
+                                        }));
+                                      }}
+                                      className="text-[10px] text-blue-600 hover:text-blue-800 font-bold"
+                                    >
+                                      {chosenSubjIds.length === availableSubjects.length ? "Clear" : "All"}
+                                    </button>
+                                  </div>
+                                  <div className="flex flex-wrap gap-1">
+                                    {availableSubjects.map((subj) => {
+                                      const isSubjSelected = chosenSubjIds.includes(subj.id);
+                                      return (
+                                        <button
+                                          key={subj.id}
+                                          type="button"
+                                          onClick={() => {
+                                            setSectionSubjectMap((prev) => {
+                                              const current = prev[sec.id] ?? availableSubjects.map((s) => s.id);
+                                              const next = isSubjSelected
+                                                ? current.filter((id) => id !== subj.id)
+                                                : [...current, subj.id];
+                                              return { ...prev, [sec.id]: next };
+                                            });
+                                          }}
+                                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold border transition cursor-pointer ${
+                                            isSubjSelected
+                                              ? "bg-blue-600 text-white border-blue-600 shadow-2xs"
+                                              : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
+                                          }`}
+                                        >
+                                          <span>{subj.name}</span>
+                                          {isSubjSelected && <Check className="h-2.5 w-2.5" />}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           );
                         })}

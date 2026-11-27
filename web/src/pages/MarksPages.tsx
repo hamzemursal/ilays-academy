@@ -1731,96 +1731,59 @@ export function ResultsBoardPage() {
         </section>
       )}
 
-      {/* 7. OFFICIAL CONFIRMATION RECEIPT MODAL ("WARQAD CADDAYNAYSA INUU SUCCESSFULLY U DHACAY") */}
+      {/* 7. MARKS CONFIRMATION MODAL */}
       {successReceipt && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-xl rounded-3xl bg-white p-7 shadow-2xl border border-slate-200">
-            {/* OFFICIAL HEADER BADGE */}
-            <div className="flex items-start justify-between border-b border-slate-100 pb-5">
-              <div className="flex items-center gap-3.5">
-                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200">
-                  <FileCheck2 className="h-6 w-6 text-emerald-600" />
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100">
+                  <CheckCircle2 className="h-6 w-6 text-emerald-600" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-800">
-                      Official Receipt
-                    </span>
-                    <span className="text-xs font-mono font-bold text-slate-400">
-                      {successReceipt.referenceNo}
-                    </span>
-                  </div>
-                  <h3 className="font-black text-slate-900 text-xl mt-0.5">
-                    {successReceipt.title}
+                  <h3 className="font-bold text-slate-900 text-lg">
+                    {successReceipt.status.includes("PUBLISH") ? "Results Published" : "Marks Approved"}
                   </h3>
+                  <p className="text-xs text-slate-500">
+                    {successReceipt.status.includes("PUBLISH")
+                      ? "Exam marks are now published to student portals."
+                      : "Student marks have been approved successfully."}
+                  </p>
                 </div>
               </div>
-
               <button
                 type="button"
                 onClick={() => setSuccessReceipt(null)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            {/* FORMAL RECEIPT BODY */}
-            <div className="mt-5 space-y-4">
-              <div className="rounded-2xl bg-slate-50/80 p-5 border border-slate-200 space-y-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">Action Performed:</span>
-                  <span className="font-extrabold text-slate-900 text-sm">{successReceipt.actionLabel}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">Transaction Status:</span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200">
-                    <CheckCircle2 className="h-3 w-3" /> {successReceipt.status}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">Academic Year & Term:</span>
-                  <span className="font-bold text-slate-800">{successReceipt.academicYear} · {successReceipt.term}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">Target Class & Section:</span>
-                  <span className="font-bold text-slate-800">{successReceipt.classLabel} · Section {successReceipt.section}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">Students Processed:</span>
-                  <span className="font-bold text-slate-800">{successReceipt.studentsCount} Students</span>
-                </div>
-                <div className="flex items-center justify-between border-t border-slate-200 pt-2.5">
-                  <span className="text-slate-500 font-semibold">Total Subject Marks Stored:</span>
-                  <span className="font-extrabold text-indigo-700 text-sm">{successReceipt.marksCount} Marks</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">Verification Timestamp:</span>
-                  <span className="font-mono text-slate-600">{successReceipt.timestamp}</span>
-                </div>
+            <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-slate-50/80 p-3.5 border border-slate-100 text-xs">
+              <div>
+                <span className="text-slate-400 font-medium block">Class & Section</span>
+                <span className="font-bold text-slate-800">{successReceipt.classLabel} · {successReceipt.section}</span>
               </div>
-
-              {successReceipt.notes && (
-                <div className="rounded-2xl bg-indigo-50/60 p-4 border border-indigo-100 text-xs text-indigo-950 leading-relaxed">
-                  <strong>Notice:</strong> {successReceipt.notes}
-                </div>
-              )}
+              <div>
+                <span className="text-slate-400 font-medium block">Term</span>
+                <span className="font-bold text-slate-800">{successReceipt.term}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 font-medium block">Students</span>
+                <span className="font-bold text-slate-800">{successReceipt.studentsCount} Students</span>
+              </div>
+              <div>
+                <span className="text-slate-400 font-medium block">Marks Saved</span>
+                <span className="font-bold text-emerald-700">{successReceipt.marksCount} Marks</span>
+              </div>
             </div>
 
-            {/* RECEIPT FOOTER ACTIONS */}
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm"
-              >
-                <Printer className="h-4 w-4 text-slate-500" /> Print Official Receipt
-              </button>
-
+            <div className="flex justify-end pt-2">
               <button
                 type="button"
                 onClick={() => setSuccessReceipt(null)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-6 py-2.5 text-xs font-bold text-white hover:bg-slate-800 shadow-md transition-all"
+                className="inline-flex items-center justify-center rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 text-xs font-bold transition shadow-xs cursor-pointer w-full"
               >
                 Done
               </button>
@@ -1829,59 +1792,54 @@ export function ResultsBoardPage() {
         </div>
       )}
 
-      {/* 8. PUBLISH RESULTS PREVIEW & BREAKDOWN MODAL */}
+      {/* 8. PUBLISH RESULTS PREVIEW MODAL */}
       {preview && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-7 shadow-2xl border border-slate-200">
-            <div className="flex items-center gap-3">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-blue-700 border border-blue-200">
-                <Send className="h-6 w-6 text-blue-600" />
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="grid h-11 w-11 place-items-center rounded-2xl bg-blue-50 text-blue-700 border border-blue-100">
+                  <Send className="h-5 w-5 text-blue-600" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900 text-lg">Publish Results</h3>
+                  <p className="text-xs text-slate-500">Make marks visible to students & parents</p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-extrabold text-slate-900 text-xl">Publish Examination Results</h3>
-                <p className="text-xs text-slate-500">Make approved marks visible to students & parents</p>
-              </div>
-            </div>
-
-            <div className="mt-5 space-y-4">
-              <p className="text-sm text-slate-600 leading-relaxed">
-                Review what is being published below. Once published, parents and students will be able to immediately view their marks, totals, percentages, and official term report cards on their portal dashboards.
-              </p>
-
-              <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-4 border border-slate-200 text-xs">
-                <div>
-                  <dt className="text-slate-500 font-semibold">Academic Year</dt>
-                  <dd className="font-bold text-slate-900 mt-0.5">{preview.year}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500 font-semibold">Exam Term</dt>
-                  <dd className="font-bold text-slate-900 mt-0.5">{preview.term}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500 font-semibold">Classes Evaluated</dt>
-                  <dd className="font-bold text-slate-900 mt-0.5">{preview.classes} Classes</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500 font-semibold">Total Subjects</dt>
-                  <dd className="font-bold text-slate-900 mt-0.5">{preview.subjects} Subjects</dd>
-                </div>
-                <div className="col-span-2 border-t border-slate-200 pt-2 flex items-center justify-between">
-                  <dt className="text-blue-700 font-extrabold">Marks Ready to Publish Now:</dt>
-                  <dd className="text-base font-black text-blue-700">{preview.ready} verified marks</dd>
-                </div>
-                {preview.awaiting > 0 && (
-                  <div className="col-span-2 text-amber-700 font-medium">
-                    ⚠️ {preview.awaiting} marks are still awaiting approval and will stay hidden.
-                  </div>
-                )}
-              </dl>
-            </div>
-
-            <div className="mt-6 flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setPreview(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <dl className="grid grid-cols-2 gap-2.5 rounded-2xl bg-slate-50 p-3.5 border border-slate-100 text-xs">
+              <div>
+                <dt className="text-slate-400 font-medium">Academic Year</dt>
+                <dd className="font-bold text-slate-900 mt-0.5">{preview.year}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-400 font-medium">Exam Term</dt>
+                <dd className="font-bold text-slate-900 mt-0.5">{preview.term}</dd>
+              </div>
+              <div className="col-span-2 border-t border-slate-200/60 pt-2 flex items-center justify-between">
+                <dt className="text-blue-700 font-bold">Ready to Publish:</dt>
+                <dd className="text-sm font-extrabold text-blue-700">{preview.ready} marks</dd>
+              </div>
+              {preview.awaiting > 0 && (
+                <div className="col-span-2 text-amber-700 text-[11px] font-semibold bg-amber-50 p-2 rounded-lg border border-amber-200/60">
+                  {preview.awaiting} marks are pending approval and will stay unreleased.
+                </div>
+              )}
+            </dl>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPreview(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -1889,9 +1847,10 @@ export function ResultsBoardPage() {
                 type="button"
                 disabled={busy || preview.ready === 0}
                 onClick={() => void handleConfirmPublish()}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-500 shadow-md shadow-blue-600/25 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 text-xs font-bold transition shadow-xs disabled:opacity-50 cursor-pointer"
               >
-                <Send className="h-4 w-4" /> Confirm & Publish
+                <Send className="h-3.5 w-3.5" />
+                <span>{busy ? "Publishing..." : "Confirm & Publish"}</span>
               </button>
             </div>
           </div>
