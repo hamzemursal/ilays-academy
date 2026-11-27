@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
@@ -761,6 +761,17 @@ export function TeacherSchoolsPage() {
 /* =========================================================================
    Teacher Assignments Page (CLASSES VIEW DESIGN)
    ========================================================================= */
+type GroupedAssignment = {
+  key: string;
+  year: string;
+  classLabel: string;
+  section: string;
+  schoolId: string;
+  school: string;
+  subjects: string[];
+  status: string;
+};
+
 export function TeacherAssignmentsPage() {
   const [params] = useSearchParams();
   const [rows, setRows] = useState<AssignmentRow[]>([]);
@@ -785,19 +796,49 @@ export function TeacherAssignmentsPage() {
   const schools = [...new Map(rows.map((row) => [row.schoolId, row.school])).entries()];
   const visible = rows.filter((row) => row.schoolId === schoolId);
 
-  // Search filter
-  const filteredRows = visible.filter((row) => {
-    if (!searchTerm.trim()) return true;
-    const q = searchTerm.toLowerCase();
-    return (
-      row.subject.toLowerCase().includes(q) ||
-      row.classLabel.toLowerCase().includes(q) ||
-      row.section.toLowerCase().includes(q) ||
-      row.year.toLowerCase().includes(q)
-    );
-  });
+  // Group assignments by year + classLabel + section
+  const groupedAssignments = useMemo<GroupedAssignment[]>(() => {
+    const map = new Map<string, GroupedAssignment>();
+    for (const row of visible) {
+      const key = `${row.year}:::${row.classLabel}:::${row.section}`;
+      const existing = map.get(key);
+      if (existing) {
+        if (!existing.subjects.includes(row.subject)) {
+          existing.subjects.push(row.subject);
+        }
+        if (row.status === "Active") {
+          existing.status = "Active";
+        }
+      } else {
+        map.set(key, {
+          key,
+          year: row.year,
+          classLabel: row.classLabel,
+          section: row.section,
+          schoolId: row.schoolId,
+          school: row.school,
+          subjects: [row.subject],
+          status: row.status,
+        });
+      }
+    }
+    return [...map.values()];
+  }, [visible]);
 
-  const years = [...new Set(filteredRows.map((row) => row.year))];
+  // Search filter across class, section, year, and assigned subjects
+  const filteredGroups = useMemo<GroupedAssignment[]>(() => {
+    if (!searchTerm.trim()) return groupedAssignments;
+    const q = searchTerm.toLowerCase();
+    return groupedAssignments.filter(
+      (group) =>
+        group.classLabel.toLowerCase().includes(q) ||
+        group.section.toLowerCase().includes(q) ||
+        group.year.toLowerCase().includes(q) ||
+        group.subjects.some((subj) => subj.toLowerCase().includes(q))
+    );
+  }, [groupedAssignments, searchTerm]);
+
+  const years: string[] = [...new Set(filteredGroups.map((group) => group.year))];
 
   if (loading) return <p className="text-sm text-slate-500 max-w-6xl mx-auto">Loading assignments...</p>;
   if (error) return <p className="max-w-6xl mx-auto rounded-xl bg-rose-50 p-4 text-sm text-rose-600">{error}</p>;
@@ -843,6 +884,42 @@ export function TeacherAssignmentsPage() {
         </div>
       </div>
 
+      {/* Multi-Campus Quick Switcher (when assigned to multiple schools) */}
+      {schools.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-slate-200/80 p-2.5 shadow-2xs">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-400 px-2">Campuses:</span>
+          {schools.map(([id, name]) => {
+            const isSelected = id === schoolId;
+            const count = rows.filter((r) => r.schoolId === id).length;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setSchoolId(id);
+                  rememberSchool(id);
+                }}
+                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                  isSelected
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200/70"
+                }`}
+              >
+                <School className={`h-3.5 w-3.5 ${isSelected ? "text-white" : "text-slate-400"}`} />
+                <span>{formatBranch(name).branchName}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono ${
+                    isSelected ? "bg-indigo-500 text-white" : "bg-white text-slate-600 border border-slate-200"
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Filter Toolbar (Soft UI) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
         <div className="flex flex-wrap items-center gap-3">
@@ -871,7 +948,7 @@ export function TeacherAssignmentsPage() {
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <input
             type="text"
-            placeholder="Search class or subject..."
+            placeholder="Search class, section, or subject..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-3 text-xs text-slate-800 outline-none focus:bg-white focus:border-indigo-500"
@@ -880,84 +957,77 @@ export function TeacherAssignmentsPage() {
       </div>
 
       {/* Classes Display */}
-      {filteredRows.length === 0 ? (
+      {filteredGroups.length === 0 ? (
         <Empty text="No matching class or subject assignments found." />
       ) : (
         years.map((year) => {
-          const yearRows = filteredRows.filter((r) => r.year === year);
+          const yearGroups = filteredGroups.filter((g) => g.year === year);
           return (
             <section key={year} className="space-y-3">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-wider px-1">
                 <Calendar className="h-3.5 w-3.5 text-indigo-500" />
                 <span>Academic Year: {year}</span>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600 font-mono">
-                  {yearRows.length} classes
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600 font-mono font-bold">
+                  {yearGroups.length} {yearGroups.length === 1 ? "class" : "classes"}
                 </span>
               </div>
 
               {viewLayout === "GRID" ? (
-                /* Card Grid View (Refined Soft UI) */
+                /* Card Grid View (Refined Soft UI - Grouped by Class & Section with clean Subject list) */
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                  {yearRows.map((row) => (
+                  {yearGroups.map((group) => (
                     <article
-                      key={row.id}
-                      className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4.5 shadow-2xs hover:border-indigo-300 hover:shadow-xs transition duration-200"
+                      key={group.key}
+                      className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs hover:border-indigo-300 hover:shadow-xs transition duration-200"
                     >
                       <div>
                         {/* Header */}
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex items-center gap-3">
                             <div className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition">
-                              <BookOpen className="h-5 w-5" />
+                              <GraduationCap className="h-5 w-5" />
                             </div>
                             <div>
                               <h3 className="font-bold text-sm text-slate-900 group-hover:text-indigo-900 transition">
-                                {row.subject}
+                                {group.classLabel} — Section {group.section}
                               </h3>
-                              <p className="text-[11px] font-semibold text-slate-500">
-                                {row.classLabel} · Section {row.section}
+                              <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                                <School className="h-3 w-3 text-slate-400" />
+                                {formatBranch(group.school).branchName}
                               </p>
                             </div>
                           </div>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                              row.status === "Active"
+                              group.status === "Active"
                                 ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20"
                                 : "bg-slate-100 text-slate-600"
                             }`}
                           >
-                            {row.status}
+                            {group.status}
                           </span>
                         </div>
 
-                        {/* Metadata Pills */}
-                        <div className="mt-3.5 flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 text-xs text-slate-500">
-                          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                            <School className="h-3 w-3 text-slate-400" />
-                            {formatBranch(row.school).branchName}
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                            Section {row.section}
-                          </span>
+                        {/* Assigned Subjects Clean List */}
+                        <div className="mt-4 pt-3 border-t border-slate-100 space-y-2">
+                          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                            <span>Assigned Subjects</span>
+                            <span className="font-mono text-slate-500 font-semibold">
+                              {group.subjects.length} {group.subjects.length === 1 ? "Subject" : "Subjects"}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {group.subjects.map((subj) => (
+                              <span
+                                key={subj}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50/70 border border-indigo-100 px-2.5 py-1 text-xs font-semibold text-indigo-800 capitalize"
+                              >
+                                <BookOpen className="h-3 w-3 text-indigo-500" />
+                                {subj}
+                              </span>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-
-                      {/* Quick Action Footer */}
-                      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                        <Link
-                          to="/teacher/marks"
-                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 hover:text-white px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition"
-                        >
-                          <PenTool className="h-3 w-3" />
-                          <span>Enter Marks</span>
-                        </Link>
-                        <Link
-                          to="/teacher/attendance"
-                          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition"
-                        >
-                          <ClipboardCheck className="h-3 w-3" />
-                          <span>Attendance</span>
-                        </Link>
                       </div>
                     </article>
                   ))}
@@ -968,47 +1038,42 @@ export function TeacherAssignmentsPage() {
                   <table className="w-full min-w-[640px] text-left text-sm">
                     <thead className="bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-100">
                       <tr>
-                        <th className="px-4 py-3">Subject</th>
-                        <th className="px-4 py-3">Class / Form</th>
-                        <th className="px-4 py-3">Section</th>
-                        <th className="px-4 py-3">Campus</th>
-                        <th className="px-4 py-3">Status</th>
-                        <th className="px-4 py-3 text-right">Actions</th>
+                        <th className="px-5 py-3.5">Class / Form</th>
+                        <th className="px-4 py-3.5">Section</th>
+                        <th className="px-5 py-3.5">Assigned Subjects</th>
+                        <th className="px-4 py-3.5">Campus</th>
+                        <th className="px-4 py-3.5 text-right">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {yearRows.map((row) => (
-                        <tr key={row.id} className="hover:bg-slate-50/60 transition">
-                          <td className="px-4 py-3 font-bold text-slate-900">{row.subject}</td>
-                          <td className="px-4 py-3 font-medium text-slate-700">{row.classLabel}</td>
-                          <td className="px-4 py-3 text-slate-600 font-mono text-xs">{row.section}</td>
-                          <td className="px-4 py-3 text-xs text-slate-500">{formatBranch(row.school).branchName}</td>
-                          <td className="px-4 py-3">
+                      {yearGroups.map((group) => (
+                        <tr key={group.key} className="hover:bg-slate-50/60 transition">
+                          <td className="px-5 py-3.5 font-bold text-slate-900">{group.classLabel}</td>
+                          <td className="px-4 py-3.5 font-semibold text-slate-700 font-mono text-xs">Section {group.section}</td>
+                          <td className="px-5 py-3.5">
+                            <div className="flex flex-wrap gap-1.5">
+                              {group.subjects.map((subj) => (
+                                <span
+                                  key={subj}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-50/80 border border-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700 capitalize"
+                                >
+                                  <BookOpen className="h-3 w-3 text-indigo-500" />
+                                  {subj}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5 text-xs text-slate-500 font-medium">{formatBranch(group.school).branchName}</td>
+                          <td className="px-4 py-3.5 text-right">
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                                row.status === "Active"
+                                group.status === "Active"
                                   ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20"
                                   : "bg-slate-100 text-slate-600"
                               }`}
                             >
-                              {row.status}
+                              {group.status}
                             </span>
-                          </td>
-                          <td className="px-4 py-3 text-right space-x-2">
-                            <Link
-                              to="/teacher/marks"
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
-                            >
-                              <PenTool className="h-3 w-3" />
-                              <span>Marks</span>
-                            </Link>
-                            <Link
-                              to="/teacher/attendance"
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-800"
-                            >
-                              <ClipboardCheck className="h-3 w-3" />
-                              <span>Attendance</span>
-                            </Link>
                           </td>
                         </tr>
                       ))}

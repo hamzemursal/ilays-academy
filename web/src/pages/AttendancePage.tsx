@@ -673,26 +673,58 @@ export function AttendancePage({
         </div>
       </div>
 
-      {/* Session Selection Cards */}
+      {/* Session Selection / Empty State */}
       {setupReady ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:max-w-3xl">
-          <SessionCard
-            value="MORNING"
-            label="Morning session"
-            hint={sessionHint("MORNING")}
-            selected={session === "MORNING"}
-            idleTone="green"
-            onSelect={() => setSession("MORNING")}
-          />
-          <SessionCard
-            value="AFTERNOON"
-            label="Afternoon session"
-            hint={sessionHint("AFTERNOON")}
-            selected={session === "AFTERNOON"}
-            idleTone="white"
-            onSelect={() => setSession("AFTERNOON")}
-          />
-        </div>
+        sheet ? (
+          totalStudents === 0 ? (
+            <div className="rounded-3xl border border-slate-200/90 bg-white p-10 text-center max-w-xl mx-auto shadow-xs">
+              <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-500 mb-3.5">
+                <Users className="h-7 w-7" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">No Students in This Section</h3>
+              <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
+                There are currently no active students enrolled in {classGroup?.label || "this class"}{" "}
+                {section ? `— Section ${section.name}` : ""}.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2 lg:max-w-3xl">
+                <SessionCard
+                  value="MORNING"
+                  label="Morning session"
+                  hint={sessionHint("MORNING")}
+                  selected={session === "MORNING"}
+                  idleTone="green"
+                  onSelect={() => setSession("MORNING")}
+                />
+                <SessionCard
+                  value="AFTERNOON"
+                  label="Afternoon session"
+                  hint={sessionHint("AFTERNOON")}
+                  selected={session === "AFTERNOON"}
+                  idleTone="white"
+                  onSelect={() => setSession("AFTERNOON")}
+                />
+              </div>
+
+              {!session ? (
+                <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 p-4 text-xs font-semibold text-blue-800 flex items-center gap-2">
+                  <Info className="h-4 w-4 shrink-0 text-blue-600" />
+                  The student list is ready. Please choose either Morning or Afternoon session before marking attendance.
+                </div>
+              ) : null}
+
+              <div className="md:hidden">
+                <TotalStudentsCard count={totalStudents} />
+              </div>
+            </>
+          )
+        ) : (
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 text-center text-xs text-slate-500">
+            Loading section attendance...
+          </div>
+        )
       ) : !adminMode && options && (!school || !school.classes || school.classes.length === 0) ? (
         <div className="rounded-2xl border border-amber-200/80 bg-amber-50/60 p-6 text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-amber-100 text-amber-700">
@@ -710,21 +742,8 @@ export function AttendancePage({
         </div>
       )}
 
-      {setupReady && !session ? (
-        <div className="rounded-2xl border border-blue-200/80 bg-blue-50/70 p-4 text-xs font-semibold text-blue-800 flex items-center gap-2">
-          <Info className="h-4 w-4 shrink-0 text-blue-600" />
-          The student list is ready. Please choose either Morning or Afternoon session before marking attendance.
-        </div>
-      ) : null}
-
-      {setupReady ? (
-        <div className="md:hidden">
-          <TotalStudentsCard count={totalStudents} />
-        </div>
-      ) : null}
-
       {/* Student List Section */}
-      {setupReady && sheet ? (
+      {setupReady && sheet && totalStudents > 0 ? (
         <section className={`space-y-4 ${showActions ? "pb-28 md:pb-0" : ""}`}>
           {/* Mobile Student Cards View */}
           <div className="space-y-3 md:hidden">

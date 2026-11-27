@@ -549,11 +549,11 @@ staffRouter.get("/staff/:id", async (req, res, next) => {
         ...(isSuperAdmin
           ? {}
           : {
-              OR: [
-                { schoolId: school.id },
-                { employments: { some: { schoolId: school.id } } },
-              ],
-            }),
+            OR: [
+              { schoolId: school.id },
+              { employments: { some: { schoolId: school.id } } },
+            ],
+          }),
       },
       include: {
         employee: { select: { employeeCode: true } },
@@ -712,11 +712,11 @@ staffRouter.patch("/staff/:id", async (req, res, next) => {
         ...(isSuperAdmin
           ? {}
           : {
-              OR: [
-                { schoolId: school.id },
-                { employments: { some: { schoolId: school.id } } },
-              ],
-            }),
+            OR: [
+              { schoolId: school.id },
+              { employments: { some: { schoolId: school.id } } },
+            ],
+          }),
       },
       include: {
         employments: {
@@ -827,11 +827,11 @@ staffRouter.post("/staff/:id/salary", async (req, res, next) => {
         ...(isSuperAdmin
           ? {}
           : {
-              OR: [
-                { schoolId: school.id },
-                { employments: { some: { schoolId: school.id } } },
-              ],
-            }),
+            OR: [
+              { schoolId: school.id },
+              { employments: { some: { schoolId: school.id } } },
+            ],
+          }),
       },
       include: { school: true },
     });
@@ -1360,21 +1360,21 @@ staffRouter.get("/staff-portal/my-profile", requireAuth, requireRole("STAFF", "A
 
       const activeSalary = orgId
         ? await prisma.salaryContract.findFirst({
-            where: {
-              organizationId: orgId,
-              status: "ACTIVE",
-              OR: [
-                { jobIdentityId: acc.publicId },
-                ...(acc.employeeId ? [{ employeeId: acc.employeeId }] : []),
-              ],
-            },
-            select: {
-              baseSalary: true,
-              currency: true,
-              payFrequency: true,
-              startDate: true,
-            },
-          })
+          where: {
+            organizationId: orgId,
+            status: "ACTIVE",
+            OR: [
+              { jobIdentityId: acc.publicId },
+              ...(acc.employeeId ? [{ employeeId: acc.employeeId }] : []),
+            ],
+          },
+          select: {
+            baseSalary: true,
+            currency: true,
+            payFrequency: true,
+            startDate: true,
+          },
+        })
         : null;
 
       return res.json({
@@ -1456,15 +1456,15 @@ staffRouter.get("/staff-portal/my-profile", requireAuth, requireRole("STAFF", "A
     // Retrieve active branch responsibilities assigned to this employee
     const activeAssignments = staff.employeeId
       ? await prisma.employeeAssignment.findMany({
-          where: {
-            employeeId: staff.employeeId,
-            status: "ACTIVE",
-          },
-          include: {
-            school: { select: { id: true, name: true, code: true } },
-          },
-          orderBy: { assignedAt: "desc" },
-        })
+        where: {
+          employeeId: staff.employeeId,
+          status: "ACTIVE",
+        },
+        include: {
+          school: { select: { id: true, name: true, code: true } },
+        },
+        orderBy: { assignedAt: "desc" },
+      })
       : [];
 
     res.json({
