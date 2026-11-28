@@ -92,8 +92,10 @@ export function App() {
       <Route path="/superadmin/parents/:parentId" element={<Protected user={user} role="SUPER_ADMIN" title="Parent profile"><SchoolParentProfilePage /></Protected>} />
       <Route path="/school/teachers" element={<Protected user={user} role="SCHOOL_ADMIN" title="Teachers"><TeachersPage /></Protected>} />
       <Route path="/school/teachers/:teacherId" element={<Protected user={user} role="SCHOOL_ADMIN" title="Teacher profile"><TeacherProfilePage /></Protected>} />
+      <Route path="/superadmin/teachers/:teacherId" element={<Protected user={user} role="SUPER_ADMIN" title="Teacher profile"><TeacherProfilePage /></Protected>} />
       <Route path="/school/staff" element={<Protected user={user} role="SCHOOL_ADMIN" title="Staff"><StaffPage /></Protected>} />
       <Route path="/school/staff/:staffId" element={<Protected user={user} role="SCHOOL_ADMIN" title="Staff profile"><StaffProfilePage /></Protected>} />
+      <Route path="/superadmin/staff/:staffId" element={<Protected user={user} role="SUPER_ADMIN" title="Staff profile"><StaffProfilePage /></Protected>} />
       <Route path="/school/accountants" element={<Protected user={user} role="SCHOOL_ADMIN" title="Accountants"><SchoolAccountantsPage user={user ?? undefined} /></Protected>} />
       <Route path="/school/exams" element={<Protected user={user} role="SCHOOL_ADMIN" title="Exams"><ExamsPage /></Protected>} />
       <Route path="/school/marks" element={<PortalIndex user={user} role="SCHOOL_ADMIN" to="/school/results" />} />

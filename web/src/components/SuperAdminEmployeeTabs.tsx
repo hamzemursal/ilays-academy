@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   Award,
@@ -201,6 +202,7 @@ export type BranchJobTimeItem = {
 // ============================================================================
 
 export function SuperAdminGlobalEmployeesTab() {
+  const navigate = useNavigate();
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -277,16 +279,23 @@ export function SuperAdminGlobalEmployeesTab() {
   }, [statusFilter]);
 
   async function openProfile(empId: string) {
-    setLoadingDetails(true);
-    setSelectedEmp(null);
-    try {
-      const data = await api<any>(`/api/v1/superadmin/employees/${empId}`);
-      setSelectedEmp(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load employee profile.");
-    } finally {
-      setLoadingDetails(false);
+    const emp = employees.find((e) => e.id === empId);
+    const primaryJob = emp?.jobs?.[0] as any;
+    if (primaryJob?.id) {
+      if (primaryJob.type === "ADMIN") {
+        navigate(`/superadmin/admins/${primaryJob.id}`);
+        return;
+      }
+      if (primaryJob.type === "TEACHER") {
+        navigate(`/school/teachers/${primaryJob.id}`);
+        return;
+      }
+      if (primaryJob.type === "STAFF" || primaryJob.type === "ACCOUNTANT") {
+        navigate(`/school/staff/${primaryJob.id}`);
+        return;
+      }
     }
+    navigate(`/school/staff/${empId}`);
   }
 
   function openAssignBranchModal(emp: EmployeeItem) {
@@ -1357,6 +1366,7 @@ export function SuperAdminSchoolAdminsTab({
 }: {
   initialSchools?: Array<{ id: string; name: string; code?: string; address?: string | null }>;
 } = {}) {
+  const navigate = useNavigate();
   const [admins, setAdmins] = useState<AdminItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1537,17 +1547,7 @@ export function SuperAdminSchoolAdminsTab({
   }, []);
 
   async function openProfile(adm: AdminItem) {
-    setProfileTarget(adm);
-    setProfileLoading(true);
-    setProfileData(null);
-    try {
-      const data = await api<{ admin: any; audits: any[] }>(`/api/v1/superadmin/admins/${adm.id}`);
-      setProfileData(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load admin profile.");
-    } finally {
-      setProfileLoading(false);
-    }
+    navigate(`/superadmin/admins/${adm.id}`);
   }
 
   function openEdit(adm: AdminItem) {
@@ -3283,6 +3283,7 @@ export function SuperAdminSchoolAdminsTab({
 // ============================================================================
 
 export function SuperAdminAccountantsTab() {
+  const navigate = useNavigate();
   const [accountants, setAccountants] = useState<AccountantItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -3333,19 +3334,7 @@ export function SuperAdminAccountantsTab() {
   }, []);
 
   async function openAccountantProfile(acc: AccountantItem) {
-    setProfileTarget(acc);
-    setManagingBranches(false);
-    setSelectedBranchIds(acc.branches.map((b) => b.schoolId));
-    setProfileLoading(true);
-    try {
-      const details = await api<any>(`/api/v1/superadmin/accountants/${acc.id}`);
-      setProfileDetails(details);
-      setSelectedBranchIds(details.branches.map((b: any) => b.schoolId));
-    } catch {
-      setProfileDetails(null);
-    } finally {
-      setProfileLoading(false);
-    }
+    navigate(`/school/staff/${acc.id}`);
   }
 
   async function handleSaveBranches() {

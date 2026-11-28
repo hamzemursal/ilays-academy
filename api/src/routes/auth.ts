@@ -8,8 +8,9 @@ import { hashPassword, verifyPassword } from "../lib/passwords.js";
 import { assertPhotoSize, detectImage, storeUserPhoto } from "../lib/photos.js";
 import { clearSession, clearSharedSession, newSessionKey, readRefreshToken, sessionKeyFrom, writeSession } from "../lib/sessionCookie.js";
 import { hashRefreshToken, newRefreshToken, signAccessToken } from "../lib/tokens.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
+import { issueSetPasswordLink } from "../lib/accountLink.js";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -362,9 +363,10 @@ authRouter.patch("/profile", requireAuth, async (req, res, next) => {
     const user = await prisma.user.findUnique({ where: { id: req.authUser!.id } });
     if (!user) throw new HttpError(404, "User not found.");
 
-    // If changing password or email, require current password verification
+    // If changing password or email, require current password verification (Super Admin can bypass currentPassword)
+    const isSuperAdmin = user.role === "SUPER_ADMIN" || Boolean((req.authUser as any)?.actingFromSuperAdmin);
     const isEmailChanging = email && email.toLowerCase() !== user.email.toLowerCase();
-    if (newPassword || isEmailChanging) {
+    if ((newPassword || isEmailChanging) && !isSuperAdmin) {
       if (!currentPassword) {
         throw new HttpError(400, "Current password is required to change email or password.");
       }
@@ -412,6 +414,33 @@ authRouter.patch("/profile", requireAuth, async (req, res, next) => {
     res.json({ ok: true, user: updated });
   } catch (error) {
     next(error);
+  }
+});
+
+// SUPER ADMIN: DIRECT PASSWORD RESET & INVITE LINK GENERATION
+authRouter.post("/superadmin/reset-password", requireAuth, requireRole("SUPER_ADMIN"), async (req, res, next) => {
+  try {
+    const { newPassword, targetUserId } = req.body || {};
+    const targetId = targetUserId || req.authUser!.id;
+
+    if (newPassword) {
+      if (typeof newPassword !== "string" || newPassword.length < 8) {
+        throw new HttpError(400, "Password must be at least 8 characters.");
+      }
+      const passwordHash = await hashPassword(newPassword);
+      await prisma.user.update({
+        where: { id: targetId },
+        data: { passwordHash, status: "ACTIVE" },
+      });
+      res.json({ ok: true, message: "Super Admin password reset successfully." });
+      return;
+    }
+
+    // If no password provided, generate a one-time set-password link
+    const setPasswordPath = await issueSetPasswordLink(targetId);
+    res.json({ ok: true, setPasswordPath });
+  } catch (err) {
+    next(err);
   }
 });
 

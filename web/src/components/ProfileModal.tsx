@@ -3,6 +3,7 @@ import {
   Camera,
   Check,
   KeyRound,
+  Link2,
   Lock,
   Mail,
   Phone,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { api, type SessionUser } from "../lib/api";
 import { AdminAvatar } from "./AdminAvatar";
+import { PasswordLinkDialog, passwordLinkUrl } from "./PasswordLinkDialog";
 
 export function ProfileModal({
   user,
@@ -31,15 +33,38 @@ export function ProfileModal({
   const [photoUrl, setPhotoUrl] = useState<string | null>(user.photoUrl || null);
 
   // Password fields
-  const [changePassword, setChangePassword] = useState(false);
+  const isSuperAdmin = user.role === "SUPER_ADMIN";
+  const [changePassword, setChangePassword] = useState(isSuperAdmin);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetLink, setResetLink] = useState<{ url: string; email?: string } | null>(null);
+  const [generatingLink, setGeneratingLink] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  async function handleGenerateResetLink() {
+    setGeneratingLink(true);
+    setError("");
+    setSuccess("");
+    try {
+      const res = await api<{ ok: boolean; setPasswordPath: string }>("/api/v1/auth/superadmin/reset-password", {
+        method: "POST",
+      });
+      if (res.setPasswordPath) {
+        setResetLink({ url: passwordLinkUrl(res.setPasswordPath), email: user.email });
+      } else {
+        setSuccess("Password reset link generated successfully.");
+      }
+    } catch (err: any) {
+      setError(err?.message || "Failed to generate password reset link.");
+    } finally {
+      setGeneratingLink(false);
+    }
+  }
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -108,14 +133,14 @@ export function ProfileModal({
     setSuccess("");
 
     const isEmailChanging = email.trim().toLowerCase() !== user.email.toLowerCase();
-    if (isEmailChanging && !currentPassword) {
+    if (isEmailChanging && !currentPassword && !isSuperAdmin) {
       setError("Please enter your current password below to authorize changing your email address.");
       setChangePassword(true);
       return;
     }
 
     if (changePassword && newPassword) {
-      if (!currentPassword) {
+      if (!currentPassword && !isSuperAdmin) {
         setError("Please enter your current password.");
         return;
       }
@@ -310,61 +335,112 @@ export function ProfileModal({
             </div>
           </div>
 
-          {/* Change Password Collapsible Section */}
-          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-slate-50/50">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-slate-600" />
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-700">Password Security</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setChangePassword(!changePassword)}
-                className="text-xs font-bold text-[#2563eb] hover:underline"
-              >
-                {changePassword ? "Cancel" : "Change Password"}
-              </button>
-            </div>
-
-            {changePassword && (
-              <div className="space-y-3 pt-2 border-t border-slate-200 animate-in fade-in duration-150">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Current Password *</label>
-                  <input
-                    type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Enter current password"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#2563eb] focus:outline-none"
-                  />
+          {/* Password Security Section */}
+          {isSuperAdmin ? (
+            <div className="rounded-2xl border border-indigo-200/90 p-4 space-y-3 bg-indigo-50/40">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="h-4 w-4 text-indigo-600" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-indigo-900">
+                    Super Admin Password Reset &amp; Security
+                  </span>
                 </div>
+                <button
+                  type="button"
+                  disabled={generatingLink}
+                  onClick={handleGenerateResetLink}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-white hover:bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 shadow-2xs transition cursor-pointer"
+                >
+                  <Link2 className="h-3.5 w-3.5" />
+                  <span>{generatingLink ? "Generating..." : "Generate Reset Link"}</span>
+                </button>
+              </div>
 
+              <div className="space-y-3 pt-2 border-t border-indigo-100 animate-in fade-in duration-150">
+                <p className="text-[11px] text-slate-500 font-medium">
+                  As Super Admin, you can set a new master password directly below without entering your previous password.
+                </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">New Password *</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">New Master Password</label>
                     <input
                       type="password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="At least 8 characters"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#2563eb] focus:outline-none"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password *</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
                     <input
                       type="password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Re-enter new password"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#2563eb] focus:outline-none"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none"
                     />
                   </div>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-slate-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="h-4 w-4 text-slate-600" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700">Password Security</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setChangePassword(!changePassword)}
+                  className="text-xs font-bold text-[#2563eb] hover:underline cursor-pointer"
+                >
+                  {changePassword ? "Cancel" : "Change Password"}
+                </button>
+              </div>
+
+              {changePassword && (
+                <div className="space-y-3 pt-2 border-t border-slate-200 animate-in fade-in duration-150">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Current Password *</label>
+                    <input
+                      type="password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="Enter current password"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#2563eb] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">New Password *</label>
+                      <input
+                        type="password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="At least 8 characters"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#2563eb] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password *</label>
+                      <input
+                        type="password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Re-enter new password"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[#2563eb] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Action Buttons */}
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
@@ -395,6 +471,14 @@ export function ProfileModal({
           </div>
         </form>
       </div>
+
+      {resetLink && (
+        <PasswordLinkDialog
+          url={resetLink.url}
+          email={resetLink.email}
+          onClose={() => setResetLink(null)}
+        />
+      )}
     </div>
   );
 }

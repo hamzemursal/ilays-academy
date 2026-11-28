@@ -535,6 +535,10 @@ export function Shell({
         title === "School dashboard")) ||
     title === "Accountant profile" ||
     title === "Staff profile" ||
+    title === "Teacher profile" ||
+    title === "School Admin Profile" ||
+    title === "Parent profile" ||
+    title === "My Profile" ||
     title === "Profile";
 
   return (
