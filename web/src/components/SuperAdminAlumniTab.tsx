@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   GraduationCap,
   Building2,
@@ -325,15 +326,14 @@ export function SuperAdminAlumniTab() {
                     <tr key={item.id} className="hover:bg-slate-50/70 transition">
                       {/* Permanent ID */}
                       <td className="py-2 px-3 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedAlumni(item)}
+                        <Link
+                          to={`/superadmin/alumni/${item.studentId}`}
                           className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-bold text-indigo-800 hover:bg-indigo-100 transition cursor-pointer"
-                          title="Click to view full academic progression history"
+                          title="Click to view full alumni student profile"
                         >
                           <GraduationCap className="h-3 w-3 text-indigo-600" />
                           <span>{item.permanentId}</span>
-                        </button>
+                        </Link>
                       </td>
 
                       {/* Student Name */}
@@ -343,13 +343,12 @@ export function SuperAdminAlumniTab() {
                             {initials}
                           </div>
                           <div className="min-w-0">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedAlumni(item)}
+                            <Link
+                              to={`/superadmin/alumni/${item.studentId}`}
                               className="font-bold text-slate-900 hover:text-indigo-600 transition text-left cursor-pointer truncate block leading-tight text-xs"
                             >
                               {item.fullName}
-                            </button>
+                            </Link>
                             <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5">
                               <span
                                 className={`inline-flex items-center px-1 rounded font-semibold text-[9px] ${
@@ -405,14 +404,13 @@ export function SuperAdminAlumniTab() {
 
                       {/* Action */}
                       <td className="py-2 px-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedAlumni(item)}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 shadow-2xs transition cursor-pointer hover:border-indigo-300 hover:text-indigo-600"
+                        <Link
+                          to={`/superadmin/alumni/${item.studentId}`}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 px-2.5 py-1 text-[11px] font-bold text-indigo-700 shadow-2xs transition hover:border-indigo-300"
                         >
-                          <Eye className="h-3 w-3 text-slate-400" />
-                          <span>History</span>
-                        </button>
+                          <Eye className="h-3 w-3 text-indigo-600" />
+                          <span>View Profile</span>
+                        </Link>
                       </td>
                     </tr>
                   );

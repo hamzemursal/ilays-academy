@@ -753,19 +753,24 @@ promotionRouter.get("/alumni", async (req, res, next) => {
 
 promotionRouter.get("/alumni/:studentId", async (req, res, next) => {
   try {
+    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN";
     const school = await schoolOfAdmin(req.authUser!.id);
     const studentId = String(req.params.studentId);
-    const [ownsAlumni, enrolledHere, transferHere] = await Promise.all([
-      prisma.alumniRecord.findFirst({ where: { studentId, schoolId: school.id }, select: { id: true } }),
-      prisma.enrollment.findFirst({ where: { studentId, schoolId: school.id }, select: { id: true } }),
-      prisma.transferRequest.findFirst({ where: { studentId, OR: [{ fromSchoolId: school.id }, { toSchoolId: school.id }] }, select: { id: true } }),
-    ]);
-    if (!ownsAlumni && !enrolledHere && !transferHere) throw new HttpError(404, "Alumni record was not found.");
+    if (!isSuperAdmin) {
+      const [ownsAlumni, enrolledHere, transferHere] = await Promise.all([
+        prisma.alumniRecord.findFirst({ where: { studentId, schoolId: school.id }, select: { id: true } }),
+        prisma.enrollment.findFirst({ where: { studentId, schoolId: school.id }, select: { id: true } }),
+        prisma.transferRequest.findFirst({ where: { studentId, OR: [{ fromSchoolId: school.id }, { toSchoolId: school.id }] }, select: { id: true } }),
+      ]);
+      if (!ownsAlumni && !enrolledHere && !transferHere) throw new HttpError(404, "Alumni record was not found.");
+    }
     const student = await prisma.student.findFirst({
-      where: {
-        id: studentId,
-        organizationId: school.organizationId,
-      },
+      where: isSuperAdmin
+        ? { id: studentId }
+        : {
+            id: studentId,
+            organizationId: school.organizationId,
+          },
       include: {
         guardians: { include: { guardian: { select: { id: true, publicId: true, firstName: true, lastName: true, phone: true, email: true } } } },
         alumniRecords: { orderBy: { createdAt: "asc" } },
@@ -881,6 +886,8 @@ promotionRouter.get("/alumni/:studentId", async (req, res, next) => {
       phone: student.phone,
       nationalId: student.nationalId,
       dateOfBirth: student.dateOfBirth,
+      email: (await prisma.user.findFirst({ where: { role: "STUDENT", personKey: student.permanentId }, select: { email: true } }))?.email || null,
+      hasLogin: Boolean(await prisma.user.findFirst({ where: { role: "STUDENT", personKey: student.permanentId } })),
       photoUrl: studentPhotoPath(student.id, student.photoUrl, student.photoStorageKey),
       startedAt: history[0]?.admittedOn ?? null,
       rollNumber: viewer === "destination" && ownsCurrent && current ? current.rollNumber : completionRoll,

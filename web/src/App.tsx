@@ -105,6 +105,7 @@ export function App() {
       <Route path="/school/alumni" element={<Protected user={user} role="SCHOOL_ADMIN" title="Alumni"><AlumniPage /></Protected>} />
       <Route path="/school/alumni/transfer-section" element={<Protected user={user} role="SCHOOL_ADMIN" title="Transfer section"><AlumniSectionTransferPage /></Protected>} />
       <Route path="/school/alumni/:studentId" element={<Protected user={user} role="SCHOOL_ADMIN" title="Student profile"><AlumniProfilePage /></Protected>} />
+      <Route path="/superadmin/alumni/:studentId" element={<Protected user={user} role="SUPER_ADMIN" title="Alumni Profile"><AlumniProfilePage /></Protected>} />
       <Route path="/school/transfers" element={<Protected user={user} role="SCHOOL_ADMIN" title="Transfers"><TransfersPage /></Protected>} />
       <Route path="/teacher/dashboard" element={<Protected user={user} role="TEACHER" title="Dashboard"><TeacherDashboard /></Protected>} />
       <Route path="/teacher/profile" element={<Protected user={user} role="TEACHER" title="My Profile"><MyTeacherProfile /></Protected>} />

@@ -970,19 +970,25 @@ studentsRouter.get("/students/:id/photo", async (req, res, next) => {
   }
 });
 
-studentsRouter.post("/students/:id/photo", requireRole("SCHOOL_ADMIN"), photoUpload.single("file"), async (req, res, next) => {
+studentsRouter.post("/students/:id/photo", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"), photoUpload.single("file"), async (req, res, next) => {
   try {
+    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN";
     const school = await schoolOfAdmin(req.authUser!.id);
     if (!req.file?.buffer) throw new HttpError(400, "Choose a JPEG, PNG, or WEBP photo.");
     assertPhotoSize(req.file.size);
     const detected = detectImage(req.file.buffer);
     if (!detected) throw new HttpError(400, "Only JPEG, PNG, and WEBP photos are allowed.");
     const student = await prisma.student.findFirst({
-      where: {
-        id: String(req.params.id),
-        organizationId: school.organizationId,
-        enrollments: { some: { schoolId: school.id } },
-      },
+      where: isSuperAdmin
+        ? { id: String(req.params.id) }
+        : {
+            id: String(req.params.id),
+            organizationId: school.organizationId,
+            OR: [
+              { enrollments: { some: { schoolId: school.id } } },
+              { alumniRecords: { some: { schoolId: school.id } } },
+            ],
+          },
     });
     if (!student) throw new HttpError(404, "Student was not found.");
     const stored = await storeStudentPhoto(school.id, student.id, req.file.buffer, detected.extension);
@@ -1016,8 +1022,9 @@ studentsRouter.post("/students/:id/photo", requireRole("SCHOOL_ADMIN"), photoUpl
   }
 });
 
-studentsRouter.post("/students/:studentId/guardians", requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+studentsRouter.post("/students/:studentId/guardians", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"), async (req, res, next) => {
   try {
+    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN";
     const school = await schoolOfAdmin(req.authUser!.id);
     const body = z.object({
       guardianId: z.string().min(1),
@@ -1025,15 +1032,22 @@ studentsRouter.post("/students/:studentId/guardians", requireRole("SCHOOL_ADMIN"
     }).safeParse(req.body);
     if (!body.success) throw new HttpError(400, "Choose a parent and a relationship.");
     const student = await prisma.student.findFirst({
-      where: {
-        id: String(req.params.studentId),
-        organizationId: school.organizationId,
-        enrollments: { some: { schoolId: school.id } },
-      },
+      where: isSuperAdmin
+        ? { id: String(req.params.studentId) }
+        : {
+            id: String(req.params.studentId),
+            organizationId: school.organizationId,
+            OR: [
+              { enrollments: { some: { schoolId: school.id } } },
+              { alumniRecords: { some: { schoolId: school.id } } },
+            ],
+          },
     });
     if (!student) throw new HttpError(404, "Student was not found.");
     const guardian = await prisma.guardian.findFirst({
-      where: { id: body.data.guardianId, organizationId: school.organizationId },
+      where: isSuperAdmin
+        ? { id: body.data.guardianId }
+        : { id: body.data.guardianId, organizationId: school.organizationId },
     });
     if (!guardian) throw new HttpError(404, "Parent was not found.");
     await prisma.studentGuardian.upsert({
@@ -1048,8 +1062,9 @@ studentsRouter.post("/students/:studentId/guardians", requireRole("SCHOOL_ADMIN"
   }
 });
 
-studentsRouter.patch("/students/:studentId/guardians/:guardianId", requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+studentsRouter.patch("/students/:studentId/guardians/:guardianId", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"), async (req, res, next) => {
   try {
+    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN";
     const school = await schoolOfAdmin(req.authUser!.id);
     const body = relationshipSchema.safeParse(req.body);
     if (!body.success) throw new HttpError(400, "Choose Father, Mother, or Guardian.");
@@ -1057,10 +1072,17 @@ studentsRouter.patch("/students/:studentId/guardians/:guardianId", requireRole("
       where: {
         studentId: String(req.params.studentId),
         guardianId: String(req.params.guardianId),
-        student: {
-          organizationId: school.organizationId,
-          enrollments: { some: { schoolId: school.id } },
-        },
+        ...(isSuperAdmin
+          ? {}
+          : {
+              student: {
+                organizationId: school.organizationId,
+                OR: [
+                  { enrollments: { some: { schoolId: school.id } } },
+                  { alumniRecords: { some: { schoolId: school.id } } },
+                ],
+              },
+            }),
       },
     });
     if (!link) throw new HttpError(404, "Student guardian relationship was not found.");
@@ -1079,17 +1101,25 @@ studentsRouter.patch("/students/:studentId/guardians/:guardianId", requireRole("
   }
 });
 
-studentsRouter.delete("/students/:studentId/guardians/:guardianId", requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+studentsRouter.delete("/students/:studentId/guardians/:guardianId", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"), async (req, res, next) => {
   try {
+    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN";
     const school = await schoolOfAdmin(req.authUser!.id);
     const link = await prisma.studentGuardian.findFirst({
       where: {
         studentId: String(req.params.studentId),
         guardianId: String(req.params.guardianId),
-        student: {
-          organizationId: school.organizationId,
-          enrollments: { some: { schoolId: school.id } },
-        },
+        ...(isSuperAdmin
+          ? {}
+          : {
+              student: {
+                organizationId: school.organizationId,
+                OR: [
+                  { enrollments: { some: { schoolId: school.id } } },
+                  { alumniRecords: { some: { schoolId: school.id } } },
+                ],
+              },
+            }),
       },
     });
     if (!link) throw new HttpError(404, "Student guardian relationship was not found.");
@@ -1202,17 +1232,23 @@ const studentUpdateSchema = z.object({
   email: z.string().trim().email().optional().or(z.literal("")),
 });
 
-studentsRouter.patch("/students/:id", requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+studentsRouter.patch("/students/:id", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"), async (req, res, next) => {
   try {
+    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN";
     const school = await schoolOfAdmin(req.authUser!.id);
     const body = studentUpdateSchema.safeParse(req.body);
     if (!body.success) throw new HttpError(400, "Enter the student's name, gender, and date of birth.");
     const student = await prisma.student.findFirst({
-      where: {
-        id: String(req.params.id),
-        organizationId: school.organizationId,
-        enrollments: { some: { schoolId: school.id } },
-      },
+      where: isSuperAdmin
+        ? { id: String(req.params.id) }
+        : {
+            id: String(req.params.id),
+            organizationId: school.organizationId,
+            OR: [
+              { enrollments: { some: { schoolId: school.id } } },
+              { alumniRecords: { some: { schoolId: school.id } } },
+            ],
+          },
     });
     if (!student) throw new HttpError(404, "Student was not found.");
     const studentNira = body.data.nationalId || null;
@@ -1260,15 +1296,21 @@ studentsRouter.patch("/students/:id", requireRole("SCHOOL_ADMIN"), async (req, r
   }
 });
 
-studentsRouter.post("/students/:id/access", requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+studentsRouter.post("/students/:id/access", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"), async (req, res, next) => {
   try {
+    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN";
     const school = await schoolOfAdmin(req.authUser!.id);
     const student = await prisma.student.findFirst({
-      where: {
-        id: String(req.params.id),
-        organizationId: school.organizationId,
-        enrollments: { some: { schoolId: school.id } },
-      },
+      where: isSuperAdmin
+        ? { id: String(req.params.id) }
+        : {
+            id: String(req.params.id),
+            organizationId: school.organizationId,
+            OR: [
+              { enrollments: { some: { schoolId: school.id } } },
+              { alumniRecords: { some: { schoolId: school.id } } },
+            ],
+          },
     });
     if (!student) throw new HttpError(404, "Student was not found.");
     const existing = await prisma.user.findFirst({

@@ -32,8 +32,20 @@ import {
   UserCheck,
   Users,
   X,
+  Building2,
+  Camera,
+  DollarSign,
+  KeyRound,
+  Mail,
+  Phone,
+  Trash2,
+  UserPlus,
+  Eye,
+  School,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { ImageViewerModal } from "../components/AdminAvatar";
+import { PasswordLinkDialog } from "../components/PasswordLinkDialog";
 
 type SchoolType = "PRIMARY_ONLY" | "SECONDARY_ONLY" | "PRIMARY_AND_SECONDARY";
 
@@ -1439,6 +1451,8 @@ type AlumniProfile = {
   fatherName: string;
   grandfatherName: string;
   phone: string | null;
+  email?: string | null;
+  hasLogin?: boolean;
   nationalId: string | null;
   dateOfBirth: string;
   photoUrl: string | null;
@@ -1776,34 +1790,178 @@ export function AlumniPage() {
 export function AlumniProfilePage() {
   const { studentId } = useParams();
   const [editing, setEditing] = useState(false);
-  const [editForm, setEditForm] = useState({ firstName: "", fatherName: "", grandfatherName: "", phone: "", nationalId: "", gender: "MALE", dateOfBirth: "" });
+  const [editForm, setEditForm] = useState({
+    firstName: "",
+    fatherName: "",
+    grandfatherName: "",
+    phone: "",
+    email: "",
+    nationalId: "",
+    gender: "MALE",
+    dateOfBirth: "",
+  });
   const [profile, setProfile] = useState<AlumniProfile | null>(null);
   const [selectedRecordId, setSelectedRecordId] = useState("");
-  const [tab, setTab] = useState<"overview" | "history" | "documents">("overview");
+  const [tab, setTab] = useState<"overview" | "history" | "parents" | "documents">("overview");
   const [formSchools, setFormSchools] = useState<FormSchool[]>([]);
   const [toSchoolId, setToSchoolId] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
+  // Photo viewer & upload
+  const [viewImage, setViewImage] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  // Login reset & password link dialog
+  const [inviteLink, setInviteLink] = useState<{ url: string; email?: string } | null>(null);
+  const [resettingLogin, setResettingLogin] = useState(false);
+
+  // Link Parent state
+  const [linkGuardianOpen, setLinkGuardianOpen] = useState(false);
+  const [guardianQuery, setGuardianQuery] = useState("");
+  const [guardianHits, setGuardianHits] = useState<Array<{ id: string; publicId: string; firstName: string; lastName: string; phone: string; email: string | null }>>([]);
+  const [selectedGuardianId, setSelectedGuardianId] = useState("");
+  const [guardianRelationship, setGuardianRelationship] = useState<"FATHER" | "MOTHER" | "GUARDIAN">("GUARDIAN");
+  const [linkingGuardian, setLinkingGuardian] = useState(false);
+
   useEffect(() => {
     if (!studentId) return;
-    api<AlumniProfile>(`/api/v1/alumni/${studentId}`)
-      .then((data) => {
-        setProfile(data);
-        setSelectedRecordId(data.records[0]?.id ?? "");
-        setEditForm({
-          firstName: data.firstName,
-          fatherName: data.fatherName,
-          grandfatherName: data.grandfatherName,
-          phone: data.phone ?? "",
-          nationalId: data.nationalId ?? "",
-          gender: data.gender === "Female" ? "FEMALE" : "MALE",
-          dateOfBirth: data.dateOfBirth.slice(0, 10),
-        });
-      })
-      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not open the alumni profile."));
+    loadAlumniProfile();
     api<FormSchool[]>("/api/v1/alumni-form-1-options").then(setFormSchools).catch(() => setFormSchools([]));
   }, [studentId]);
+
+  async function loadAlumniProfile() {
+    if (!studentId) return;
+    try {
+      const data = await api<AlumniProfile>(`/api/v1/alumni/${studentId}`);
+      setProfile(data);
+      setSelectedRecordId(data.records[0]?.id ?? "");
+      setEditForm({
+        firstName: data.firstName,
+        fatherName: data.fatherName,
+        grandfatherName: data.grandfatherName,
+        phone: data.phone ?? "",
+        email: data.email ?? "",
+        nationalId: data.nationalId ?? "",
+        gender: data.gender === "Female" ? "FEMALE" : "MALE",
+        dateOfBirth: data.dateOfBirth ? data.dateOfBirth.slice(0, 10) : "",
+      });
+    } catch (caught: unknown) {
+      setError(caught instanceof Error ? caught.message : "Could not open the alumni profile.");
+    }
+  }
+
+  // Live parent search
+  useEffect(() => {
+    if (!linkGuardianOpen) return;
+    const q = guardianQuery.trim();
+    if (q.length < 2) {
+      setGuardianHits([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      api<typeof guardianHits>(`/api/v1/guardians?q=${encodeURIComponent(q)}`)
+        .then((res) => setGuardianHits(res || []))
+        .catch(() => setGuardianHits([]));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [guardianQuery, linkGuardianOpen]);
+
+  async function handlePhotoUpload(file: File) {
+    if (!profile) return;
+    setPhotoBusy(true);
+    setError("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`/api/v1/students/${profile.studentId}/photo`, {
+        method: "POST",
+        body: fd,
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.message || "Could not upload photo.");
+      }
+      setMessage("Student photo updated successfully.");
+      await loadAlumniProfile();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not upload photo.");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  async function handleResetLogin() {
+    if (!profile) return;
+    setResettingLogin(true);
+    setError("");
+    setMessage("");
+    try {
+      const res = await api<{ setPasswordPath: string; kind: string }>(`/api/v1/students/${profile.studentId}/access`, {
+        method: "POST",
+        body: JSON.stringify({ email: profile.email || undefined }),
+      });
+      setInviteLink({ url: res.setPasswordPath, email: profile.email || undefined });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not generate login link.");
+    } finally {
+      setResettingLogin(false);
+    }
+  }
+
+  async function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!profile) return;
+    setError("");
+    try {
+      await api(`/api/v1/students/${profile.studentId}`, {
+        method: "PATCH",
+        body: JSON.stringify(editForm),
+      });
+      setEditing(false);
+      setMessage("Student information updated successfully.");
+      await loadAlumniProfile();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not update student details.");
+    }
+  }
+
+  async function handleLinkGuardian(e: React.FormEvent) {
+    e.preventDefault();
+    if (!profile || !selectedGuardianId) return;
+    setLinkingGuardian(true);
+    setError("");
+    try {
+      await api(`/api/v1/students/${profile.studentId}/guardians`, {
+        method: "POST",
+        body: JSON.stringify({ guardianId: selectedGuardianId, relationship: guardianRelationship }),
+      });
+      setMessage("Parent linked to alumni student successfully.");
+      setLinkGuardianOpen(false);
+      setSelectedGuardianId("");
+      setGuardianQuery("");
+      await loadAlumniProfile();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not link parent.");
+    } finally {
+      setLinkingGuardian(false);
+    }
+  }
+
+  async function handleRemoveGuardian(guardianId: string, guardianName: string) {
+    if (!confirm(`Are you sure you want to remove ${guardianName} as a parent for this student?`)) return;
+    if (!profile) return;
+    setError("");
+    try {
+      await api(`/api/v1/students/${profile.studentId}/guardians/${guardianId}`, { method: "DELETE" });
+      setMessage("Parent removed from student.");
+      await loadAlumniProfile();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not remove parent.");
+    }
+  }
 
   const completedStart = profile?.records.find((row) => row.owned !== false && row.fromLevel === "Class 8")?.yearStart
     ?? profile?.records.find((row) => row.fromLevel === "Class 8")?.yearStart
@@ -1824,13 +1982,13 @@ export function AlumniProfilePage() {
     try {
       await api(`/api/v1/alumni/${id}/enroll-form-1`, { method: "POST", body: JSON.stringify({ toSchoolId }) });
       setMessage("Request sent. The other school opens the student, checks the history, and chooses the section. A new ID and roll are created only after they accept.");
-      setProfile(await api<AlumniProfile>(`/api/v1/alumni/${id}`));
+      await loadAlumniProfile();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not enroll into Form 1.");
     }
   }
 
-  if (!profile) return <p className="text-slate-500">{error || "Loading student..."}</p>;
+  if (!profile) return <p className="text-slate-500 p-6">{error || "Loading student profile..."}</p>;
 
   const journey = [...profile.history];
   if (profile.viewer === "source" && !profile.history.some((row) => !row.sameSchool) && profile.caseStatus !== "Still alumni" && profile.caseStatus !== "Continued here") {
@@ -1851,353 +2009,778 @@ export function AlumniProfilePage() {
   }
 
   return (
-    <div className="space-y-4">
-      <Link to="/school/alumni" className="text-sm font-semibold text-blue-700">Back to alumni</Link>
-      {message ? <p className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-700">{message}</p> : null}
-      {error ? <p className="text-sm text-rose-600">{error}</p> : null}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-              <div className="flex items-center gap-3">
-                {profile.photoUrl ? <img src={profile.photoUrl} alt="" className="h-14 w-14 rounded-full object-cover" /> : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white">{initials(profile.name)}</span>}
-                <div>
-                  <h3 className="text-lg font-semibold text-slate-950">{profile.name}</h3>
-                  <p className="text-sm text-slate-500">{profile.permanentId}{profile.secondaryPermanentId ? ` · Secondary ${profile.secondaryPermanentId}` : ""} · {profile.gender}</p>
-                  <p className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-slate-700">
-                    <span>{profile.continuation}</span>
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${historyClass(profile.caseStatus)}`}>{profile.caseStatus}</span>
-                  </p>
+    <div className="space-y-4 pb-10">
+      {/* Top Navigation & Feedback */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          to="/school/alumni"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-indigo-600 transition"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to Alumni Registry</span>
+        </Link>
+        <Link
+          to={`/school/students/${profile.studentId}`}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-indigo-600 transition"
+        >
+          <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+          <span>Open Full Student File</span>
+        </Link>
+      </div>
+
+      {message ? (
+        <div className="flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs sm:text-sm font-semibold text-emerald-800 animate-in fade-in">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>{message}</span>
+          </div>
+          <button type="button" onClick={() => setMessage("")} className="text-emerald-600 hover:text-emerald-800 cursor-pointer">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="flex items-center justify-between rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs sm:text-sm font-semibold text-rose-800 animate-in fade-in">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            <span>{error}</span>
+          </div>
+          <button type="button" onClick={() => setError("")} className="text-rose-600 hover:text-rose-800 cursor-pointer">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : null}
+
+      {/* Hero Header Card */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+          <div className="flex items-start sm:items-center gap-4">
+            {/* AVATAR WITH TAP-TO-VIEW & QUICK PHOTO UPLOAD */}
+            <div className="relative group shrink-0">
+              {profile.photoUrl ? (
+                <button
+                  type="button"
+                  onClick={() => setViewImage(profile.photoUrl)}
+                  className="block h-16 w-16 sm:h-20 sm:w-20 rounded-2xl overflow-hidden ring-4 ring-indigo-50 border-2 border-white shadow-md cursor-pointer hover:opacity-90 transition"
+                  title="Click to view photo clearly in full resolution"
+                >
+                  <img
+                    src={profile.photoUrl}
+                    alt={profile.name}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              ) : (
+                <div className="grid h-16 w-16 sm:h-20 sm:w-20 place-items-center rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-indigo-500 text-lg font-black text-white ring-4 ring-indigo-50 border-2 border-white shadow-md">
+                  {initials(profile.name)}
                 </div>
+              )}
+
+              {/* View/Zoom pill */}
+              {profile.photoUrl && (
+                <button
+                  type="button"
+                  onClick={() => setViewImage(profile.photoUrl)}
+                  className="absolute -bottom-1 -left-1 grid h-5 w-5 place-items-center rounded-full bg-slate-900 text-white shadow-xs hover:bg-indigo-600 transition cursor-pointer"
+                  title="View full image"
+                >
+                  <Eye className="h-3 w-3" />
+                </button>
+              )}
+
+              {/* Upload photo trigger */}
+              <label
+                className="absolute inset-0 flex cursor-pointer items-center justify-center rounded-2xl bg-black/60 opacity-0 backdrop-blur-2xs transition-opacity duration-200 group-hover:opacity-100"
+                title="Change student photo"
+              >
+                <Camera className="h-5 w-5 text-white" />
+                <input
+                  ref={photoInputRef}
+                  className="hidden"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={photoBusy}
+                  onChange={(event) => {
+                    const f = event.target.files?.[0];
+                    if (f) void handlePhotoUpload(f);
+                    event.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+
+            {/* Title & Badges */}
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs font-bold text-indigo-800 bg-indigo-50 px-2.5 py-0.5 rounded-lg border border-indigo-200 shadow-2xs">
+                  {profile.permanentId}
+                </span>
+                {profile.secondaryPermanentId && (
+                  <span className="font-mono text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200">
+                    Secondary: {profile.secondaryPermanentId}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200/80 px-2.5 py-0.5 text-xs font-bold text-indigo-700 shadow-2xs">
+                  <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
+                  <span>Alumni / Graduated</span>
+                </span>
+                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${historyClass(profile.caseStatus)}`}>
+                  {profile.caseStatus}
+                </span>
               </div>
-              <Link to="/school/alumni" className="shrink-0 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700">Back to alumni</Link>
+
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                {profile.name}
+              </h2>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 font-medium">
+                <span>{profile.gender}</span>
+                <span className="text-slate-300">•</span>
+                <span>Age {studentAge(profile.dateOfBirth)} ({formatDate(profile.dateOfBirth)})</span>
+                {profile.phone && (
+                  <>
+                    <span className="text-slate-300">•</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Phone className="h-3 w-3 text-slate-400" />
+                      {profile.phone}
+                    </span>
+                  </>
+                )}
+                {profile.email && (
+                  <>
+                    <span className="text-slate-300">•</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Mail className="h-3 w-3 text-slate-400" />
+                      {profile.email}
+                    </span>
+                  </>
+                )}
+                {profile.nationalId && (
+                  <>
+                    <span className="text-slate-300">•</span>
+                    <span className="font-mono text-[11px] text-slate-600">NIRA: {profile.nationalId}</span>
+                  </>
+                )}
+              </div>
             </div>
-            <div className="flex gap-2 border-b border-slate-100 px-5">
-              {([["overview", "Overview"], ["history", "Academic History"], ["documents", "Documents"]] as const).map(([key, label]) => (
-                <button key={key} type="button" className={`border-b-2 px-3 py-3 text-sm font-medium ${tab === key ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500"}`} onClick={() => setTab(key)}>{label}</button>
-              ))}
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 px-3.5 py-2 text-xs font-bold text-indigo-700 shadow-2xs transition cursor-pointer"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              <span>Edit Details</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetLogin}
+              disabled={resettingLogin}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition cursor-pointer disabled:opacity-50"
+            >
+              <KeyRound className="h-3.5 w-3.5 text-slate-500" />
+              <span>{resettingLogin ? "Generating..." : profile.hasLogin ? "Reset Login" : "Grant Access"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLinkGuardianOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+            >
+              <UserPlus className="h-3.5 w-3.5 text-blue-600" />
+              <span>Link Parent</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs Strip */}
+      <div className="flex gap-2 border-b border-slate-200 px-2 overflow-x-auto">
+        {([
+          ["overview", "Overview"],
+          ["history", "Academic History & Results"],
+          ["parents", `Parents (${profile.guardians.length})`],
+          ["documents", "Documents"],
+        ] as const).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={`border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition whitespace-nowrap cursor-pointer ${
+              tab === key
+                ? "border-indigo-600 text-indigo-700"
+                : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab 1: Overview */}
+      {tab === "overview" && (
+        <div className="space-y-4">
+          {/* Quick Metrics Strip */}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <article className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 shadow-2xs">
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-700">Term 1 Average</span>
+              <p className="mt-1 text-2xl font-black text-blue-950">{termAverage(profile.results, "Term 1")}</p>
+            </article>
+            <article className="rounded-2xl border border-violet-100 bg-violet-50/70 p-4 shadow-2xs">
+              <span className="text-xs font-bold uppercase tracking-wider text-violet-700">Term 2 Average</span>
+              <p className="mt-1 text-2xl font-black text-violet-950">{termAverage(profile.results, "Term 2")}</p>
+            </article>
+            <article className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-2xs">
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Combined Average</span>
+              <p className="mt-1 text-2xl font-black text-emerald-950">{termAverage(profile.results, null)}</p>
+            </article>
+          </div>
+
+          {/* Demographic & Completion Details */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">
+              Institutional Graduation Summary
+            </h3>
+            <dl className="grid gap-3 text-xs sm:text-sm sm:grid-cols-2 lg:grid-cols-4">
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <dt className="text-slate-400 font-medium">Permanent Student ID</dt>
+                <dd className="font-bold text-slate-900 mt-0.5">{profile.permanentId}</dd>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <dt className="text-slate-400 font-medium">Graduation Class</dt>
+                <dd className="font-bold text-slate-900 mt-0.5">{selectedRecord?.fromLevel ?? "—"} ({selectedRecord?.yearName || "—"})</dd>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <dt className="text-slate-400 font-medium">Graduating Campus</dt>
+                <dd className="font-bold text-slate-900 mt-0.5">{selectedRecord?.schoolName || "—"}</dd>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <dt className="text-slate-400 font-medium">Certification Date</dt>
+                <dd className="font-bold text-slate-900 mt-0.5">{formatDate(selectedRecord?.completedAt)}</dd>
+              </div>
+            </dl>
+          </div>
+
+          {/* Linked Parents Summary */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                Linked Parents &amp; Guardians ({profile.guardians.length})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setLinkGuardianOpen(true)}
+                className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-800"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>+ Link Parent</span>
+              </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-5 py-4">
-              {tab === "overview" ? (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className={`inline-flex rounded-full px-3 py-1 text-sm font-medium ${historyClass(profile.viewer === "source" ? profile.caseStatus : profile.currentStatus)}`}>{profile.viewer === "source" ? profile.caseStatus : profile.currentStatus}</p>
-                    <button type="button" className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white" onClick={() => setEditing((value) => !value)}>{editing ? "Close edit" : "Edit student"}</button>
+            {profile.guardians.length > 0 ? (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {profile.guardians.map((g) => (
+                  <div key={g.id} className="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+                    <div>
+                      <p className="font-bold text-slate-900 text-xs sm:text-sm">{g.name}</p>
+                      <p className="text-[11px] text-slate-500 font-mono">{g.publicId} • {g.relationship}</p>
+                      <p className="text-[11px] text-slate-600 font-medium">{g.phone || g.email || "No direct phone"}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveGuardian(g.id, g.name)}
+                      className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition cursor-pointer"
+                      title="Remove Parent"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                  {editing ? (
-                    <form className="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-2" onSubmit={(event) => {
-                      event.preventDefault();
-                      api(`/api/v1/students/${profile.studentId}`, { method: "PATCH", body: JSON.stringify(editForm) })
-                        .then(async () => {
-                          setEditing(false);
-                          setMessage("Student details updated.");
-                          const data = await api<AlumniProfile>(`/api/v1/alumni/${profile.studentId}`);
-                          setProfile(data);
-                        })
-                        .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not update the student."));
-                    }}>
-                      <label className="text-sm text-slate-600">First name<input className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2" value={editForm.firstName} onChange={(event) => setEditForm({ ...editForm, firstName: event.target.value })} required /></label>
-                      <label className="text-sm text-slate-600">Father name<input className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2" value={editForm.fatherName} onChange={(event) => setEditForm({ ...editForm, fatherName: event.target.value })} required /></label>
-                      <label className="text-sm text-slate-600">Grandfather name<input className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2" value={editForm.grandfatherName} onChange={(event) => setEditForm({ ...editForm, grandfatherName: event.target.value })} required /></label>
-                      <label className="text-sm text-slate-600">Phone<input className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2" value={editForm.phone} onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })} /></label>
-                      <label className="text-sm text-slate-600">Date of birth<input className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2" type="date" value={editForm.dateOfBirth} onChange={(event) => setEditForm({ ...editForm, dateOfBirth: event.target.value })} required /></label>
-                      <label className="text-sm text-slate-600">NIRA<input className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2" value={editForm.nationalId} onChange={(event) => setEditForm({ ...editForm, nationalId: event.target.value })} /></label>
-                      <div className="sm:col-span-2"><button className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Save</button></div>
-                    </form>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-xs text-slate-400 italic">No parent is currently linked to this alumni student.</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Tab 2: Academic History & Results */}
+      {tab === "history" && (
+        <div className="space-y-5">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+            <table className="w-full text-left text-xs min-w-[650px]">
+              <thead className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                <tr>
+                  <th className="py-2.5 px-3">#</th>
+                  <th className="py-2.5 px-3">Academic Year</th>
+                  <th className="py-2.5 px-3">School / Campus</th>
+                  <th className="py-2.5 px-3">Stage</th>
+                  <th className="py-2.5 px-3">Class / Form</th>
+                  <th className="py-2.5 px-3">Section</th>
+                  <th className="py-2.5 px-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {journey.map((row, index) => (
+                  <tr key={row.id} className="hover:bg-slate-50/60 transition">
+                    <td className="py-2.5 px-3 text-slate-400 font-mono">{index + 1}</td>
+                    <td className="py-2.5 px-3 font-semibold text-slate-800">{row.yearName || "—"}</td>
+                    <td className="py-2.5 px-3 font-bold text-slate-900">{row.schoolName}</td>
+                    <td className="py-2.5 px-3">{row.stage || "—"}</td>
+                    <td className="py-2.5 px-3 font-semibold">{row.open ? row.level : "—"}</td>
+                    <td className="py-2.5 px-3">{row.open ? row.section : "—"}</td>
+                    <td className="py-2.5 px-3 text-right">
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${historyClass(row.status)}`}>
+                        {row.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Academic Term Breakdown Cards */}
+          <div className="space-y-4">
+            {journey.map((row, index) => {
+              if (!row.open) return null;
+              const yearResults = profile.results.filter((item) => item.yearName === row.yearName);
+              const averages = subjectAverages(yearResults);
+
+              return (
+                <div key={row.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div className="flex items-center gap-2">
+                      <Award className="h-5 w-5 text-indigo-600" />
+                      <h4 className="font-bold text-slate-900 text-sm sm:text-base">
+                        {row.schoolName} • {row.level} (Year {row.yearName})
+                      </h4>
+                    </div>
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${historyClass(row.status)}`}>
+                      {row.status}
+                    </span>
+                  </div>
+
+                  {averages.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-slate-500">Subject Averages:</span>
+                      {averages.map((item) => (
+                        <span key={item.name} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs">
+                          <span className="capitalize">{item.name}</span>
+                          <span className="font-bold text-indigo-700">{item.average}%</span>
+                        </span>
+                      ))}
+                    </div>
                   ) : null}
-                  <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                    <div><dt className="text-slate-500">Student ID</dt><dd className="font-medium text-slate-900">{profile.permanentId}</dd></div>
-                    {profile.secondaryPermanentId ? <div><dt className="text-slate-500">Secondary ID</dt><dd className="font-medium text-slate-900">{profile.secondaryPermanentId}</dd></div> : null}
-                    <div><dt className="text-slate-500">Age</dt><dd className="font-medium text-slate-900">{studentAge(profile.dateOfBirth)}</dd></div>
-                    <div><dt className="text-slate-500">Roll</dt><dd className="font-medium text-slate-900">{profile.rollNumber ?? "—"}</dd></div>
-                    <div><dt className="text-slate-500">Started school</dt><dd className="font-medium text-slate-900">{formatDate(profile.startedAt)}</dd></div>
-                    <div><dt className="text-slate-500">Final class</dt><dd className="font-medium text-slate-900">{selectedRecord?.fromLevel ?? "—"} · {selectedRecord?.yearName || "—"}</dd></div>
-                    <div><dt className="text-slate-500">Completion school</dt><dd className="font-medium text-slate-900">{selectedRecord?.schoolName || "—"}</dd></div>
-                    <div><dt className="text-slate-500">Completion date</dt><dd className="font-medium text-slate-900">{formatDate(selectedRecord?.completedAt)}</dd></div>
-                  </dl>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <article className="rounded-xl border border-blue-100 bg-blue-50/70 p-3 shadow-2xs">
-                      <p className="text-xs font-semibold text-blue-700">Term 1 Average <span className="font-bold text-blue-400">:</span></p>
-                      <p className="mt-1 text-xl font-black text-blue-900">{termAverage(profile.results, "Term 1")}</p>
-                    </article>
-                    <article className="rounded-xl border border-violet-100 bg-violet-50/70 p-3 shadow-2xs">
-                      <p className="text-xs font-semibold text-violet-700">Term 2 Average <span className="font-bold text-violet-400">:</span></p>
-                      <p className="mt-1 text-xl font-black text-violet-900">{termAverage(profile.results, "Term 2")}</p>
-                    </article>
-                    <article className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 shadow-2xs">
-                      <p className="text-xs font-semibold text-emerald-700">Combined Average <span className="font-bold text-emerald-500">:</span></p>
-                      <p className="mt-1 text-xl font-black text-emerald-900">{termAverage(profile.results, null)}</p>
-                    </article>
-                  </div>
-                  <article className="rounded-xl border border-slate-200 p-4">
-                    <h4 className="text-sm font-semibold text-slate-900">Attendance</h4>
-                    <p className="mt-2 text-sm text-slate-600">{profile.attendance.total ? `${profile.attendance.present} present · ${profile.attendance.absent} absent · ${profile.attendance.late} late · ${profile.attendance.excused} excused · ${Math.round((profile.attendance.present / profile.attendance.total) * 100)}%` : "No attendance is recorded."}</p>
-                  </article>
-                  <article className="rounded-xl border border-slate-200 p-4">
-                    <h4 className="text-sm font-semibold text-slate-900">Parents</h4>
-                    {profile.guardians.length ? profile.guardians.map((guardian) => (
-                      <p key={guardian.id} className="mt-2 text-sm text-slate-700">{guardian.name} · {guardian.relationship} · {guardian.publicId} · {guardian.phone}</p>
-                    )) : <p className="mt-2 text-sm text-slate-500">No parent is linked.</p>}
-                  </article>
-                  <article className="rounded-xl border border-slate-200 p-4">
-                    <h4 className="text-sm font-semibold text-slate-900">Fees</h4>
-                    <p className="mt-2 text-sm text-slate-600">{profile.fees.count ? `${profile.fees.count} fee(s) · charged ${profile.fees.amount} · paid ${profile.fees.paid} · balance ${profile.fees.balance}` : "No fees are recorded."}</p>
-                  </article>
-                  <article className="rounded-xl border border-slate-200 p-4">
-                    <h4 className="text-sm font-semibold text-slate-900">Transfer</h4>
-                    {profile.caseStatus === "In the queue" ? (
-                      <p className="mt-2 text-sm text-slate-700">Still in the queue for {profile.transfer?.school || "the other school"}.</p>
-                    ) : profile.caseStatus === "Rejected" ? (
-                      <p className="mt-2 text-sm text-slate-700">Rejected by {profile.transfer?.school || "the other school"}{profile.transfer?.reason ? ` · ${profile.transfer.reason}` : ""}.</p>
-                    ) : profile.caseStatus === "Enrolled" && profile.viewer === "source" ? (
-                      <p className="mt-2 text-sm text-slate-700">Transferred to {profile.transfer?.school || profile.current?.schoolName}. Accepted.</p>
-                    ) : profile.viewer === "destination" && profile.continuation.startsWith("Added to section") ? (
-                      <p className="mt-2 text-sm text-slate-700">{profile.continuation}. Primary ID {profile.permanentId}.</p>
-                    ) : profile.transfer && profile.transfer.status !== "REJECTED" ? (
-                      <p className="mt-2 text-sm text-slate-700">{profile.caseStatus} · {profile.transfer.school}</p>
-                    ) : <p className="mt-2 text-sm text-slate-500">Not transferred.</p>}
-                  </article>
-                </div>
-              ) : null}
-              {tab === "history" ? (
-                <div className="space-y-5">
-                  <div>
-                    <h4 className="text-sm font-semibold text-slate-800">Academic History</h4>
-                    <p className="mt-1 text-xs text-slate-500">The classes this student passed through, and the school they were transferred to.</p>
-                  </div>
-                  <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                    <table className="w-full min-w-[720px] text-left text-sm">
-                      <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                        <tr>{["#", "Academic year", "School", "Stage", "Class/Form", "Section", "Status"].map((heading) => <th key={heading} className="px-3 py-2 font-medium">{heading}</th>)}</tr>
-                      </thead>
-                      <tbody>
-                        {journey.map((row, index) => (
-                          <tr key={row.id} className="border-t border-slate-100">
-                            <td className="px-3 py-2 text-slate-400">{index + 1}</td>
-                            <td className="px-3 py-2">{row.yearName || "—"}</td>
-                            <td className="px-3 py-2">{row.schoolName}</td>
-                            <td className="px-3 py-2">{row.stage || "—"}</td>
-                            <td className="px-3 py-2">{row.open ? row.level : "—"}</td>
-                            <td className="px-3 py-2">{row.open ? row.section : "—"}</td>
-                            <td className="px-3 py-2"><span className={`rounded-full px-2 py-1 text-xs font-medium ${historyClass(row.status)}`}>{row.status}</span></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {!journey.length ? <p className="px-4 py-3 text-sm text-slate-500">No enrollment history is recorded for this student.</p> : null}
-                  </div>
-                  <div className="relative ml-3 space-y-4 border-l border-slate-200 pl-6">
-                    {journey.map((row, index) => {
-                      if (!row.open) {
-                        return (
-                          <div key={row.id} className="relative">
-                            <span className="absolute -left-[38px] grid h-7 w-7 place-items-center rounded-full bg-violet-600 text-xs font-semibold text-white">{index + 1}</span>
-                            <article className="rounded-2xl border border-violet-100 bg-violet-50/50 p-4 shadow-sm">
-                              <div className="flex flex-wrap items-start justify-between gap-3">
-                                <div>
-                                  <h5 className="font-semibold text-slate-950">{row.schoolName}</h5>
-                                  <p className="mt-1 text-sm text-slate-500">{row.yearName && row.yearName !== "—" ? `Academic year: ${row.yearName}` : "Waiting on the other school"}</p>
-                                </div>
-                                <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${historyClass(row.status)}`}>{row.status}</span>
-                              </div>
-                              <p className="mt-3 text-sm text-slate-600">{row.status === "Enrolled" ? "Accepted." : row.status === "Rejected" ? "Rejected." : "Still in the queue."}</p>
-                            </article>
-                          </div>
-                        );
-                      }
-                      const yearResults = profile.results.filter((item) => item.yearName === row.yearName);
-                      const averages = subjectAverages(yearResults);
+
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {(["Term 1", "Term 2"] as const).map((term) => {
+                      const subjects = yearResults.filter((item) => item.term === term);
                       return (
-                        <div key={row.id} className="relative">
-                          <span className="absolute -left-[38px] grid h-7 w-7 place-items-center rounded-full bg-blue-600 text-xs font-semibold text-white">{index + 1}</span>
-                          <article className={`rounded-2xl border p-4 shadow-sm ${row.stage === "Secondary" ? "border-violet-100 bg-violet-50/40" : "border-slate-200 bg-white"}`}>
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                              <div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <h5 className="font-semibold text-slate-950">{row.schoolName}</h5>
-                                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${row.stage === "Secondary" ? "bg-violet-100 text-violet-700" : "bg-blue-50 text-blue-700"}`}>{row.stage}</span>
-                                </div>
-                                <p className="mt-1 text-sm text-slate-500">Academic year: {row.yearName}</p>
-                              </div>
-                              <div className="text-right">
-                                <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${historyClass(row.status)}`}>{row.status}</span>
-                                <p className="mt-1 text-xs text-slate-400">{row.status === "Completed" && row.completedOn ? `Completed on ${formatDate(row.completedOn)}` : row.startedOn ? `Enrolled on ${formatDate(row.startedOn)}` : ""}</p>
-                              </div>
-                            </div>
-                            <div className="mt-3 grid gap-2 text-sm sm:grid-cols-4">
-                              <div className="rounded-xl bg-white px-3 py-2"><p className="text-xs text-slate-400">Class / Form</p><p className="font-semibold text-slate-900">{row.level}</p></div>
-                              <div className="rounded-xl bg-white px-3 py-2"><p className="text-xs text-slate-400">Section</p><p className="font-semibold text-slate-900">{row.section}</p></div>
-                              <div className="rounded-xl bg-white px-3 py-2"><p className="text-xs text-slate-400">Completed stage</p><p className="font-semibold text-slate-900">{row.stage}</p></div>
-                              <div className="rounded-xl bg-white px-3 py-2"><p className="text-xs text-slate-400">{row.status === "Enrolled" ? "Status" : "Final result"}</p><p className="font-semibold text-slate-900">{journeyResult(row.level, row.status)}</p></div>
-                            </div>
-                            {averages.length ? (
-                              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                                <span className="text-xs font-semibold text-slate-500 mr-1">Subject Averages <span className="font-bold text-slate-400">:</span></span>
-                                {averages.map((item) => (
-                                  <span key={item.name} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 shadow-2xs">
-                                    <span className="capitalize">{item.name}</span>
-                                    <span className="font-bold text-blue-700">{item.average}%</span>
-                                  </span>
+                        <div key={term} className="rounded-xl border border-slate-200/90 bg-slate-50/50 p-3.5 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-xs uppercase tracking-wider text-slate-700">{term}</span>
+                            <span className="text-xs font-black text-indigo-700 bg-white px-2 py-0.5 rounded border border-indigo-100">
+                              Average: {termAverage(yearResults, term)}
+                            </span>
+                          </div>
+                          {subjects.length > 0 ? (
+                            <table className="w-full text-xs text-left">
+                              <thead>
+                                <tr className="border-b border-slate-200 text-[10px] text-slate-400 font-bold uppercase">
+                                  <th className="py-1.5">Subject</th>
+                                  <th className="py-1.5 text-right">Marks</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100">
+                                {subjects.map((sub) => (
+                                  <tr key={sub.subject}>
+                                    <td className="py-1.5 font-semibold text-slate-800 capitalize">{sub.subject}</td>
+                                    <td className="py-1.5 text-right font-mono font-bold text-slate-900">
+                                      {sub.absent ? "Absent" : sub.marks == null ? "—" : `${sub.marks} / ${sub.maxMarks}`}
+                                    </td>
+                                  </tr>
                                 ))}
-                              </div>
-                            ) : (
-                              <p className="mt-3 text-sm text-slate-500">No published subject average.</p>
-                            )}
-                            <div className="mt-4 grid gap-3 md:grid-cols-2">
-                              {(["Term 1", "Term 2"] as const).map((term) => {
-                                const subjects = yearResults.filter((item) => item.term === term);
-                                return (
-                                  <article key={term} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
-                                    <div className="flex items-center justify-between gap-2">
-                                      <h6 className="font-semibold text-slate-900">{term}</h6>
-                                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${subjects.length ? "bg-emerald-50 text-emerald-700 border border-emerald-200/60" : "bg-slate-200 text-slate-600"}`}>{subjects.length ? "Published" : "Incomplete"}</span>
-                                    </div>
-                                    {subjects.length ? (
-                                      <table className="mt-3 w-full text-left text-sm">
-                                        <thead>
-                                          <tr className="border-b border-slate-200 text-xs text-slate-500">
-                                            <th className="py-2 font-medium">Subject</th>
-                                            <th className="py-2 text-right font-medium">Marks</th>
-                                          </tr>
-                                        </thead>
-                                        <tbody>
-                                          {subjects.map((subject) => (
-                                            <tr key={subject.subject} className="border-b border-slate-100 last:border-0">
-                                              <td className="py-2.5 text-slate-800 capitalize">{subject.subject}</td>
-                                              <td className="py-2.5 text-right font-medium text-slate-900">{subject.absent ? "Absent" : subject.marks == null ? "—" : `${subject.marks} / ${subject.maxMarks}`}</td>
-                                            </tr>
-                                          ))}
-                                        </tbody>
-                                      </table>
-                                    ) : <p className="mt-3 text-sm text-slate-500">Not published.</p>}
-                                    <div className="mt-3.5 flex items-center justify-between border-t border-slate-200/80 pt-2.5">
-                                      <span className="text-xs font-semibold text-slate-600">
-                                        {term} Average <span className="font-bold text-slate-400 ml-0.5">:</span>
-                                      </span>
-                                      <span className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50/90 px-2.5 py-1 text-xs font-bold text-blue-700 shadow-2xs">
-                                        {termAverage(yearResults, term)}
-                                      </span>
-                                    </div>
-                                  </article>
-                                );
-                              })}
-                            </div>
-                            <div className="mt-4 overflow-hidden rounded-2xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50/90 via-teal-50/70 to-emerald-50/90 p-4 shadow-2xs">
-                              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                <div className="flex items-center gap-3">
-                                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm ring-4 ring-emerald-100">
-                                    <Award className="h-5 w-5" />
-                                  </div>
-                                  <div>
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      <span className="text-xs font-bold uppercase tracking-wider text-emerald-950">
-                                        Average of Term 1 and Term 2
-                                      </span>
-                                      <span className="font-bold text-emerald-600">:</span>
-                                      <span className="rounded-full bg-emerald-100/90 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                                        Annual Cumulative
-                                      </span>
-                                    </div>
-                                    <p className="mt-0.5 text-xs font-medium text-emerald-800/80">
-                                      Official combined evaluation for both academic terms ({row.yearName})
-                                    </p>
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-2 self-start sm:self-auto">
-                                  <div className="flex items-baseline gap-2 rounded-xl border border-emerald-300/80 bg-white px-3.5 py-1.5 shadow-xs">
-                                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total :</span>
-                                    <span className="text-xl font-black tracking-tight text-emerald-700">
-                                      {termAverage(yearResults, null)}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          </article>
+                              </tbody>
+                            </table>
+                          ) : (
+                            <p className="text-xs text-slate-400 italic py-2">No published marks for {term}.</p>
+                          )}
                         </div>
                       );
                     })}
                   </div>
-                  <article className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                    <h4 className="font-semibold text-slate-950">Current student status</h4>
-                    {profile.viewer === "source" ? (
-                      <p className="mt-1 text-sm text-slate-500">{profile.caseStatus === "In the queue" ? `Still in the queue for ${profile.transfer?.school || "the other school"}.` : profile.caseStatus === "Rejected" ? `Rejected by ${profile.transfer?.school || "the other school"}.` : `Transferred to ${profile.current?.schoolName || profile.transfer?.school || "the other school"}.`}</p>
-                    ) : profile.viewer === "destination" ? (
-                      <p className="mt-1 text-sm text-slate-500">{profile.continuation}.</p>
-                    ) : profile.current && profile.current.schoolName === (selectedRecord?.schoolName ?? "") ? (
-                      <p className="mt-1 text-sm text-slate-500">This student continued at this school.</p>
-                    ) : profile.caseStatus === "In the queue" ? (
-                      <p className="mt-1 text-sm text-slate-500">This student is still in the queue for {profile.transfer?.school}.</p>
-                    ) : profile.caseStatus === "Rejected" ? (
-                      <p className="mt-1 text-sm text-slate-500">This request was rejected.</p>
-                    ) : <p className="mt-1 text-sm text-slate-500">This student is still alumni.</p>}
-                    <div className="mt-3 grid gap-2 text-sm sm:grid-cols-4">
-                      <div className="rounded-xl bg-white px-3 py-2"><p className="text-xs text-slate-400">Current status</p><p className={`font-semibold ${profile.caseStatus === "Rejected" ? "text-rose-700" : profile.caseStatus === "In the queue" ? "text-amber-700" : "text-violet-700"}`}>{profile.caseStatus}</p></div>
-                      <div className="rounded-xl bg-white px-3 py-2"><p className="text-xs text-slate-400">Current school</p><p className="font-semibold text-slate-900">{profile.viewer === "source" ? (profile.current?.schoolName || profile.transfer?.school || "—") : (profile.current?.schoolName || selectedRecord?.schoolName || "—")}</p></div>
-                      <div className="rounded-xl bg-white px-3 py-2"><p className="text-xs text-slate-400">Current class</p><p className="font-semibold text-slate-900">{profile.viewer === "source" || !profile.current?.level ? "—" : `${profile.current.level}${profile.current.section ? ` - ${profile.current.section}` : ""}`}</p></div>
-                      <div className="rounded-xl bg-white px-3 py-2"><p className="text-xs text-slate-400">{profile.viewer === "destination" ? "Section" : "Enrollment date"}</p><p className="font-semibold text-slate-900">{profile.viewer === "source" ? "—" : profile.viewer === "destination" ? (profile.current?.section || "—") : formatDate(profile.history.find((row) => row.open && !row.sameSchool)?.startedOn || profile.transfer?.date)}</p></div>
-                    </div>
-                  </article>
-                  <div>
-                    <h4 className="text-sm font-semibold text-slate-800">Attendance</h4>
-                    {attendanceRows.length ? (
-                      <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
-                        <table className="w-full text-left text-sm">
-                          <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                            <tr>{["Academic Year", "Class/Form", "Present", "Absent", "Late", "Excused"].map((heading) => <th key={heading} className="px-3 py-2 font-medium">{heading}</th>)}</tr>
-                          </thead>
-                          <tbody>
-                            {attendanceRows.map((row) => (
-                              <tr key={row.id} className="border-t border-slate-100">
-                                <td className="px-3 py-2">{row.yearName}</td>
-                                <td className="px-3 py-2">{row.level}</td>
-                                <td className="px-3 py-2">{row.attendance?.present}</td>
-                                <td className="px-3 py-2">{row.attendance?.absent}</td>
-                                <td className="px-3 py-2">{row.attendance?.late}</td>
-                                <td className="px-3 py-2">{row.attendance?.excused}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : <p className="mt-2 text-sm text-slate-500">No attendance is recorded for this student.</p>}
-                  </div>
                 </div>
-              ) : null}
-              {tab === "documents" ? (
-                <div>
-                  <h4 className="text-sm font-semibold text-slate-800">Documents</h4>
-                  {profile.documents.length ? (
-                    <div className="mt-3 space-y-2">
-                      {profile.documents.map((document) => (
-                        <div key={document.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-3 text-sm">
-                          <div>
-                            <p className="font-medium text-slate-900">{document.title}</p>
-                            <p className="text-xs text-slate-500">{documentKind(document.kind)} · {document.status} · {formatDate(document.createdAt)}</p>
-                          </div>
-                          {document.status === "VERIFIED" ? <a className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" href={`/api/v1/documents/${document.id}/download`}>Download</a> : null}
-                        </div>
-                      ))}
-                    </div>
-                  ) : <p className="mt-2 text-sm text-slate-500">No documents are stored for this student at this school.</p>}
-                </div>
-              ) : null}
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Tab 3: Parents & Guardians */}
+      {tab === "parents" && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Authorized Parents &amp; Guardians</h3>
+              <p className="text-xs text-slate-500">Manage parental guardianship, contact permissions, and portal accounts.</p>
             </div>
-            {profile.status === "ALUMNI" && profile.currentStatus === "Primary Graduate" && !profile.history.some((row) => row.stage === "Secondary") && profile.transfer?.status !== "PENDING" && profile.transfer?.status !== "COMPLETED" ? (
-              <div className="space-y-3 border-t border-slate-100 bg-blue-50 px-5 py-4">
-                <h4 className="text-sm font-semibold text-slate-900">Transfer to Form 1</h4>
-                <p className="text-xs text-slate-600">Choose the secondary school. That school opens the student, checks the academic history, and chooses the section. A new ID and roll are created only after they accept.</p>
-                {formChoices.length ? (
-                  <div className="flex flex-wrap items-end gap-2">
-                    <label className="text-xs text-slate-500">School
-                      <select className="mt-1 block min-w-64 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" value={toSchoolId} onChange={(event) => setToSchoolId(event.target.value)}>
-                        {formChoices.map((item) => <option key={item.id} value={item.id}>{item.name}{item.sameSchool ? " · this school" : ""}</option>)}
-                      </select>
-                    </label>
-                    <button type="button" className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white" onClick={() => continueForm1(profile.studentId)}>Send transfer request</button>
+            <button
+              type="button"
+              onClick={() => setLinkGuardianOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>Link Parent to Student</span>
+            </button>
+          </div>
+
+          {profile.guardians.length > 0 ? (
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              {profile.guardians.map((g) => (
+                <div key={g.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-white transition shadow-2xs space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-slate-900 text-sm block">{g.name}</span>
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md font-bold mt-1">
+                        {g.relationship} • {g.publicId}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveGuardian(g.id, g.name)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1 text-xs font-bold transition cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Remove</span>
+                    </button>
                   </div>
-                ) : <p className="text-sm text-amber-800">No secondary school has a Form 1 section yet. Create Form 1 in a later year, then open this student again.</p>}
+                  <div className="text-xs text-slate-600 space-y-1 pt-1 border-t border-slate-200/60 font-medium">
+                    <p className="flex items-center gap-1.5">
+                      <Phone className="h-3.5 w-3.5 text-slate-400" />
+                      <span>{g.phone || "No phone added"}</span>
+                    </p>
+                    {g.email && (
+                      <p className="flex items-center gap-1.5">
+                        <Mail className="h-3.5 w-3.5 text-slate-400" />
+                        <span>{g.email}</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-8 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
+              <Users className="h-8 w-8 text-slate-300 mx-auto mb-2" />
+              <p className="text-xs font-semibold text-slate-600">No parents linked to this alumni student yet.</p>
+              <button
+                type="button"
+                onClick={() => setLinkGuardianOpen(true)}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>Link Parent Now</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 4: Documents */}
+      {tab === "documents" && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900">
+            Archived Student Documents
+          </h3>
+          {profile.documents.length > 0 ? (
+            <div className="space-y-2">
+              {profile.documents.map((doc) => (
+                <div key={doc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-xs sm:text-sm">
+                  <div>
+                    <p className="font-bold text-slate-900">{doc.title}</p>
+                    <p className="text-[11px] text-slate-500 font-medium">{documentKind(doc.kind)} • {doc.status} • {formatDate(doc.createdAt)}</p>
+                  </div>
+                  {doc.status === "VERIFIED" ? (
+                    <a
+                      className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500 transition shadow-2xs"
+                      href={`/api/v1/documents/${doc.id}/download`}
+                    >
+                      Download
+                    </a>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400 italic py-4">No documents stored for this student.</p>
+          )}
+        </div>
+      )}
+
+      {/* IMAGE VIEWER LIGHTBOX MODAL */}
+      <ImageViewerModal
+        isOpen={Boolean(viewImage)}
+        src={viewImage}
+        title={profile.name}
+        subtitle={profile.permanentId}
+        onClose={() => setViewImage(null)}
+      />
+
+      {/* PASSWORD RESET / INVITE LINK DIALOG */}
+      {inviteLink && (
+        <PasswordLinkDialog
+          url={inviteLink.url}
+          email={inviteLink.email}
+          onClose={() => setInviteLink(null)}
+        />
+      )}
+
+      {/* EDIT STUDENT INFORMATION MODAL */}
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleSaveEdit}
+            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-100 bg-white p-6 shadow-2xl space-y-4 animate-in fade-in"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h4 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Pencil className="h-4 w-4 text-indigo-600" />
+                  Edit Alumni Information
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Update student identity records, birth date, phone, and credentials.
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer p-1"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">First Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.firstName}
+                  onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Father Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.fatherName}
+                  onChange={(e) => setEditForm({ ...editForm, fatherName: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Grandfather Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.grandfatherName}
+                  onChange={(e) => setEditForm({ ...editForm, grandfatherName: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Phone Number</label>
+                <input
+                  type="text"
+                  value={editForm.phone}
+                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                  placeholder="+252..."
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
+                <input
+                  type="email"
+                  value={editForm.email}
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                  placeholder="student@example.com"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Date of Birth *</label>
+                <input
+                  type="date"
+                  required
+                  value={editForm.dateOfBirth}
+                  onChange={(e) => setEditForm({ ...editForm, dateOfBirth: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Gender *</label>
+                <select
+                  value={editForm.gender}
+                  onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                >
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">NIRA (National ID)</label>
+                <input
+                  type="text"
+                  value={editForm.nationalId}
+                  onChange={(e) => setEditForm({ ...editForm, nationalId: e.target.value })}
+                  placeholder="Optional NIRA"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+              >
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* LINK PARENT MODAL */}
+      {linkGuardianOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleLinkGuardian}
+            className="w-full max-w-lg rounded-3xl border border-slate-100 bg-white p-6 shadow-2xl space-y-4 animate-in fade-in"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h4 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <UserPlus className="h-4 w-4 text-indigo-600" />
+                  Link Parent to Alumni Student
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Search registered parents or guardians across the institution.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLinkGuardianOpen(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer p-1"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Search Parent by Name, Phone, or Public ID
+              </label>
+              <div className="relative">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={guardianQuery}
+                  onChange={(e) => setGuardianQuery(e.target.value)}
+                  placeholder="Type parent name or phone..."
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 pl-9 pr-3 py-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                  autoFocus
+                />
+              </div>
+            </div>
+
+            {guardianHits.length > 0 ? (
+              <div className="max-h-48 overflow-y-auto space-y-1.5 p-1 border border-slate-200 rounded-xl bg-slate-50/50">
+                {guardianHits.map((g) => {
+                  const selected = selectedGuardianId === g.id;
+                  return (
+                    <div
+                      key={g.id}
+                      onClick={() => setSelectedGuardianId(g.id)}
+                      className={`flex items-center justify-between p-2.5 rounded-lg border transition cursor-pointer text-xs ${
+                        selected
+                          ? "bg-indigo-50 border-indigo-400 font-bold text-indigo-950 shadow-2xs"
+                          : "bg-white border-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      <div>
+                        <p className="font-bold text-slate-900">{g.firstName} {g.lastName}</p>
+                        <p className="text-[10px] text-slate-500 font-mono">{g.publicId} • {g.phone}</p>
+                      </div>
+                      <span className={`h-4 w-4 rounded-full border-2 flex items-center justify-center ${
+                        selected ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300"
+                      }`}>
+                        {selected && <Check className="h-2.5 w-2.5" />}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : guardianQuery.trim().length >= 2 ? (
+              <p className="text-xs text-slate-400 italic py-2 text-center">No parents match your search query.</p>
             ) : null}
-      </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Relationship to Student *</label>
+              <select
+                value={guardianRelationship}
+                onChange={(e) => setGuardianRelationship(e.target.value as any)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold focus:border-indigo-600 outline-none transition"
+              >
+                <option value="FATHER">Father (Aabe)</option>
+                <option value="MOTHER">Mother (Hooyo)</option>
+                <option value="GUARDIAN">Guardian (Wali / Mas&apos;uul)</option>
+              </select>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                onClick={() => setLinkGuardianOpen(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={linkingGuardian || !selectedGuardianId}
+                className="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:opacity-50"
+              >
+                {linkingGuardian ? "Linking..." : "Confirm & Link Parent"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

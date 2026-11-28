@@ -57,7 +57,7 @@ import {
 import { api } from "../lib/api";
 import { PasswordLinkDialog, passwordLinkUrl } from "../components/PasswordLinkDialog";
 import { Avatar, DataTable, FeeBadge, initials, avatarTone } from "../components/PeopleList";
-import { RoleAvatarIcon } from "../components/AdminAvatar";
+import { RoleAvatarIcon, ImageViewerModal } from "../components/AdminAvatar";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { formatBranch } from "../lib/branchUtils";
 
@@ -1407,6 +1407,7 @@ export function StudentProfilePage() {
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteError, setInviteError] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [viewImage, setViewImage] = useState<string | null>(null);
   const [placementSection, setPlacementSection] = useState("");
   const [moveClass, setMoveClass] = useState("");
   const [moveOpen, setMoveOpen] = useState(false);
@@ -1622,27 +1623,53 @@ export function StudentProfilePage() {
             {/* AVATAR WITH STUDENT ROLE ICON & QUICK PHOTO UPLOAD */}
             <div className="relative shrink-0 group">
               {profile.photoUrl ? (
-                <img
-                  src={profile.photoUrl}
-                  alt={fullName}
-                  className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl object-cover ring-4 ring-blue-50 shadow-md border-2 border-white"
-                />
+                <button
+                  type="button"
+                  onClick={() => setViewImage(profile.photoUrl)}
+                  className="block h-16 w-16 sm:h-20 sm:w-20 rounded-2xl overflow-hidden ring-4 ring-blue-50 shadow-md border-2 border-white cursor-pointer hover:opacity-90 transition text-left"
+                  title="Click to view photo in full resolution"
+                >
+                  <img
+                    src={profile.photoUrl}
+                    alt={fullName}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
               ) : (
                 <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl overflow-hidden shadow-md ring-4 ring-blue-50 border-2 border-white">
                   <RoleAvatarIcon role="STUDENT" className="h-full w-full" />
                 </div>
               )}
 
+              {/* View/Zoom eye icon for photo */}
+              {profile.photoUrl && (
+                <button
+                  type="button"
+                  onClick={() => setViewImage(profile.photoUrl)}
+                  className="absolute -bottom-1 -left-1 grid h-5 w-5 place-items-center rounded-full bg-slate-900 text-white shadow-xs hover:bg-blue-600 transition cursor-pointer"
+                  title="View full image"
+                >
+                  <Eye className="h-3 w-3" />
+                </button>
+              )}
+
               {/* ACTIVE STATUS DOT */}
               <span
                 className={`absolute -bottom-1 -right-1 block h-4 w-4 rounded-full border-2 border-white shadow-xs ${
-                  profile.status === "ACTIVE" ? "bg-emerald-500" : "bg-rose-500"
+                  profile.status === "ACTIVE"
+                    ? "bg-emerald-500"
+                    : profile.status === "ALUMNI"
+                    ? "bg-indigo-500"
+                    : "bg-rose-500"
                 }`}
                 title={`Status: ${profile.status}`}
               />
 
               {/* QUICK PHOTO UPLOAD HOVER BUTTON */}
-              <label className="absolute inset-0 flex cursor-pointer items-center justify-center rounded-2xl bg-black/60 opacity-0 backdrop-blur-xs transition-opacity duration-200 group-hover:opacity-100">
+              <label
+                className="absolute inset-0 flex cursor-pointer items-center justify-center rounded-2xl bg-black/60 opacity-0 backdrop-blur-xs transition-opacity duration-200 group-hover:opacity-100"
+                title="Change student photo"
+              >
                 <Camera className="h-5 w-5 text-white" />
                 <input
                   className="hidden"
@@ -1667,11 +1694,21 @@ export function StudentProfilePage() {
                   className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold shadow-2xs ${
                     profile.status === "ACTIVE"
                       ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      : profile.status === "ALUMNI"
+                      ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
                       : "bg-rose-50 text-rose-700 border border-rose-200"
                   }`}
                 >
-                  <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />
-                  {profile.status === "ACTIVE" ? "Active" : profile.status}
+                  {profile.status === "ALUMNI" ? (
+                    <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />
+                  )}
+                  {profile.status === "ACTIVE"
+                    ? "Active"
+                    : profile.status === "ALUMNI"
+                    ? "Alumni / Graduated"
+                    : profile.status}
                 </span>
                 {current && (
                   <span className="rounded-lg bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-0.5 text-xs font-bold">
@@ -3662,6 +3699,15 @@ export function StudentProfilePage() {
         cancelText="Cancel"
         isDestructive={true}
         requireKeyword="DELETE"
+      />
+
+      {/* FULL PHOTO LIGHTBOX VIEWER */}
+      <ImageViewerModal
+        isOpen={Boolean(viewImage)}
+        src={viewImage}
+        title={fullName}
+        subtitle={profile.permanentId}
+        onClose={() => setViewImage(null)}
       />
     </div>
   );

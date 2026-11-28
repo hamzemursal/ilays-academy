@@ -790,13 +790,8 @@ export function StaffMyProfilePage({ user }: { user: SessionUser }) {
         </div>
       )}
 
-      {/* Breadcrumb & Title */}
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-          <span>{formatBranch(profile.school?.name).fullTitleSomali}</span>
-          <span>&gt;</span>
-          <span className="text-blue-600 font-semibold">{user.role === "ACCOUNTANT" ? "Accountant Profile" : "Staff Profile"}</span>
-        </div>
+      {/* Title */}
+      <div className="flex flex-col gap-0.5">
         <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
           {user.role === "ACCOUNTANT" ? "Accountant Profile" : "Staff Profile"}
         </h1>

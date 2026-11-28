@@ -533,13 +533,7 @@ export function Shell({
         title === "Student profile" ||
         title === "Dashboard" ||
         title === "School dashboard")) ||
-    title === "Accountant profile" ||
-    title === "Staff profile" ||
-    title === "Teacher profile" ||
-    title === "School Admin Profile" ||
-    title === "Parent profile" ||
-    title === "My Profile" ||
-    title === "Profile";
+    (Boolean(title) && title.toLowerCase().includes("profile"));
 
   return (
     <div className="flex h-screen h-[100dvh] w-full overflow-hidden bg-[#f8fafc] text-slate-900">
