@@ -524,6 +524,7 @@ export function Shell({
   }
 
   const schoolMenu = user.role === "SCHOOL_ADMIN";
+  const isSuperAdminMenu = user.role === "SUPER_ADMIN" && !user.actingFromSuperAdmin;
   const hideShellTitle =
     (schoolMenu &&
       (title === "Parents" ||
@@ -551,18 +552,20 @@ export function Shell({
         className={`${menuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
           } fixed inset-y-0 left-0 z-50 flex h-full h-[100dvh] w-[225px] shrink-0 flex-col border-r transition-transform duration-200 ease-in-out md:static md:translate-x-0 ${schoolMenu
             ? "border-[#e2e8f0] bg-white text-slate-700"
-            : "border-slate-800 bg-[#0f172a] text-slate-200"
+            : isSuperAdminMenu
+              ? "border-[#1b3a74] bg-[#0f2757] text-blue-100"
+              : "border-slate-800 bg-[#0f172a] text-slate-200"
           }`}
       >
         {/* Top Branding Header - Height 58px */}
-        <div className={`flex h-[58px] shrink-0 items-center justify-between gap-2.5 px-3.5 ${schoolMenu ? "border-b border-[#e2e8f0]" : "border-b border-slate-800"}`}>
+        <div className={`flex h-[58px] shrink-0 items-center justify-between gap-2.5 px-3.5 ${schoolMenu ? "border-b border-[#e2e8f0]" : isSuperAdminMenu ? "border-b border-[#1b3a74] bg-[#0b1e44]" : "border-b border-slate-800"}`}>
           <div className="flex items-center gap-2.5 min-w-0">
             <img src="/school-logo.svg" alt="" className="h-8 w-8 shrink-0 rounded-full bg-white object-cover shadow-xs" />
             <div className="min-w-0">
               <div className={`truncate text-xs font-bold ${schoolMenu ? "text-slate-950" : "text-white"}`}>
                 {user.organizationName || "Ilays Academy"}
               </div>
-              <div className={`truncate text-[10px] font-medium uppercase tracking-wider ${schoolMenu ? "text-slate-500" : "text-slate-400"}`}>
+              <div className={`truncate text-[10px] font-medium uppercase tracking-wider ${schoolMenu ? "text-slate-500" : isSuperAdminMenu ? "text-blue-300" : "text-slate-400"}`}>
                 {user.actingFromSuperAdmin
                   ? "School view"
                   : user.school?.name
@@ -579,7 +582,7 @@ export function Shell({
           <button
             type="button"
             onClick={() => setMenuOpen(false)}
-            className="grid h-7 w-7 place-items-center rounded-lg text-slate-400 hover:text-slate-600 md:hidden cursor-pointer"
+            className={`grid h-7 w-7 place-items-center rounded-lg md:hidden cursor-pointer ${isSuperAdminMenu ? "text-blue-300 hover:text-white" : "text-slate-400 hover:text-slate-600"}`}
             aria-label="Close sidebar"
           >
             <X className="h-4 w-4" />
@@ -587,7 +590,7 @@ export function Shell({
         </div>
 
         {/* Section title */}
-        <div className={`shrink-0 px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider ${schoolMenu ? "text-slate-400" : "text-slate-500"}`}>
+        <div className={`shrink-0 px-3.5 py-2 text-[10px] font-bold uppercase tracking-wider ${schoolMenu ? "text-slate-400" : isSuperAdminMenu ? "text-blue-300/80 font-bold" : "text-slate-500"}`}>
           {user.role === "PARENT" || user.role === "STUDENT" ? "LIISKA GUUD" : "Main menu"}
         </div>
 
@@ -614,7 +617,7 @@ export function Shell({
             return (
               <div key={item.to} className="flex flex-col">
                 {showGroup && (
-                  <div className={`px-2.5 pt-2.5 pb-1 text-[9px] font-bold uppercase tracking-wider ${schoolMenu ? "text-slate-400" : "text-slate-500"
+                  <div className={`px-2.5 pt-2.5 pb-1 text-[9px] font-bold uppercase tracking-wider ${schoolMenu ? "text-slate-400" : isSuperAdminMenu ? "text-blue-300/80" : "text-slate-500"
                     }`}>
                     {item.group}
                   </div>
@@ -628,10 +631,15 @@ export function Shell({
                         ? "bg-blue-600 font-semibold text-white shadow-xs"
                         : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
                       }`
-                      : `flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-xs transition ${isCustomActive
-                        ? "bg-blue-600 font-medium text-white shadow-xs shadow-blue-500/25"
-                        : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                      }`
+                      : isSuperAdminMenu
+                        ? `flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-xs transition ${isCustomActive
+                          ? "bg-blue-600 font-semibold text-white shadow-sm shadow-blue-900/40 border border-blue-400/30"
+                          : "text-blue-100/90 hover:bg-[#193a73] hover:text-white"
+                        }`
+                        : `flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-xs transition ${isCustomActive
+                          ? "bg-blue-600 font-medium text-white shadow-xs shadow-blue-500/25"
+                          : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                        }`
                   }
                 >
                   <span className={`transition-opacity shrink-0 ${isCustomActive ? "opacity-100" : "opacity-80"}`}>{navIcons[item.icon]}</span>
@@ -643,14 +651,14 @@ export function Shell({
         </nav>
 
         {/* User Profile & Logout - Compact bottom section */}
-        <div className={`shrink-0 p-2.5 ${schoolMenu ? "border-t border-slate-100 bg-white" : "border-t border-slate-800 bg-[#0f172a]"}`}>
+        <div className={`shrink-0 p-2.5 ${schoolMenu ? "border-t border-slate-100 bg-white" : isSuperAdminMenu ? "border-t border-[#1b3a74] bg-[#0b1e44]" : "border-t border-slate-800 bg-[#0f172a]"}`}>
           <button
             type="button"
             onClick={() => {
               setMenuOpen(false);
               setProfileModalOpen(true);
             }}
-            className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-slate-100/80 group cursor-pointer"
+            className={`flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors group cursor-pointer ${isSuperAdminMenu ? "hover:bg-[#16336a]" : "hover:bg-slate-100/80"}`}
             title="Bedel Profile-kaaga"
           >
             <AdminAvatar photoUrl={user.photoUrl} name={`${user.firstName} ${user.lastName}`} role={user.role} size="xs" />
@@ -658,7 +666,7 @@ export function Shell({
               <div className={`truncate text-xs font-bold ${schoolMenu ? "text-slate-900 group-hover:text-blue-600" : "text-white"}`}>
                 {user.firstName} {user.lastName}
               </div>
-              <div className={`truncate text-[10px] font-medium ${schoolMenu ? "text-slate-500" : "text-slate-400"}`}>{user.email}</div>
+              <div className={`truncate text-[10px] font-medium ${schoolMenu ? "text-slate-500" : isSuperAdminMenu ? "text-blue-300/80" : "text-slate-400"}`}>{user.email}</div>
             </div>
           </button>
           {user.actingFromSuperAdmin && onExitSchool ? (
@@ -672,7 +680,16 @@ export function Shell({
               Back to schools
             </button>
           ) : null}
-          <button className={`mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${schoolMenu ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`} onClick={onLogout}>
+          <button
+            className={`mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              schoolMenu
+                ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                : isSuperAdminMenu
+                  ? "bg-[#16336a] text-blue-100 hover:bg-[#1d4285] hover:text-white border border-[#224d9c]/50"
+                  : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+            }`}
+            onClick={onLogout}
+          >
             <LogOut className="h-3.5 w-3.5" /> {user.role === "PARENT" || user.role === "STUDENT" ? "Ka bax" : "Log out"}
           </button>
         </div>
