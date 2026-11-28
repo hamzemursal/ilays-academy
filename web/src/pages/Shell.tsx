@@ -598,13 +598,31 @@ export function Shell({
         <nav className="flex flex-1 min-h-0 flex-col gap-0.5 overflow-y-auto px-2.5 py-1 custom-scrollbar">
           {links.map((item, index) => {
             let isCustomActive = false;
-            if (user.role === "SUPER_ADMIN" && location.pathname === "/superadmin/dashboard") {
-              const currentTab = (new URLSearchParams(location.search).get("tab") || "schools").toLowerCase();
-              if (item.to.includes("tab=")) {
-                const itemTab = new URLSearchParams(item.to.split("?")[1] || "").get("tab")?.toLowerCase();
-                isCustomActive = itemTab === currentTab && location.search.toLowerCase().includes(`tab=${itemTab}`);
-              } else if (item.to === "/superadmin/dashboard") {
-                isCustomActive = !location.search || !location.search.toLowerCase().includes("tab=");
+            if (user.role === "SUPER_ADMIN") {
+              if (location.pathname === "/superadmin/dashboard") {
+                const currentTab = (new URLSearchParams(location.search).get("tab") || "schools").toLowerCase();
+                if (item.to.includes("tab=")) {
+                  const itemTab = new URLSearchParams(item.to.split("?")[1] || "").get("tab")?.toLowerCase();
+                  isCustomActive = itemTab === currentTab && location.search.toLowerCase().includes(`tab=${itemTab}`);
+                } else if (item.to === "/superadmin/dashboard") {
+                  isCustomActive = !location.search || !location.search.toLowerCase().includes("tab=");
+                }
+              } else if (item.to.includes("tab=alumni") && location.pathname.startsWith("/superadmin/alumni")) {
+                isCustomActive = true;
+              } else if (item.to.includes("tab=admins") && location.pathname.startsWith("/superadmin/admins")) {
+                isCustomActive = true;
+              } else if (item.to.includes("tab=teachers") && location.pathname.startsWith("/superadmin/teachers")) {
+                isCustomActive = true;
+              } else if (item.to.includes("tab=staff") && location.pathname.startsWith("/superadmin/staff")) {
+                isCustomActive = true;
+              } else if (item.to.includes("tab=employees") && location.pathname.startsWith("/superadmin/employees")) {
+                isCustomActive = true;
+              } else if (item.to.includes("parents") && location.pathname.startsWith("/superadmin/parents")) {
+                isCustomActive = true;
+              } else if (item.to.includes("?") && `${location.pathname}${location.search}` === item.to) {
+                isCustomActive = true;
+              } else {
+                isCustomActive = location.pathname === item.to;
               }
             } else if (item.to.includes("?")) {
               isCustomActive = `${location.pathname}${location.search}` === item.to;
@@ -633,8 +651,8 @@ export function Shell({
                       }`
                       : isSuperAdminMenu
                         ? `flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-xs transition ${isCustomActive
-                          ? "bg-white font-bold text-[#1e40af] shadow-sm"
-                          : "text-blue-100 hover:bg-white/10 hover:text-white"
+                          ? "bg-white font-extrabold text-[#1e40af] shadow-md shadow-blue-950/20"
+                          : "text-blue-100 hover:bg-white/15 hover:text-white active:bg-white active:text-[#1e40af] active:font-bold active:shadow-md"
                         }`
                         : `flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-xs transition ${isCustomActive
                           ? "bg-blue-600 font-medium text-white shadow-xs shadow-blue-500/25"
