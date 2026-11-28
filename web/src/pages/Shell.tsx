@@ -508,7 +508,7 @@ export function Shell({
   useEffect(() => {
     setMenuOpen(false);
     setMobileSearchOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -621,6 +621,7 @@ export function Shell({
                 )}
                 <Link
                   to={item.to}
+                  onClick={() => setMenuOpen(false)}
                   className={
                     schoolMenu
                       ? `flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-xs transition ${isCustomActive
@@ -645,7 +646,10 @@ export function Shell({
         <div className={`shrink-0 p-2.5 ${schoolMenu ? "border-t border-slate-100 bg-white" : "border-t border-slate-800 bg-[#0f172a]"}`}>
           <button
             type="button"
-            onClick={() => setProfileModalOpen(true)}
+            onClick={() => {
+              setMenuOpen(false);
+              setProfileModalOpen(true);
+            }}
             className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-slate-100/80 group cursor-pointer"
             title="Bedel Profile-kaaga"
           >
@@ -658,7 +662,15 @@ export function Shell({
             </div>
           </button>
           {user.actingFromSuperAdmin && onExitSchool ? (
-            <button className={`mt-2 w-full rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${schoolMenu ? "border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100" : "bg-[#2563eb] text-white hover:bg-blue-500"}`} onClick={onExitSchool}>Back to schools</button>
+            <button
+              className={`mt-2 w-full rounded-lg px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${schoolMenu ? "border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100" : "bg-[#2563eb] text-white hover:bg-blue-500"}`}
+              onClick={() => {
+                setMenuOpen(false);
+                onExitSchool();
+              }}
+            >
+              Back to schools
+            </button>
           ) : null}
           <button className={`mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${schoolMenu ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-slate-800 text-slate-200 hover:bg-slate-700"}`} onClick={onLogout}>
             <LogOut className="h-3.5 w-3.5" /> {user.role === "PARENT" || user.role === "STUDENT" ? "Ka bax" : "Log out"}
