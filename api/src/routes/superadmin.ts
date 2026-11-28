@@ -1442,7 +1442,11 @@ superadminRouter.get("/superadmin/alumni", async (req, res, next) => {
         phone: stu.phone || "—",
         dateOfBirth: stu.dateOfBirth,
         schoolId: row.schoolId,
-        schoolName: sc?.name || "Main Campus",
+        schoolName:
+          sc?.name ||
+          (row.reason.includes("Graduated from ")
+            ? `${row.reason.split("Graduated from ")[1]?.replace(/\)/g, "").trim()} (Closed Branch)`
+            : "Archived Branch"),
         schoolCode: sc?.code || "",
         academicYearId: row.academicYearId,
         graduationYear: gradYear,

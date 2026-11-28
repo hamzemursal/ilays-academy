@@ -9,6 +9,20 @@ function ids(rows: Array<{ id: string }>) {
 
 export async function deleteSchoolAndRecords(schoolId: string) {
   await prisma.$transaction(async (tx) => {
+    const targetSchool = await tx.school.findUnique({ where: { id: schoolId }, select: { id: true, name: true, code: true } });
+    const schoolName = targetSchool?.name || "Deleted Branch";
+
+    // Preserve historical branch information on Alumni Records before branch deletion
+    const existingAlumni = await tx.alumniRecord.findMany({ where: { schoolId }, select: { id: true, reason: true } });
+    for (const alum of existingAlumni) {
+      if (!alum.reason.includes(schoolName)) {
+        await tx.alumniRecord.update({
+          where: { id: alum.id },
+          data: { reason: `${alum.reason} (Graduated from ${schoolName})` },
+        });
+      }
+    }
+
     const enrollments = await tx.enrollment.findMany({ where: { schoolId }, select: { id: true, studentId: true } });
     const enrollmentIds = ids(enrollments);
     const studentIds = [...new Set(enrollments.map((row) => row.studentId))];
@@ -94,7 +108,8 @@ export async function deleteSchoolAndRecords(schoolId: string) {
     if (examIds.length) await tx.exam.deleteMany({ where: { id: { in: examIds } } });
     await tx.transferRequest.deleteMany({ where: { OR: [{ fromSchoolId: schoolId }, { toSchoolId: schoolId }] } });
     await tx.externalTransfer.deleteMany({ where: { OR: [{ schoolId }, { enrollment: { schoolId } }] } });
-    await tx.alumniRecord.deleteMany({ where: { schoolId } });
+    // Preserved: Alumni records are NEVER deleted so student graduation history remains permanently intact
+    // await tx.alumniRecord.deleteMany({ where: { schoolId } });
     await tx.studentDocument.deleteMany({ where: { schoolId } });
     await tx.announcement.deleteMany({ where: { schoolId } });
     await tx.studentFee.deleteMany({ where: { schoolId } });
@@ -119,16 +134,22 @@ export async function deleteSchoolAndRecords(schoolId: string) {
 
 async function removeStudentsOnlyAtThisSchool(tx: Tx, studentIds: string[], schoolId: string) {
   if (!studentIds.length) return;
+  // Graduated students (Alumni) must NEVER be deleted when a branch is removed
+  const alumniStudents = await tx.alumniRecord.findMany({
+    where: { studentId: { in: studentIds } },
+    select: { studentId: true },
+  });
+  const alumniStudentIds = new Set(alumniStudents.map((r) => r.studentId));
+
   const stillEnrolled = await tx.enrollment.findMany({
     where: { studentId: { in: studentIds } },
     select: { studentId: true },
   });
-  const keep = new Set(stillEnrolled.map((row) => row.studentId));
+  const keep = new Set([...stillEnrolled.map((row) => row.studentId), ...alumniStudentIds]);
   const removeIds = studentIds.filter((id) => !keep.has(id));
   if (!removeIds.length) return;
   await tx.studentGuardian.deleteMany({ where: { studentId: { in: removeIds } } });
   await tx.studentDocument.deleteMany({ where: { studentId: { in: removeIds } } });
-  await tx.alumniRecord.deleteMany({ where: { studentId: { in: removeIds } } });
   await tx.transferRequest.deleteMany({ where: { studentId: { in: removeIds } } });
   await tx.student.updateMany({ where: { id: { in: removeIds }, previousSchoolId: schoolId }, data: { previousSchoolId: null } });
   await tx.student.deleteMany({ where: { id: { in: removeIds } } });
