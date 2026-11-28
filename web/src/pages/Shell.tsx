@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Activity,
+  ArrowLeft,
   ArrowLeftRight,
   Award,
   BadgeCheck,
@@ -432,7 +433,6 @@ export function Shell({
                     { to: "/superadmin/dashboard?tab=global_registry", label: "Identity Governance", icon: "employees", group: "Staff & Management" },
                     { to: "/superadmin/dashboard?tab=salaries", label: "Salary Contracts", icon: "exams", group: "Finance & Operations" },
                     { to: "/superadmin/dashboard?tab=payroll", label: "Payroll", icon: "payroll", group: "Finance & Operations" },
-                    { to: "/superadmin/dashboard?tab=job_times", label: "Branch Shifts", icon: "attendance", group: "Finance & Operations" },
                     { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about", group: "Institution" },
                   ]
                   : [
@@ -698,8 +698,44 @@ export function Shell({
                   <Menu className="h-4 w-4" />
                 </button>
 
-                {/* School identity pill (Left) with Multi-Branch Switcher */}
-                {schoolMenu && user.school ? (
+                {/* Super Admin Active Branch Header Pill (Always prominently visible when in branch) */}
+                {user.actingFromSuperAdmin && user.school ? (
+                  <div className="flex items-center gap-1.5 sm:gap-2">
+                    <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1 text-left shadow-2xs">
+                      <div className="relative grid h-7 w-7 place-items-center rounded-lg bg-amber-500 text-white font-bold text-xs shadow-xs shrink-0">
+                        <Building2 className="h-4 w-4" />
+                        <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                        </span>
+                      </div>
+                      <div className="leading-tight text-left">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[9px] font-black uppercase tracking-wider bg-amber-200/90 text-amber-950 px-1.5 py-0.2 rounded">
+                            Super Admin
+                          </span>
+                          <span className="text-[10px] font-bold text-amber-800 hidden sm:inline">
+                            {user.school.code ? `[${user.school.code}]` : "Branch Context"}
+                          </span>
+                        </div>
+                        <div className="truncate text-xs font-black text-slate-900 max-w-[130px] sm:max-w-[220px]" title={formatBranch(user.school.name, user.organizationName).fullTitleSomali}>
+                          {formatBranch(user.school.name, user.organizationName).branchName || user.school.name}
+                        </div>
+                      </div>
+                    </div>
+                    {onExitSchool && (
+                      <button
+                        type="button"
+                        onClick={onExitSchool}
+                        className="flex items-center gap-1 rounded-xl bg-slate-900 hover:bg-slate-800 px-2.5 py-1.5 text-xs font-bold text-white shadow-xs transition active:scale-95 cursor-pointer shrink-0"
+                        title="Ka bax laantan kuna noqo Super Admin guud"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5 text-amber-400" />
+                        <span className="hidden md:inline">Ka bax (Exit)</span>
+                      </button>
+                    )}
+                  </div>
+                ) : schoolMenu && user.school ? (
                   <div className="relative" ref={branchDropdownRef}>
                     <button
                       type="button"
@@ -902,17 +938,53 @@ export function Shell({
         <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-[#f8fafc] custom-scrollbar">
           <div className="w-full max-w-[1920px] mx-auto p-3 sm:p-5 lg:p-6 min-h-full flex flex-col justify-between">
             <div>
-              {hideShellTitle ? null : user.actingFromSuperAdmin && user.school ? (
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-100 bg-white px-4 py-3 shadow-sm">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-sky-600">School</p>
-                    <p className="text-xl font-bold text-slate-950">{user.school.name}</p>
+              {/* Persistent Prominent Super Admin In-Branch Mode Banner (Always visible in branch) */}
+              {user.actingFromSuperAdmin && user.school && (
+                <div className="mb-5 overflow-hidden rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 p-4 text-white shadow-md animate-in fade-in duration-200">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="grid h-12 w-12 place-items-center rounded-2xl bg-white/20 text-white shadow-inner backdrop-blur-xs shrink-0">
+                        <Building2 className="h-6 w-6 text-white" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/25 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-2xs">
+                            <span className="relative flex h-2 w-2">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                              <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
+                            </span>
+                            Super Admin • Laanta Firfircoon (Active Branch)
+                          </span>
+                          <span className="text-xs font-semibold text-amber-100 hidden sm:inline">
+                            Waxaad hadda ku dhex jirtaa maaraynta laantan
+                          </span>
+                        </div>
+                        <h2 className="mt-1 text-lg sm:text-xl font-black tracking-tight text-white drop-shadow-xs truncate">
+                          {formatBranch(user.school.name, user.organizationName).fullTitleSomali || user.school.name}
+                          {user.school.code ? (
+                            <span className="ml-2 text-sm font-bold text-amber-200 font-mono">
+                              [{user.school.code}]
+                            </span>
+                          ) : null}
+                        </h2>
+                      </div>
+                    </div>
+
+                    {onExitSchool ? (
+                      <button
+                        type="button"
+                        onClick={onExitSchool}
+                        className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-900 shadow-md hover:bg-amber-50 active:scale-95 transition cursor-pointer shrink-0"
+                      >
+                        <ArrowLeft className="h-4 w-4 text-amber-600" />
+                        <span>Ka bax laantan (Back to Super Admin)</span>
+                      </button>
+                    ) : null}
                   </div>
-                  {onExitSchool ? (
-                    <button type="button" className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-sm font-semibold text-sky-800 hover:bg-sky-100 cursor-pointer" onClick={onExitSchool}>Back to schools</button>
-                  ) : null}
                 </div>
-              ) : (
+              )}
+
+              {hideShellTitle ? null : (
                 <p className="flex items-center gap-1.5 text-xs sm:text-sm text-slate-400">
                   <span className="font-bold text-slate-700">{user.organizationName || "Ilays Academy"}</span>
                   <ChevronRight className="h-3.5 w-3.5 text-slate-400" />

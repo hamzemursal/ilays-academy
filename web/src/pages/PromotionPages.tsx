@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useLocation } from "react-router-dom";
 import {
   AlertCircle,
   AlertTriangle,
@@ -529,8 +529,8 @@ export function PromotionPage() {
               {/* School Type Indicator Badge */}
               <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 border border-slate-200">
                 {schoolType === "PRIMARY_ONLY" ? "Primary School · Classes 1–8" :
-                 schoolType === "SECONDARY_ONLY" ? "Secondary School · Forms 1–4" :
-                 "Combined Primary & Secondary School"}
+                  schoolType === "SECONDARY_ONLY" ? "Secondary School · Forms 1–4" :
+                    "Combined Primary & Secondary School"}
               </span>
             </div>
             <h1 className="text-2xl font-black text-slate-900 sm:text-3xl">
@@ -585,27 +585,24 @@ export function PromotionPage() {
           <button
             type="button"
             onClick={() => setStage("ALL")}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
-              stage === "ALL" ? "bg-slate-900 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-            }`}
+            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${stage === "ALL" ? "bg-slate-900 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+              }`}
           >
             All Classes
           </button>
           <button
             type="button"
             onClick={() => setStage("PRIMARY")}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
-              stage === "PRIMARY" ? "bg-blue-600 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-            }`}
+            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${stage === "PRIMARY" ? "bg-blue-600 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+              }`}
           >
             Primary Stage (Classes 1–8)
           </button>
           <button
             type="button"
             onClick={() => setStage("SECONDARY")}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
-              stage === "SECONDARY" ? "bg-indigo-600 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-            }`}
+            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${stage === "SECONDARY" ? "bg-indigo-600 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+              }`}
           >
             Secondary Stage (Forms 1–4)
           </button>
@@ -802,11 +799,10 @@ export function PromotionPage() {
                     key={key}
                     type="button"
                     onClick={() => { setFilter(key); setPage(1); }}
-                    className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
-                      filter === key
-                        ? "bg-blue-600 text-white shadow-sm"
-                        : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-                    }`}
+                    className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${filter === key
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+                      }`}
                   >
                     {label}
                   </button>
@@ -1014,12 +1010,11 @@ export function PromotionPage() {
                                   selected: Boolean(action),
                                 });
                               }}
-                              className={`w-full rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${
-                                row.action === "PROMOTE" ? "border-emerald-300 bg-emerald-50 text-emerald-800" :
+                              className={`w-full rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${row.action === "PROMOTE" ? "border-emerald-300 bg-emerald-50 text-emerald-800" :
                                 row.action === "RETAIN" ? "border-amber-300 bg-amber-50 text-amber-800" :
-                                row.action === "ALUMNI" ? "border-purple-300 bg-purple-50 text-purple-800" :
-                                "border-slate-200 bg-white text-slate-700"
-                              }`}
+                                  row.action === "ALUMNI" ? "border-purple-300 bg-purple-50 text-purple-800" :
+                                    "border-slate-200 bg-white text-slate-700"
+                                }`}
                             >
                               <option value="">Choose Outcome</option>
                               {canPromote(row) && (
@@ -1705,32 +1700,32 @@ export function AlumniPage() {
               const canTransfer = transferable.some((item) => item.studentId === row.studentId);
               const selected = picked.includes(row.studentId);
               return (
-              <Fragment key={row.id}>
-              {showSection ? <tr key={`${row.sectionName}-${row.fromLevel}-head`} className="border-t border-slate-200 bg-slate-50"><td className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500" colSpan={sectionReady ? 10 : 9}>{row.fromLevel} · Section {row.sectionName}</td></tr> : null}
-              <tr key={row.id} className={`border-t border-slate-100 hover:bg-slate-50 ${selected ? "bg-blue-50/60" : ""}`}>
-                {sectionReady ? <td className="px-3 py-3">{canTransfer ? <input type="checkbox" aria-label={`Select ${row.name}`} className="h-4 w-4 accent-blue-600" checked={selected} onChange={() => setPicked((current) => selected ? current.filter((id) => id !== row.studentId) : [...current, row.studentId])} /> : null}</td> : null}
-                <td className="px-3 py-3 text-slate-400">{(safePage - 1) * pageSize + index + 1}</td>
-                <td className="px-3 py-3">
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-9 w-9 place-items-center rounded-full bg-blue-600 text-xs font-semibold text-white">{initials(row.name)}</span>
-                    <span>
-                      <span className="block font-semibold text-slate-900">{row.name}</span>
-                      <span className="text-xs text-slate-500">{row.permanentId}{row.secondaryPermanentId ? ` · ${row.secondaryPermanentId}` : ""}</span>
-                    </span>
-                  </div>
-                </td>
-                <td className="px-3 py-3 font-semibold text-slate-900">{row.fromLevel}</td>
-                <td className="px-3 py-3 font-medium text-slate-800">Section {row.sectionName}</td>
-                <td className="px-3 py-3">{row.term1Average == null ? "Incomplete" : `${row.term1Average}%`}</td>
-                <td className="px-3 py-3">{row.term2Average == null ? "Incomplete" : `${row.term2Average}%`}</td>
-                <td className="px-3 py-3 font-semibold">{row.combinedAverage == null ? "—" : `${row.combinedAverage}%`}</td>
-                <td className="px-3 py-3">
-                  <span className={`rounded-full px-2 py-1 text-xs font-semibold ${row.transferStatus === "Transferred" ? "bg-blue-50 text-blue-700" : row.transferStatus === "Pending" ? "bg-amber-50 text-amber-700" : row.transferStatus === "Rejected" ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-600"}`}>{row.transferStatus === "Transferred" ? "Enrolled" : row.transferStatus === "Pending" ? "In the queue" : row.transferStatus}</span>
-                  {row.transferStatus === "Transferred" && row.transferSchool ? <span className="mt-1 block text-xs text-slate-500">{row.transferSchool}{row.transferDate ? ` · ${formatDate(row.transferDate)}` : ""}</span> : row.transferStatus === "Rejected" && row.transferReason ? <span className="mt-1 block text-xs text-slate-500">{row.transferReason}</span> : null}
-                </td>
-                <td className="px-3 py-3"><Link className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700" to={`/school/alumni/${row.studentId}`}>View</Link></td>
-              </tr>
-              </Fragment>
+                <Fragment key={row.id}>
+                  {showSection ? <tr key={`${row.sectionName}-${row.fromLevel}-head`} className="border-t border-slate-200 bg-slate-50"><td className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500" colSpan={sectionReady ? 10 : 9}>{row.fromLevel} · Section {row.sectionName}</td></tr> : null}
+                  <tr key={row.id} className={`border-t border-slate-100 hover:bg-slate-50 ${selected ? "bg-blue-50/60" : ""}`}>
+                    {sectionReady ? <td className="px-3 py-3">{canTransfer ? <input type="checkbox" aria-label={`Select ${row.name}`} className="h-4 w-4 accent-blue-600" checked={selected} onChange={() => setPicked((current) => selected ? current.filter((id) => id !== row.studentId) : [...current, row.studentId])} /> : null}</td> : null}
+                    <td className="px-3 py-3 text-slate-400">{(safePage - 1) * pageSize + index + 1}</td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="grid h-9 w-9 place-items-center rounded-full bg-blue-600 text-xs font-semibold text-white">{initials(row.name)}</span>
+                        <span>
+                          <span className="block font-semibold text-slate-900">{row.name}</span>
+                          <span className="text-xs text-slate-500">{row.permanentId}{row.secondaryPermanentId ? ` · ${row.secondaryPermanentId}` : ""}</span>
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 font-semibold text-slate-900">{row.fromLevel}</td>
+                    <td className="px-3 py-3 font-medium text-slate-800">Section {row.sectionName}</td>
+                    <td className="px-3 py-3">{row.term1Average == null ? "Incomplete" : `${row.term1Average}%`}</td>
+                    <td className="px-3 py-3">{row.term2Average == null ? "Incomplete" : `${row.term2Average}%`}</td>
+                    <td className="px-3 py-3 font-semibold">{row.combinedAverage == null ? "—" : `${row.combinedAverage}%`}</td>
+                    <td className="px-3 py-3">
+                      <span className={`rounded-full px-2 py-1 text-xs font-semibold ${row.transferStatus === "Transferred" ? "bg-blue-50 text-blue-700" : row.transferStatus === "Pending" ? "bg-amber-50 text-amber-700" : row.transferStatus === "Rejected" ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-600"}`}>{row.transferStatus === "Transferred" ? "Enrolled" : row.transferStatus === "Pending" ? "In the queue" : row.transferStatus}</span>
+                      {row.transferStatus === "Transferred" && row.transferSchool ? <span className="mt-1 block text-xs text-slate-500">{row.transferSchool}{row.transferDate ? ` · ${formatDate(row.transferDate)}` : ""}</span> : row.transferStatus === "Rejected" && row.transferReason ? <span className="mt-1 block text-xs text-slate-500">{row.transferReason}</span> : null}
+                    </td>
+                    <td className="px-3 py-3"><Link className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700" to={`/school/alumni/${row.studentId}`}>View</Link></td>
+                  </tr>
+                </Fragment>
               );
             })}
           </tbody>
@@ -1789,6 +1784,8 @@ export function AlumniPage() {
 
 export function AlumniProfilePage() {
   const { studentId } = useParams();
+  const location = useLocation();
+  const isSuperAdminRoute = location.pathname.startsWith("/superadmin");
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState({
     firstName: "",
@@ -1988,7 +1985,43 @@ export function AlumniProfilePage() {
     }
   }
 
-  if (!profile) return <p className="text-slate-500 p-6">{error || "Loading student profile..."}</p>;
+  if (!profile) {
+    if (error) {
+      return (
+        <div className="mx-auto max-w-lg p-6 sm:p-10 text-center animate-in fade-in">
+          <div className="rounded-3xl border border-rose-200 bg-white p-8 shadow-sm">
+            <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-rose-50 text-rose-600">
+              <ShieldAlert className="h-7 w-7" />
+            </div>
+            <h3 className="text-base font-bold text-slate-900">Xogta lama heli karo ama fasax uma haysid</h3>
+            <p className="mt-2 text-xs sm:text-sm text-slate-500">{error}</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => loadAlumniProfile()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 transition cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Isku day mar kale (Retry)</span>
+              </button>
+              <Link
+                to={isSuperAdminRoute ? "/superadmin/dashboard?tab=alumni" : "/school/alumni"}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>Ku noqo Liiska Alumni</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="p-12 text-center">
+        <p className="text-sm font-semibold text-slate-500 animate-pulse">Loading alumni profile...</p>
+      </div>
+    );
+  }
 
   const journey = [...profile.history];
   if (profile.viewer === "source" && !profile.history.some((row) => !row.sameSchool) && profile.caseStatus !== "Still alumni" && profile.caseStatus !== "Continued here") {
@@ -2013,14 +2046,14 @@ export function AlumniProfilePage() {
       {/* Top Navigation & Feedback */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          to="/school/alumni"
+          to={isSuperAdminRoute ? "/superadmin/dashboard?tab=alumni" : "/school/alumni"}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-indigo-600 transition"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Alumni Registry</span>
+          <span>{isSuperAdminRoute ? "Ku noqo Liiska Alumni (Super Admin)" : "Back to Alumni Registry"}</span>
         </Link>
         <Link
-          to={`/school/students/${profile.studentId}`}
+          to={isSuperAdminRoute ? `/superadmin/dashboard?tab=alumni` : `/school/students/${profile.studentId}`}
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-indigo-600 transition"
         >
           <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
@@ -2210,11 +2243,10 @@ export function AlumniProfilePage() {
           <button
             key={key}
             type="button"
-            className={`border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition whitespace-nowrap cursor-pointer ${
-              tab === key
-                ? "border-indigo-600 text-indigo-700"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
+            className={`border-b-2 px-4 py-3 text-xs sm:text-sm font-bold transition whitespace-nowrap cursor-pointer ${tab === key
+              ? "border-indigo-600 text-indigo-700"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
             onClick={() => setTab(key)}
           >
             {label}
@@ -2523,13 +2555,13 @@ export function AlumniProfilePage() {
       )}
 
       {/* IMAGE VIEWER LIGHTBOX MODAL */}
-      <ImageViewerModal
-        isOpen={Boolean(viewImage)}
-        src={viewImage}
-        title={profile.name}
-        subtitle={profile.permanentId}
-        onClose={() => setViewImage(null)}
-      />
+      {viewImage && (
+        <ImageViewerModal
+          src={viewImage}
+          alt={profile.name}
+          onClose={() => setViewImage(null)}
+        />
+      )}
 
       {/* PASSWORD RESET / INVITE LINK DIALOG */}
       {inviteLink && (
@@ -2726,19 +2758,17 @@ export function AlumniProfilePage() {
                     <div
                       key={g.id}
                       onClick={() => setSelectedGuardianId(g.id)}
-                      className={`flex items-center justify-between p-2.5 rounded-lg border transition cursor-pointer text-xs ${
-                        selected
-                          ? "bg-indigo-50 border-indigo-400 font-bold text-indigo-950 shadow-2xs"
-                          : "bg-white border-slate-200 hover:bg-slate-50"
-                      }`}
+                      className={`flex items-center justify-between p-2.5 rounded-lg border transition cursor-pointer text-xs ${selected
+                        ? "bg-indigo-50 border-indigo-400 font-bold text-indigo-950 shadow-2xs"
+                        : "bg-white border-slate-200 hover:bg-slate-50"
+                        }`}
                     >
                       <div>
                         <p className="font-bold text-slate-900">{g.firstName} {g.lastName}</p>
                         <p className="text-[10px] text-slate-500 font-mono">{g.publicId} • {g.phone}</p>
                       </div>
-                      <span className={`h-4 w-4 rounded-full border-2 flex items-center justify-center ${
-                        selected ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300"
-                      }`}>
+                      <span className={`h-4 w-4 rounded-full border-2 flex items-center justify-center ${selected ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300"
+                        }`}>
                         {selected && <Check className="h-2.5 w-2.5" />}
                       </span>
                     </div>

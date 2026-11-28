@@ -90,6 +90,11 @@ export function EditablePositionCombobox({
       >
         <option value="">{placeholder}</option>
         {allowUnassigned && <option value="Not Assigned">Not Assigned</option>}
+        {!matched && value && value.trim() !== "Not Assigned" && (
+          <option value={value} disabled>
+            {value} (Legacy / Not Allowed — Please select below)
+          </option>
+        )}
         {standardPositions.map((pos) => (
           <option key={pos.id} value={pos.name}>
             {pos.name}

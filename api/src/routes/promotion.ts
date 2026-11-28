@@ -810,7 +810,11 @@ promotionRouter.get("/alumni/:studentId", async (req, res, next) => {
         })
         : Promise.resolve([]),
       prisma.studentDocument.findMany({
-        where: { studentId: student.id, schoolId: school.id, archivedAt: null },
+        where: {
+          studentId: student.id,
+          ...(isSuperAdmin ? {} : { schoolId: school.id }),
+          archivedAt: null,
+        },
         orderBy: { createdAt: "desc" },
         select: { id: true, kind: true, title: true, status: true, createdAt: true },
       }),
@@ -881,7 +885,7 @@ promotionRouter.get("/alumni/:studentId", async (req, res, next) => {
     res.json({
       studentId: student.id,
       permanentId: student.permanentId,
-      secondaryPermanentId: viewer === "source" ? null : student.secondaryPermanentId,
+      secondaryPermanentId: viewer === "source" && !isSuperAdmin ? null : student.secondaryPermanentId,
       viewer,
       caseStatus,
       continuation,
