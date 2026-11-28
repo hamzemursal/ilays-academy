@@ -281,8 +281,37 @@ studentsRouter.get("/students", async (req, res, next) => {
       })
       : [];
     const repeatedIntoYear = new Set(repeated.map((row) => `${row.studentId}:${row.toLevel ?? ""}`));
+
+    const pendingTransfers = students.length
+      ? await prisma.transferRequest.findMany({
+          where: {
+            studentId: { in: students.map((s) => s.id) },
+            fromSchoolId: school.id,
+            status: { in: ["PENDING", "WAITING_FOR_SECTION"] },
+          },
+        })
+      : [];
+    const destSchoolIds = [...new Set(pendingTransfers.map((t) => t.toSchoolId))];
+    const destSchools = destSchoolIds.length
+      ? await prisma.school.findMany({
+          where: { id: { in: destSchoolIds } },
+          select: { id: true, name: true, code: true },
+        })
+      : [];
+    const destSchoolMap = new Map(destSchools.map((s) => [s.id, s]));
+    const pendingTransferMap = new Map(
+      pendingTransfers.map((t) => [
+        t.studentId,
+        {
+          ...t,
+          toSchool: destSchoolMap.get(t.toSchoolId),
+        },
+      ])
+    );
+
     const rows = students.map((student) => {
       const enrollment = student.enrollments[0];
+      const pt = pendingTransferMap.get(student.id);
       const fees = enrollment?.fees ?? [];
       const feeTotal = fees.reduce((sum, fee) => sum + fee.amount, 0);
       const feePaid = fees.reduce((sum, fee) => sum + fee.paidAmount, 0);
@@ -327,6 +356,14 @@ studentsRouter.get("/students", async (req, res, next) => {
         feePaid,
         feeBalance,
         feeStatus: feeBalance <= 0 && feeTotal > 0 ? "PAID" : feePaid > 0 ? "PARTIAL" : fees.length ? "UNPAID" : "NONE",
+        pendingTransfer: pt
+          ? {
+              id: pt.id,
+              toSchoolName: pt.toSchool?.name || "Partner Campus",
+              toSchoolCode: pt.toSchool?.code || "",
+              status: pt.status,
+            }
+          : null,
       };
     });
     res.json({

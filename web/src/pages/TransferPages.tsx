@@ -46,6 +46,12 @@ type StudentRow = {
   section: string;
   year: string;
   rollNumber: number | null;
+  pendingTransfer?: {
+    id: string;
+    toSchoolName: string;
+    toSchoolCode: string;
+    status: string;
+  } | null;
 };
 
 type Placement = {
@@ -778,11 +784,20 @@ export function TransfersPage() {
     if (allSelected) {
       setSelectedEnrollmentIds([]);
     } else {
-      setSelectedEnrollmentIds(filteredStudents.map((s) => s.enrollmentId));
+      setSelectedEnrollmentIds(
+        filteredStudents
+          .filter((s) => !s.pendingTransfer)
+          .map((s) => s.enrollmentId)
+      );
     }
   }
 
   function toggleStudent(enrollmentId: string) {
+    const student = students.find((s) => s.enrollmentId === enrollmentId);
+    if (student?.pendingTransfer) {
+      setError(`Student ${student.name} already has an active pending transfer to ${student.pendingTransfer.toSchoolName}. Please wait for ${student.pendingTransfer.toSchoolName} to accept them.`);
+      return;
+    }
     setSelectedEnrollmentIds((prev) =>
       prev.includes(enrollmentId)
         ? prev.filter((id) => id !== enrollmentId)
@@ -1277,14 +1292,21 @@ export function TransfersPage() {
 
                         {/* BADGES */}
                         <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+                          {student.pendingTransfer ? (
+                            <span className="rounded-lg bg-amber-50 px-2.5 py-0.5 text-amber-800 border border-amber-200 font-bold flex items-center gap-1 text-[11px]">
+                              <Clock className="h-3 w-3 text-amber-600" />
+                              Pending to {student.pendingTransfer.toSchoolName}
+                            </span>
+                          ) : (
+                            <span className="rounded-lg bg-emerald-50 px-2 py-0.5 text-emerald-700 border border-emerald-100">
+                              {student.status}
+                            </span>
+                          )}
                           <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-slate-600">
                             {student.gender === "MALE" ? "Male" : "Female"}
                           </span>
                           <span className="rounded-lg bg-indigo-50 px-2 py-0.5 text-indigo-700 border border-indigo-100 font-bold">
                             Roll #{student.rollNumber ?? "—"}
-                          </span>
-                          <span className="rounded-lg bg-emerald-50 px-2 py-0.5 text-emerald-700 border border-emerald-100">
-                            {student.status}
                           </span>
                         </div>
 
@@ -1821,6 +1843,12 @@ export function TransfersPage() {
                             </div>
 
                             <div className="flex items-center gap-2 text-xs font-semibold">
+                              {student.pendingTransfer && (
+                                <span className="rounded-lg bg-amber-50 px-2 py-0.5 text-amber-800 border border-amber-200 font-bold flex items-center gap-1 text-[10px]">
+                                  <Clock className="h-2.5 w-2.5 text-amber-600" />
+                                  Pending ({student.pendingTransfer.toSchoolName})
+                                </span>
+                              )}
                               <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-slate-600">
                                 Sec {student.section}
                               </span>

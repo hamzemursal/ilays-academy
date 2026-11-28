@@ -1979,7 +1979,13 @@ resultsRouter.get("/result-sheets", requireAuth, requireRole("SCHOOL_ADMIN"), as
       return;
     }
     const rows = await prisma.subjectResult.findMany({
-      where: { examSubjectId: examSubject.id, enrollment: { sectionId } },
+      where: {
+        examSubjectId: examSubject.id,
+        enrollment: {
+          sectionId,
+          status: { not: "TRANSFERRED" },
+        },
+      },
       include: { enrollment: { include: { student: true } } },
       orderBy: { enrollment: { rollNumber: "asc" } },
     });
@@ -2213,7 +2219,13 @@ resultsRouter.get("/my-marks", requireAuth, requireRole("TEACHER"), async (req, 
       });
     }
     const rows = await prisma.subjectResult.findMany({
-      where: { examSubjectId: sheet.examSubject.id, enrollment: { sectionId: sheet.sectionId } },
+      where: {
+        examSubjectId: sheet.examSubject.id,
+        enrollment: {
+          sectionId: sheet.sectionId,
+          status: "ACTIVE",
+        },
+      },
       include: { enrollment: { include: { student: true } } },
       orderBy: { enrollment: { rollNumber: "asc" } },
     });
