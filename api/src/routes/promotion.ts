@@ -13,6 +13,12 @@ import { HttpError } from "../middleware/error.js";
 
 async function schoolOfAdmin(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId }, include: { school: true } });
+  if (user?.role === "SUPER_ADMIN") {
+    if (user.school?.isActive) return user.school;
+    const school = await prisma.school.findFirst({ where: { isActive: true }, orderBy: { createdAt: "asc" } });
+    if (!school) throw new HttpError(404, "No active school found.");
+    return school;
+  }
   if (!user?.school?.isActive) throw new HttpError(403, "You are not allowed to access this record.");
   return user.school;
 }
@@ -202,7 +208,7 @@ export const promotionRouter = Router();
 promotionRouter.use("/promotion-preview", requireAuth, requireRole("SCHOOL_ADMIN"));
 promotionRouter.use("/promotion", requireAuth, requireRole("SCHOOL_ADMIN"));
 promotionRouter.use("/promotions", requireAuth, requireRole("SCHOOL_ADMIN"));
-promotionRouter.use("/alumni", requireAuth, requireRole("SCHOOL_ADMIN"));
+promotionRouter.use("/alumni", requireAuth, requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"));
 
 promotionRouter.get("/promotion/options", async (req, res, next) => {
   try {
@@ -994,7 +1000,7 @@ promotionRouter.get("/alumni/:studentId", async (req, res, next) => {
   }
 });
 
-promotionRouter.get("/alumni-form-1-options", requireAuth, requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+promotionRouter.get("/alumni-form-1-options", requireAuth, requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"), async (req, res, next) => {
   try {
     const school = await schoolOfAdmin(req.authUser!.id);
     const schools = await prisma.school.findMany({
@@ -1020,6 +1026,7 @@ promotionRouter.get("/alumni-form-1-options", requireAuth, requireRole("SCHOOL_A
 
 promotionRouter.post("/alumni/:studentId/enroll-form-1", async (req, res, next) => {
   try {
+    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN";
     const school = await schoolOfAdmin(req.authUser!.id);
     const body = z.object({
       toSchoolId: z.string().min(1),
@@ -1028,12 +1035,21 @@ promotionRouter.post("/alumni/:studentId/enroll-form-1", async (req, res, next) 
     }).safeParse(req.body);
     if (!body.success) throw new HttpError(400, "Choose the school that should receive this student.");
     const destination = await prisma.school.findFirst({
-      where: { id: body.data.toSchoolId, organizationId: school.organizationId, isActive: true, type: { in: ["SECONDARY_ONLY", "PRIMARY_AND_SECONDARY"] } },
+      where: isSuperAdmin
+        ? { id: body.data.toSchoolId, isActive: true, type: { in: ["SECONDARY_ONLY", "PRIMARY_AND_SECONDARY"] } }
+        : { id: body.data.toSchoolId, organizationId: school.organizationId, isActive: true, type: { in: ["SECONDARY_ONLY", "PRIMARY_AND_SECONDARY"] } },
     });
     if (!destination) throw new HttpError(400, "Choose a school that has a secondary division.");
     const student = await prisma.student.findFirst({
-      where: { id: String(req.params.studentId), organizationId: school.organizationId, status: "ALUMNI" },
-      include: { alumniRecords: { where: { fromLevel: "CLASS_8", schoolId: school.id }, take: 1 } },
+      where: isSuperAdmin
+        ? { id: String(req.params.studentId), status: "ALUMNI" }
+        : { id: String(req.params.studentId), organizationId: school.organizationId, status: "ALUMNI" },
+      include: {
+        alumniRecords: {
+          where: { fromLevel: "CLASS_8", ...(isSuperAdmin ? {} : { schoolId: school.id }) },
+          take: 1,
+        },
+      },
     });
     if (!student?.alumniRecords.length) throw new HttpError(400, "Only a completed Class 8 student can be enrolled in Form 1 as a separate step.");
     let sectionId: string | null = null;
@@ -1055,7 +1071,12 @@ promotionRouter.post("/alumni/:studentId/enroll-form-1", async (req, res, next) 
       academicYearId = body.data.academicYearId;
     }
     const source = await prisma.enrollment.findFirst({
-      where: { studentId: student.id, schoolId: school.id, status: "ALUMNI", classGroup: { level: "CLASS_8" } },
+      where: {
+        studentId: student.id,
+        ...(isSuperAdmin ? {} : { schoolId: school.id }),
+        status: "ALUMNI",
+        classGroup: { level: "CLASS_8" },
+      },
     });
     if (!source) throw new HttpError(400, "The Class 8 enrollment was not found.");
     const active = await prisma.enrollment.findFirst({ where: { studentId: student.id, status: "ACTIVE" } });
@@ -1065,7 +1086,8 @@ promotionRouter.post("/alumni/:studentId/enroll-form-1", async (req, res, next) 
     });
     if (pending) throw new HttpError(409, "This student already has a transfer request waiting for the other school.");
 
-    if (destination.id === school.id && sectionId && academicYearId) {
+    const sourceSchoolId = source.schoolId;
+    if (destination.id === sourceSchoolId && sectionId && academicYearId) {
       const formSection = await prisma.section.findFirst({
         where: { id: sectionId },
         include: { classGroup: true },
@@ -1075,8 +1097,8 @@ promotionRouter.post("/alumni/:studentId/enroll-form-1", async (req, res, next) 
       const result = await prisma.$transaction(async (tx) => {
         const enrolled = await enrollClass8InForm1(tx, {
           student,
-          organizationId: school.organizationId,
-          destinationSchoolId: school.id,
+          organizationId: destination.organizationId,
+          destinationSchoolId: destination.id,
           academicYearId,
           section: { id: formSection.id, classGroupId: formSection.classGroupId },
         });
@@ -1084,8 +1106,8 @@ promotionRouter.post("/alumni/:studentId/enroll-form-1", async (req, res, next) 
         const reqRecord = await tx.transferRequest.create({
           data: {
             studentId: student.id,
-            fromSchoolId: school.id,
-            toSchoolId: school.id,
+            fromSchoolId: sourceSchoolId,
+            toSchoolId: destination.id,
             fromEnrollmentId: source.id,
             newEnrollmentId: enrolled.enrollment.id,
             toAcademicYearId: academicYearId,
@@ -1102,12 +1124,12 @@ promotionRouter.post("/alumni/:studentId/enroll-form-1", async (req, res, next) 
       });
 
       await writeAudit({
-        schoolId: school.id,
+        schoolId: destination.id,
         actorUserId: req.authUser!.id,
         action: "ALUMNI_FORM_1_ENROLLED",
         entityType: "Enrollment",
         entityId: result.enrolled.enrollment.id,
-        summary: `Enrolled Class 8 graduate ${student.permanentId} into Form 1 Section ${formSection.name} at ${school.name}. Assigned secondary ID ${result.enrolled.secondaryPermanentId}.`,
+        summary: `Enrolled Class 8 graduate ${student.permanentId} into Form 1 Section ${formSection.name} at ${destination.name}. Assigned secondary ID ${result.enrolled.secondaryPermanentId}.`,
       });
 
       res.status(201).json({
@@ -1123,7 +1145,7 @@ promotionRouter.post("/alumni/:studentId/enroll-form-1", async (req, res, next) 
     const request = await prisma.transferRequest.create({
       data: {
         studentId: student.id,
-        fromSchoolId: school.id,
+        fromSchoolId: sourceSchoolId,
         toSchoolId: destination.id,
         fromEnrollmentId: source.id,
         toAcademicYearId: academicYearId,
