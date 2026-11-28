@@ -2557,8 +2557,9 @@ export function AlumniProfilePage() {
       {/* IMAGE VIEWER LIGHTBOX MODAL */}
       {viewImage && (
         <ImageViewerModal
+          isOpen={Boolean(viewImage)}
           src={viewImage}
-          alt={profile.name}
+          title={profile.name}
           onClose={() => setViewImage(null)}
         />
       )}

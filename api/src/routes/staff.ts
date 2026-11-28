@@ -542,19 +542,38 @@ staffRouter.get("/staff/:id", async (req, res, next) => {
   try {
     const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN" || Boolean((req.authUser as any)?.actingFromSuperAdmin);
     const school = await schoolOfAdmin(req.authUser!.id);
-    const row = await prisma.staffMember.findFirst({
-      where: {
-        id: String(req.params.id),
-        organizationId: school.organizationId,
-        ...(isSuperAdmin
-          ? {}
-          : {
+    const targetId = String(req.params.id);
+
+    // 1. Try finding StaffMember directly by id, publicId, employeeId, or userId
+    let row = await prisma.staffMember.findFirst({
+      where: isSuperAdmin
+        ? {
             OR: [
-              { schoolId: school.id },
-              { employments: { some: { schoolId: school.id } } },
+              { id: targetId },
+              { publicId: targetId },
+              { employeeId: targetId },
+              { userId: targetId },
             ],
-          }),
-      },
+          }
+        : {
+            organizationId: school.organizationId,
+            AND: [
+              {
+                OR: [
+                  { id: targetId },
+                  { publicId: targetId },
+                  { employeeId: targetId },
+                  { userId: targetId },
+                ],
+              },
+              {
+                OR: [
+                  { schoolId: school.id },
+                  { employments: { some: { schoolId: school.id } } },
+                ],
+              },
+            ],
+          },
       include: {
         employee: { select: { employeeCode: true } },
         user: { select: { firstName: true, lastName: true, email: true, status: true, role: true, passwordHash: true, photoUrl: true } },
@@ -568,6 +587,65 @@ staffRouter.get("/staff/:id", async (req, res, next) => {
         },
       },
     });
+
+    // 2. If not found, check if targetId belongs to an Employee, Teacher, or SchoolAdmin and provide intelligent redirect
+    if (!row) {
+      // Check if targetId is an Employee
+      const emp = await prisma.employee.findFirst({
+        where: {
+          OR: [{ id: targetId }, { employeeCode: targetId }],
+        },
+        include: {
+          staffMembers: {
+            include: {
+              employee: { select: { employeeCode: true } },
+              user: { select: { firstName: true, lastName: true, email: true, status: true, role: true, passwordHash: true, photoUrl: true } },
+              school: { select: { id: true, name: true, code: true } },
+              employments: {
+                include: {
+                  school: { select: { id: true, name: true, code: true } },
+                  position: { include: { category: true } },
+                },
+                orderBy: { createdAt: "asc" },
+              },
+            },
+          },
+          teachers: { select: { id: true } },
+          schoolAdmins: { select: { id: true } },
+        },
+      });
+
+      if (emp?.staffMembers?.[0]) {
+        row = emp.staffMembers[0];
+      } else if (emp?.teachers?.[0]) {
+        res.json({ redirectUrl: `/school/teachers/${emp.teachers[0].id}`, isTeacher: true });
+        return;
+      } else if (emp?.schoolAdmins?.[0]) {
+        res.json({ redirectUrl: `/superadmin/admins/${emp.schoolAdmins[0].id}`, isAdmin: true });
+        return;
+      } else {
+        // Check if targetId belongs directly to a Teacher
+        const teacher = await prisma.teacher.findFirst({
+          where: { OR: [{ id: targetId }, { publicId: targetId }, { userId: targetId }] },
+          select: { id: true },
+        });
+        if (teacher) {
+          res.json({ redirectUrl: `/school/teachers/${teacher.id}`, isTeacher: true });
+          return;
+        }
+
+        // Check if targetId belongs directly to a School Admin
+        const admin = await prisma.schoolAdmin.findFirst({
+          where: { OR: [{ id: targetId }, { publicId: targetId }, { userId: targetId }] },
+          select: { id: true },
+        });
+        if (admin) {
+          res.json({ redirectUrl: `/superadmin/admins/${admin.id}`, isAdmin: true });
+          return;
+        }
+      }
+    }
+
     if (!row) throw new HttpError(404, "Staff member was not found.");
 
     // Determine primary/relevant employment
@@ -705,22 +783,28 @@ staffRouter.patch("/staff/:id", async (req, res, next) => {
     const body = staffUpdateSchema.safeParse(req.body);
     if (!body.success) throw new HttpError(400, "Enter valid staff details.");
 
+    const targetId = String(req.params.id);
     const row = await prisma.staffMember.findFirst({
-      where: {
-        id: String(req.params.id),
-        organizationId: school.organizationId,
-        ...(isSuperAdmin
-          ? {}
-          : {
+      where: isSuperAdmin
+        ? {
+            OR: [
+              { id: targetId },
+              { publicId: targetId },
+              { employeeId: targetId },
+              { userId: targetId },
+            ],
+          }
+        : {
+            id: targetId,
+            organizationId: school.organizationId,
             OR: [
               { schoolId: school.id },
               { employments: { some: { schoolId: school.id } } },
             ],
-          }),
-      },
+          },
       include: {
         employments: {
-          where: { schoolId: school.id },
+          where: isSuperAdmin ? undefined : { schoolId: school.id },
           include: { position: true },
         },
       },

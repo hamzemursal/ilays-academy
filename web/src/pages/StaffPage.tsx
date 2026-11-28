@@ -1335,47 +1335,62 @@ export function StaffProfilePage() {
   const [descExpanded, setDescExpanded] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
 
-  async function load() {
+    async function load() {
     if (!staffId) return;
     setLoading(true);
     try {
       const [data, cats] = await Promise.all([
-        api<StaffProfile>(`/api/v1/staff/${staffId}`),
+        api<StaffProfile | { redirectUrl: string }>(`/api/v1/staff/${staffId}`),
         api<StaffCategory[]>("/api/v1/staff-categories"),
       ]);
-      setProfile(data);
+
+      if ("redirectUrl" in data && data.redirectUrl) {
+        navigate(data.redirectUrl, { replace: true });
+        return;
+      }
+
+      const staffData = data as StaffProfile;
+      setProfile(staffData);
       setCategories(cats);
       setEditForm({
-        firstName: data.firstName,
-        lastName: data.lastName,
-        phone: data.phone,
-        email: data.email || "",
-        positionId: data.positionId || "",
-        designation: data.designation,
-        description: data.description || "",
-        joinedAt: data.joinedAt ? data.joinedAt.slice(0, 10) : "",
-        dateOfBirth: data.dateOfBirth ? data.dateOfBirth.slice(0, 10) : "",
-        gender: data.gender || "",
-        address: data.address || "",
+        firstName: staffData.firstName,
+        lastName: staffData.lastName,
+        phone: staffData.phone,
+        email: staffData.email || "",
+        positionId: staffData.positionId || "",
+        designation: staffData.designation,
+        description: staffData.description || "",
+        joinedAt: staffData.joinedAt ? staffData.joinedAt.slice(0, 10) : "",
+        dateOfBirth: staffData.dateOfBirth ? staffData.dateOfBirth.slice(0, 10) : "",
+        gender: staffData.gender || "",
+        address: staffData.address || "",
       });
 
-      if (data.currentSalary) {
+      if (staffData.currentSalary) {
         setSalaryForm({
-          baseSalary: String(data.currentSalary.baseSalary),
-          currency: data.currentSalary.currency || "USD",
-          payFrequency: data.currentSalary.payFrequency || "MONTHLY",
-          startDate: data.currentSalary.startDate ? data.currentSalary.startDate.slice(0, 10) : new Date().toISOString().slice(0, 10),
+          baseSalary: String(staffData.currentSalary.baseSalary),
+          currency: staffData.currentSalary.currency || "USD",
+          payFrequency: staffData.currentSalary.payFrequency || "MONTHLY",
+          startDate: staffData.currentSalary.startDate ? staffData.currentSalary.startDate.slice(0, 10) : new Date().toISOString().slice(0, 10),
           endDate: "",
-          notes: data.currentSalary.notes || "",
-          schoolId: data.school?.id || "",
+          notes: staffData.currentSalary.notes || "",
+          schoolId: staffData.school?.id || "",
         });
       } else {
         setSalaryForm((prev) => ({
           ...prev,
-          schoolId: data.school?.id || "",
+          schoolId: staffData.school?.id || "",
         }));
       }
     } catch (caught) {
+      // Check if this ID belongs to a Teacher
+      try {
+        const teacherCheck = await api<{ id: string }>(`/api/v1/teachers/${staffId}`);
+        if (teacherCheck?.id) {
+          navigate(`/school/teachers/${teacherCheck.id}`, { replace: true });
+          return;
+        }
+      } catch {}
       setError(caught instanceof Error ? caught.message : "Could not load staff profile.");
     } finally {
       setLoading(false);
@@ -1663,7 +1678,37 @@ export function StaffProfilePage() {
   }
 
   if (loading) return <div className="py-12 text-center text-sm text-slate-400">Loading staff profile...</div>;
-  if (!profile) return <div className="py-12 text-center text-sm text-rose-500">Staff member not found.</div>;
+  if (!profile) {
+    return (
+      <div className="mx-auto max-w-lg p-6 sm:p-10 text-center animate-in fade-in">
+        <div className="rounded-3xl border border-rose-200 bg-white p-8 shadow-sm">
+          <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-rose-50 text-rose-600">
+            <AlertCircle className="h-7 w-7" />
+          </div>
+          <h3 className="text-base font-bold text-slate-900">Shaqaalahan lama helin (Staff member not found)</h3>
+          <p className="mt-2 text-xs sm:text-sm text-slate-500">
+            {error || "Xogta shaqaalahan lagama helin diiwaanka nidaamka ama waa la tirtiray."}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => load()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 transition cursor-pointer"
+            >
+              <span>Isku day mar kale (Retry)</span>
+            </button>
+            <Link
+              to={isSuperAdmin ? "/superadmin/dashboard?tab=staff" : "/school/staff"}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Ku noqo Liiska Shaqaalaha</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
