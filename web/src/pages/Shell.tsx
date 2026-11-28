@@ -985,35 +985,33 @@ export function Shell({
         <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-[#f8fafc] custom-scrollbar">
           <div className="w-full max-w-[1920px] mx-auto p-3 sm:p-5 lg:p-6 min-h-full flex flex-col justify-between">
             <div>
-              {/* Persistent Prominent Super Admin In-Branch Mode Banner (Always visible in branch) */}
+              {/* Compact & Clean Super Admin In-Branch Mode Indicator */}
               {user.actingFromSuperAdmin && user.school && (
-                <div className="mb-5 overflow-hidden rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 p-4 text-white shadow-md animate-in fade-in duration-200">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="grid h-12 w-12 place-items-center rounded-2xl bg-white/20 text-white shadow-inner backdrop-blur-xs shrink-0">
-                        <Building2 className="h-6 w-6 text-white" />
+                <div className="mb-3.5 overflow-hidden rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 shadow-2xs animate-in fade-in duration-150">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-600 shrink-0 border border-blue-100">
+                        <Building2 className="h-3.5 w-3.5" />
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/25 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-2xs">
-                            <span className="relative flex h-2 w-2">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                              <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
-                            </span>
-                            Super Admin • Laanta Firfircoon (Active Branch)
+                      <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-200/60">
+                          <span className="relative flex h-1.5 w-1.5">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-blue-600"></span>
                           </span>
-                          <span className="text-xs font-semibold text-amber-100 hidden sm:inline">
-                            Waxaad hadda ku dhex jirtaa maaraynta laantan
-                          </span>
-                        </div>
-                        <h2 className="mt-1 text-lg sm:text-xl font-black tracking-tight text-white drop-shadow-xs truncate">
+                          Active Branch
+                        </span>
+                        <span className="text-xs font-bold text-slate-900 truncate">
                           {formatBranch(user.school.name, user.organizationName).fullTitleSomali || user.school.name}
                           {user.school.code ? (
-                            <span className="ml-2 text-sm font-bold text-amber-200 font-mono">
+                            <span className="ml-1.5 text-[11px] font-semibold text-slate-500 font-mono">
                               [{user.school.code}]
                             </span>
                           ) : null}
-                        </h2>
+                        </span>
+                        <span className="text-[11px] text-slate-400 hidden lg:inline">
+                          · Waxaad ku dhex jirtaa maaraynta laantan
+                        </span>
                       </div>
                     </div>
 
@@ -1021,10 +1019,10 @@ export function Shell({
                       <button
                         type="button"
                         onClick={onExitSchool}
-                        className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-900 shadow-md hover:bg-amber-50 active:scale-95 transition cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition cursor-pointer shrink-0"
                       >
-                        <ArrowLeft className="h-4 w-4 text-amber-600" />
-                        <span>Ka bax laantan (Back to Super Admin)</span>
+                        <ArrowLeft className="h-3.5 w-3.5 text-slate-500" />
+                        <span>Ka bax laantan</span>
                       </button>
                     ) : null}
                   </div>
