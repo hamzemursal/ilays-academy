@@ -765,7 +765,7 @@ export function Shell({
                             {user.school.code ? `[${user.school.code}]` : "Branch Context"}
                           </span>
                         </div>
-                        <div className="truncate text-xs font-black text-slate-900 max-w-[130px] sm:max-w-[220px]" title={formatBranch(user.school.name, user.organizationName).fullTitleSomali}>
+                        <div className="truncate text-xs font-black text-slate-900 max-w-[130px] sm:max-w-[220px]" title={formatBranch(user.school.name, user.organizationName).fullTitle}>
                           {formatBranch(user.school.name, user.organizationName).branchName || user.school.name}
                         </div>
                       </div>
@@ -775,10 +775,10 @@ export function Shell({
                         type="button"
                         onClick={onExitSchool}
                         className="flex items-center gap-1 rounded-xl bg-slate-900 hover:bg-slate-800 px-2.5 py-1.5 text-xs font-bold text-white shadow-xs transition active:scale-95 cursor-pointer shrink-0"
-                        title="Ka bax laantan kuna noqo Super Admin guud"
+                        title="Exit branch view and return to Super Admin"
                       >
                         <ArrowLeft className="h-3.5 w-3.5 text-amber-400" />
-                        <span className="hidden md:inline">Ka bax (Exit)</span>
+                        <span className="hidden md:inline">Exit Branch</span>
                       </button>
                     )}
                   </div>
@@ -1002,7 +1002,7 @@ export function Shell({
                           Active Branch
                         </span>
                         <span className="text-xs font-bold text-slate-900 truncate">
-                          {formatBranch(user.school.name, user.organizationName).fullTitleSomali || user.school.name}
+                          {formatBranch(user.school.name, user.organizationName).fullTitle || user.school.name}
                           {user.school.code ? (
                             <span className="ml-1.5 text-[11px] font-semibold text-slate-500 font-mono">
                               [{user.school.code}]
@@ -1010,7 +1010,7 @@ export function Shell({
                           ) : null}
                         </span>
                         <span className="text-[11px] text-slate-400 hidden lg:inline">
-                          · Waxaad ku dhex jirtaa maaraynta laantan
+                          · You are currently managing this branch
                         </span>
                       </div>
                     </div>
@@ -1022,7 +1022,7 @@ export function Shell({
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition cursor-pointer shrink-0"
                       >
                         <ArrowLeft className="h-3.5 w-3.5 text-slate-500" />
-                        <span>Ka bax laantan</span>
+                        <span>Exit Branch</span>
                       </button>
                     ) : null}
                   </div>
