@@ -19,43 +19,86 @@ dashboardRouter.get("/about-institution", requireAuth, async (req, res, next) =>
 });
 
 dashboardRouter.get("/summary", requireAuth, requireRole("SUPER_ADMIN"), async (_req, res) => {
+  type SummaryScalars = {
+    organizations: number;
+    schools: number;
+    users: number;
+    students: number;
+    maleStudents: number;
+    femaleStudents: number;
+    teachers: number;
+    staff: number;
+    activeEnrollments: number;
+    parents: number;
+    paymentsAmount: number;
+    pendingTransfers: number;
+    totalSchoolAdmins: number;
+    assignedSchoolAdmins: number;
+    totalEmployees: number;
+  };
+
+  // Phase 1A: Consolidated 15 scalar count & sum queries into 1 raw SQL query.
+  // Preserves graduateRows and feeTotals as relational queries.
   const [
-    organizations,
-    schools,
-    users,
-    students,
-    maleStudents,
-    femaleStudents,
-    teachers,
-    staff,
-    activeEnrollments,
-    parents,
+    scalarRows,
     graduateRows,
-    payments,
     feeTotals,
-    pendingTransfers,
-    totalSchoolAdmins,
-    assignedSchoolAdmins,
-    totalEmployees,
   ] = await Promise.all([
-    prisma.organization.count(),
-    prisma.school.count(),
-    prisma.user.count(),
-    prisma.student.count(),
-    prisma.student.count({ where: { gender: "MALE" } }),
-    prisma.student.count({ where: { gender: "FEMALE" } }),
-    prisma.teacher.count(),
-    prisma.staffMember.count({ where: { isActive: true } }),
-    prisma.enrollment.count({ where: { status: "ACTIVE" } }),
-    prisma.guardian.count(),
+    prisma.$queryRaw<SummaryScalars[]>`
+      SELECT
+        (SELECT COUNT(*)::int FROM "Organization") AS "organizations",
+        (SELECT COUNT(*)::int FROM "School") AS "schools",
+        (SELECT COUNT(*)::int FROM "User") AS "users",
+        (SELECT COUNT(*)::int FROM "Student") AS "students",
+        (SELECT COUNT(*)::int FROM "Student" WHERE "gender"::text = 'MALE') AS "maleStudents",
+        (SELECT COUNT(*)::int FROM "Student" WHERE "gender"::text = 'FEMALE') AS "femaleStudents",
+        (SELECT COUNT(*)::int FROM "Teacher") AS "teachers",
+        (SELECT COUNT(*)::int FROM "StaffMember" WHERE "isActive" = true) AS "staff",
+        (SELECT COUNT(*)::int FROM "Enrollment" WHERE "status"::text = 'ACTIVE') AS "activeEnrollments",
+        (SELECT COUNT(*)::int FROM "Guardian") AS "parents",
+        (SELECT COALESCE(SUM("amount"), 0)::int FROM "Payment" WHERE "voidedAt" IS NULL) AS "paymentsAmount",
+        (SELECT COUNT(*)::int FROM "TransferRequest" WHERE "status"::text IN ('PENDING', 'WAITING_FOR_SECTION')) AS "pendingTransfers",
+        (SELECT COUNT(*)::int FROM "SchoolAdmin") AS "totalSchoolAdmins",
+        (SELECT COUNT(*)::int FROM "AdminSchool" WHERE "status"::text = 'ACTIVE') AS "assignedSchoolAdmins",
+        (SELECT COUNT(*)::int FROM "Employee") AS "totalEmployees"
+    `,
     prisma.alumniRecord.findMany({ select: { schoolId: true, studentId: true }, distinct: ["schoolId", "studentId"] }),
-    prisma.payment.aggregate({ where: { voidedAt: null }, _sum: { amount: true } }),
     prisma.studentFee.groupBy({ by: ["schoolId"], _sum: { amount: true, paidAmount: true } }),
-    prisma.transferRequest.count({ where: { status: { in: ["PENDING", "WAITING_FOR_SECTION"] } } }),
-    prisma.schoolAdmin.count(),
-    prisma.adminSchool.count({ where: { status: "ACTIVE" } }),
-    prisma.employee.count(),
   ]);
+
+  const scalars = scalarRows[0] ?? {
+    organizations: 0,
+    schools: 0,
+    users: 0,
+    students: 0,
+    maleStudents: 0,
+    femaleStudents: 0,
+    teachers: 0,
+    staff: 0,
+    activeEnrollments: 0,
+    parents: 0,
+    paymentsAmount: 0,
+    pendingTransfers: 0,
+    totalSchoolAdmins: 0,
+    assignedSchoolAdmins: 0,
+    totalEmployees: 0,
+  };
+
+  const organizations = Number(scalars.organizations);
+  const schools = Number(scalars.schools);
+  const users = Number(scalars.users);
+  const students = Number(scalars.students);
+  const maleStudents = Number(scalars.maleStudents);
+  const femaleStudents = Number(scalars.femaleStudents);
+  const teachers = Number(scalars.teachers);
+  const staff = Number(scalars.staff);
+  const activeEnrollments = Number(scalars.activeEnrollments);
+  const parents = Number(scalars.parents);
+  const pendingTransfers = Number(scalars.pendingTransfers);
+  const totalSchoolAdmins = Number(scalars.totalSchoolAdmins);
+  const assignedSchoolAdmins = Number(scalars.assignedSchoolAdmins);
+  const totalEmployees = Number(scalars.totalEmployees);
+  const feesCollected = Number(scalars.paymentsAmount);
 
   const [schoolList, schoolRoles, activeAdminSchools] = await Promise.all([
     prisma.school.findMany({
@@ -147,7 +190,7 @@ dashboardRouter.get("/summary", requireAuth, requireRole("SUPER_ADMIN"), async (
     graduates: new Set(graduateRows.map((row) => row.studentId)).size,
     activeEnrollments,
     pendingTransfers,
-    feesCollected: payments._sum.amount ?? 0,
+    feesCollected,
     feesOutstanding,
     schoolList: schoolList.map((school) => {
       const activeAdmin = adminBySchool.get(school.id);
@@ -173,16 +216,16 @@ dashboardRouter.get("/summary", requireAuth, requireRole("SUPER_ADMIN"), async (
         feesOutstanding: feesBySchool.get(school.id)?.outstanding ?? 0,
         admin: activeAdmin
           ? {
-              id: activeAdmin.admin.id,
-              publicId: activeAdmin.admin.publicId,
-              userId: activeAdmin.admin.user.id,
-              firstName: activeAdmin.admin.user.firstName,
-              lastName: activeAdmin.admin.user.lastName,
-              name: `${activeAdmin.admin.user.firstName} ${activeAdmin.admin.user.lastName}`.trim(),
-              email: activeAdmin.admin.user.email,
-              phone: activeAdmin.admin.user.phone || activeAdmin.admin.employee?.phone || "",
-              photoUrl: activeAdmin.admin.user.photoUrl || activeAdmin.admin.employee?.photoUrl || null,
-            }
+            id: activeAdmin.admin.id,
+            publicId: activeAdmin.admin.publicId,
+            userId: activeAdmin.admin.user.id,
+            firstName: activeAdmin.admin.user.firstName,
+            lastName: activeAdmin.admin.user.lastName,
+            name: `${activeAdmin.admin.user.firstName} ${activeAdmin.admin.user.lastName}`.trim(),
+            email: activeAdmin.admin.user.email,
+            phone: activeAdmin.admin.user.phone || activeAdmin.admin.employee?.phone || "",
+            photoUrl: activeAdmin.admin.user.photoUrl || activeAdmin.admin.employee?.photoUrl || null,
+          }
           : null,
       };
     }),
