@@ -30,10 +30,11 @@ import { branchAssignmentRouter } from "./routes/branchAssignments.js";
 import { visitorsRouter } from "./routes/visitors.js";
 import { employeeSchedulesRouter } from "./routes/employeeSchedules.js";
 import { employeeOperationsRouter } from "./routes/employeeOperations.js";
-import { createRateLimiter } from "./middleware/rateLimit.js";
+import { createIpVolumeLimiter, createAccountAuthLimiter } from "./middleware/rateLimit.js";
 
 export function createApp() {
   const app = express();
+  app.set("trust proxy", 1);
   app.disable("x-powered-by");
 
   // Production security headers
@@ -55,20 +56,37 @@ export function createApp() {
       allowedHeaders: ["Content-Type", "X-Session-Key"],
     }),
   );
+  // Phase 1B: Tier 1 – IP Request Volume Limiter (Pre-Body-Parsing)
+  // Evaluated BEFORE express.json() to protect JSON parsing from volumetric request flooding.
+  // Provisional baseline: 300 requests / 15 minutes (subject to staging telemetry calibration)
+  const authIpLimiter = createIpVolumeLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 300,
+  });
+  app.use("/api/v1/auth/login", authIpLimiter);
+  app.use("/api/v1/auth/set-password", authIpLimiter);
+
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
   app.get("/api/v1/health", (_req, res) => {
     res.json({ ok: true });
   });
 
-  // Rate limit authentication attempts
-  const authLimiter = createRateLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: 20,
-    message: "Too many authentication attempts. Please try again later.",
+  // Phase 1B: Tier 2 – Targeted Failed Authentication Limiter (Post-Body-Parsing)
+  // Evaluated AFTER express.json() so req.body.email is safely parsed.
+  // Uses dedicated endpoint namespaces to prevent cross-route interference.
+  const loginAccountLimiter = createAccountAuthLimiter({
+    endpointName: "login",
+    authWindowMs: 15 * 60 * 1000,
+    authMax: 10,
   });
-  app.use("/api/v1/auth/login", authLimiter);
-  app.use("/api/v1/auth/set-password", authLimiter);
+  const setPasswordAccountLimiter = createAccountAuthLimiter({
+    endpointName: "set-password",
+    authWindowMs: 15 * 60 * 1000,
+    authMax: 10,
+  });
+  app.use("/api/v1/auth/login", loginAccountLimiter);
+  app.use("/api/v1/auth/set-password", setPasswordAccountLimiter);
 
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/dashboard", dashboardRouter);
