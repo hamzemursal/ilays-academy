@@ -353,17 +353,17 @@ export function StudentAttendancePage() {
       ) : null}
 
       {/* 1. Student Hero Profile Card */}
-      <article className="flex flex-col gap-4 rounded-3xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm xl:flex-row xl:items-center">
-        <div className="flex min-w-0 flex-1 items-start sm:items-center gap-4">
+      <article className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-gradient-to-r from-white via-white to-blue-50/30 p-3 sm:p-4 shadow-2xs xl:flex-row xl:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <div className="relative group shrink-0">
             {data?.student?.photoUrl ? (
               <img
                 src={data.student.photoUrl}
                 alt={data.student.name}
-                className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl object-cover ring-2 ring-blue-100 shadow-sm"
+                className="h-12 w-12 sm:h-14 sm:w-14 rounded-xl object-cover ring-2 ring-blue-100 shadow-2xs"
               />
             ) : (
-              <div className="grid h-16 w-16 sm:h-20 sm:w-20 place-items-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-black text-lg sm:text-xl shadow-sm ring-2 ring-blue-100">
+              <div className="grid h-12 w-12 sm:h-14 sm:w-14 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-extrabold text-base sm:text-lg shadow-2xs ring-2 ring-blue-100">
                 {(data?.student?.name || "A").slice(0, 2).toUpperCase()}
               </div>
             )}
@@ -371,102 +371,104 @@ export function StudentAttendancePage() {
 
           <div className="min-w-0 flex-1">
             {/* Line 1: Student Name and Status Badge */}
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-950 tracking-tight truncate">
                 {data?.student?.name || "Arday"}
               </h2>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 ACTIVE
               </span>
+              {data?.student?.permanentId ? (
+                <span className="inline-flex items-center gap-1 rounded-md bg-blue-50/90 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-700 ring-1 ring-blue-200/80">
+                  <Hash className="h-2.5 w-2.5 text-blue-500" />
+                  {data.student.permanentId}
+                </span>
+              ) : null}
             </div>
 
-            {/* Line 2: Student ID on its own line */}
-            <div className="mt-1.5">
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50/80 px-2.5 py-0.5 font-mono text-xs font-bold text-blue-700 ring-1 ring-blue-200 shadow-2xs">
-                <Hash className="h-3.5 w-3.5 text-blue-500" />
-                Student ID: {data?.student?.permanentId || "—"}
-              </span>
-            </div>
-
-            {/* Line 3: Date of birth, gender, NIRA */}
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm">
-              <span className="inline-flex items-center gap-1.5 font-bold text-slate-700">
-                <CalendarIcon className="h-4 w-4 text-slate-400" />
+            {/* Line 2: Date of birth, gender, NIRA */}
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs">
+              <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                <CalendarIcon className="h-3.5 w-3.5 text-blue-500" />
                 {formatBirth(data?.student?.dateOfBirth)}
               </span>
-              <span className="inline-flex items-center gap-1.5 font-bold text-violet-700">
-                <UserRound className="h-4 w-4 text-violet-400" />
+              <span className="inline-flex items-center gap-1 font-semibold text-violet-700">
+                <UserRound className="h-3.5 w-3.5 text-violet-500" />
                 {genderLabel(data?.student?.gender)}
               </span>
-              <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
-                <IdCard className="h-4 w-4 text-slate-500" />
+              <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                <IdCard className="h-3.5 w-3.5 text-emerald-600" />
                 NIRA: {data?.student?.nationalId || "—"}
               </span>
             </div>
 
-            {/* Line 4: Current School, Class, Section, and Roll */}
-            <p className="mt-2 flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-700">
-              <GraduationCap className="h-4 w-4 text-blue-600 shrink-0" />
-              <span>
-                {formatBranch(data?.year?.school).fullTitleSomali} · {data?.year?.level || "Form 1"} — Section{" "}
+            {/* Line 3: Current School, Class, Section, and Roll */}
+            <p className="mt-1 flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-slate-600 truncate">
+              <GraduationCap className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+              <span className="truncate">
+                {formatBranch(data?.year?.school).fullTitleSomali} · {data?.year?.level || "Form 1"} — Sec{" "}
                 {data?.year?.section || "A"} · Roll #{data?.year?.rollNumber ?? 1}
               </span>
             </p>
           </div>
         </div>
 
-        {/* Right 3 KPI Info Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 lg:max-w-xl">
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3 sm:p-3.5 flex flex-col justify-between shadow-2xs" title={formatBranch(data?.year?.school).fullTitleSomali}>
-            <div className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
-              <School className="h-4 w-4" />
+        {/* Right 3 Compact KPI Info Cards */}
+        <div className="grid grid-cols-1 xs:grid-cols-3 sm:grid-cols-3 gap-2 flex-1 xl:max-w-lg">
+          <div className="rounded-xl border border-blue-100/90 bg-blue-50/40 p-2.5 flex items-center gap-2.5 shadow-2xs" title={formatBranch(data?.year?.school).fullTitleSomali}>
+            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-blue-600 text-white shadow-2xs">
+              <School className="h-3.5 w-3.5" />
             </div>
-            <p className="mt-2 text-[11px] font-semibold text-slate-500">Current school</p>
-            <div>
-              <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight">
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold text-blue-700/80">Current school</p>
+              <p className="text-xs font-extrabold text-slate-900 truncate">
                 {formatBranch(data?.year?.school).branchNameSomali}
               </p>
-              <p className="text-[10px] font-medium text-slate-500">
+              <p className="text-[10px] font-medium text-slate-500 truncate">
                 {formatBranch(data?.year?.school).institution}
               </p>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3 sm:p-3.5 flex flex-col justify-between shadow-2xs">
-            <div className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
-              <BookOpen className="h-4 w-4" />
+          <div className="rounded-xl border border-indigo-100/90 bg-indigo-50/40 p-2.5 flex items-center gap-2.5 shadow-2xs">
+            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-indigo-600 text-white shadow-2xs">
+              <BookOpen className="h-3.5 w-3.5" />
             </div>
-            <p className="mt-2 text-[11px] font-semibold text-slate-500">Current class</p>
-            <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight">
-              {data?.year?.level || "Form 1"} · Section {data?.year?.section || "A"}
-            </p>
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold text-indigo-700/80">Current class</p>
+              <p className="text-xs font-extrabold text-slate-900 truncate">
+                {data?.year?.level || "Form 1"} · Sec {data?.year?.section || "A"}
+              </p>
+            </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3 sm:p-3.5 flex flex-col justify-between shadow-2xs">
-            <div className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
-              <CalendarIcon className="h-4 w-4" />
+          <div className="rounded-xl border border-sky-100/90 bg-sky-50/40 p-2.5 flex items-center gap-2.5 shadow-2xs">
+            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-sky-600 text-white shadow-2xs">
+              <CalendarIcon className="h-3.5 w-3.5" />
             </div>
-            <p className="mt-2 text-[11px] font-semibold text-slate-500">Academic year</p>
-            <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight">
-              {data?.year?.name || "2023-2024"}
-            </p>
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold text-sky-700/80">Academic year</p>
+              <p className="text-xs font-extrabold text-slate-900 truncate">
+                {data?.year?.name || "2023-2024"}
+              </p>
+            </div>
           </div>
         </div>
       </article>
 
       {/* 2. Section: Soo-koobidda Joogitaanka (Attendance Summary Section) */}
-      <section className="space-y-3.5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200/80 pb-3">
-          <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
-              <BarChart3 className="h-4 w-4" />
+      <section className="space-y-2.5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200/80 pb-2.5">
+          <div className="flex items-center gap-2">
+            <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue-600 text-white shadow-2xs">
+              <BarChart3 className="h-3.5 w-3.5" />
             </span>
             <div>
-              <h2 className="text-sm sm:text-base font-bold text-slate-900">
+              <h2 className="text-xs sm:text-sm font-bold text-slate-900">
                 Soo-koobidda Joogitaanka
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[10px] sm:text-[11px] text-slate-500">
                 Xog kooban oo ku saabsan joogitaankaaga bisha la doortay.
               </p>
             </div>
@@ -478,14 +480,14 @@ export function StudentAttendancePage() {
               type="button"
               disabled={!hasPrevMonth}
               onClick={() => navigateMonth("prev")}
-              className="grid h-8 w-8 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors"
+              className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors"
               title="Bishii Hore"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-3.5 w-3.5" />
             </button>
 
             <select
-              className="h-8 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-900 shadow-2xs outline-none cursor-pointer hover:border-slate-300 transition-colors"
+              className="h-7 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-900 shadow-2xs outline-none cursor-pointer hover:border-slate-300 transition-colors"
               value={data?.selectedMonth || ""}
               onChange={(e) => changeMonth(e.target.value)}
             >
@@ -500,76 +502,76 @@ export function StudentAttendancePage() {
               type="button"
               disabled={!hasNextMonth}
               onClick={() => navigateMonth("next")}
-              className="grid h-8 w-8 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors"
+              className="grid h-7 w-7 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs transition-colors"
               title="Bisha Xigta"
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
-        {/* 5 KPI Metric Cards Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {/* 5 Compact KPI Metric Cards Row */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
           {/* Card 1: Yimid */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm hover:shadow transition-shadow flex items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
-              <CheckCircle2 className="h-5 w-5" />
+          <div className="rounded-xl border border-emerald-200/80 bg-gradient-to-br from-white to-emerald-50/50 p-2.5 shadow-2xs hover:shadow-sm transition-shadow flex items-center gap-2.5">
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200">
+              <CheckCircle2 className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <span className="text-[11px] font-bold text-emerald-800">Yimid</span>
-              <p className="text-base sm:text-lg font-black text-slate-950 tracking-tight">
+              <span className="text-[10px] font-bold text-emerald-800 block">Yimid</span>
+              <p className="text-sm sm:text-base font-extrabold text-slate-950 tracking-tight truncate">
                 {presentDaysCount} maalmood
               </p>
             </div>
           </div>
 
           {/* Card 2: Maqnaa */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm hover:shadow transition-shadow flex items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-600 ring-1 ring-rose-200">
-              <XCircle className="h-5 w-5" />
+          <div className="rounded-xl border border-rose-200/80 bg-gradient-to-br from-white to-rose-50/50 p-2.5 shadow-2xs hover:shadow-sm transition-shadow flex items-center gap-2.5">
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-rose-100 text-rose-700 ring-1 ring-rose-200">
+              <XCircle className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <span className="text-[11px] font-bold text-rose-800">Maqnaa</span>
-              <p className="text-base sm:text-lg font-black text-slate-950 tracking-tight">
+              <span className="text-[10px] font-bold text-rose-800 block">Maqnaa</span>
+              <p className="text-sm sm:text-base font-extrabold text-slate-950 tracking-tight truncate">
                 {absentDaysCount} maalmood
               </p>
             </div>
           </div>
 
           {/* Card 3: Yimi Gelin */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm hover:shadow transition-shadow flex items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-50 text-amber-600 ring-1 ring-amber-200">
-              <RefreshCw className="h-4.5 w-4.5" />
+          <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-white to-amber-50/50 p-2.5 shadow-2xs hover:shadow-sm transition-shadow flex items-center gap-2.5">
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-700 ring-1 ring-amber-200">
+              <RefreshCw className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <span className="text-[11px] font-bold text-amber-800">Yimi Gelin</span>
-              <p className="text-base sm:text-lg font-black text-slate-950 tracking-tight">
+              <span className="text-[10px] font-bold text-amber-800 block">Yimi Gelin</span>
+              <p className="text-sm sm:text-base font-extrabold text-slate-950 tracking-tight truncate">
                 {partialCount} maalmood
               </p>
             </div>
           </div>
 
           {/* Card 4: Cudurdaar leh */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm hover:shadow transition-shadow flex items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-50 text-blue-600 ring-1 ring-blue-200">
-              <Info className="h-5 w-5" />
+          <div className="rounded-xl border border-blue-200/80 bg-gradient-to-br from-white to-blue-50/50 p-2.5 shadow-2xs hover:shadow-sm transition-shadow flex items-center gap-2.5">
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-100 text-blue-700 ring-1 ring-blue-200">
+              <Info className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <span className="text-[11px] font-bold text-blue-800">Cudurdaar leh</span>
-              <p className="text-base sm:text-lg font-black text-slate-950 tracking-tight">
+              <span className="text-[10px] font-bold text-blue-800 block">Cudurdaar leh</span>
+              <p className="text-sm sm:text-base font-extrabold text-slate-950 tracking-tight truncate">
                 {excusedCount} maalmood
               </p>
             </div>
           </div>
 
           {/* Card 5: Heerka Joogitaanka */}
-          <div className="col-span-2 sm:col-span-1 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-sm hover:shadow transition-shadow flex items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600 ring-4 ring-emerald-500/30">
+          <div className="col-span-2 sm:col-span-1 rounded-xl border border-teal-200/80 bg-gradient-to-br from-white to-teal-50/60 p-2.5 shadow-2xs hover:shadow-sm transition-shadow flex items-center gap-2.5">
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-teal-600 text-white shadow-2xs">
               <span className="text-xs font-black">%</span>
             </div>
             <div className="min-w-0">
-              <span className="text-[11px] font-bold text-slate-600">Heerka Joogitaanka</span>
-              <p className="text-lg sm:text-xl font-black text-slate-950 tracking-tight">
+              <span className="text-[10px] font-bold text-teal-800 block">Heerka Joogitaanka</span>
+              <p className="text-base sm:text-lg font-black text-slate-950 tracking-tight">
                 {attendanceRate}%
               </p>
             </div>
@@ -578,32 +580,32 @@ export function StudentAttendancePage() {
       </section>
 
       {/* 3. Mode Switcher Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200/80 pb-3">
-        <div className="inline-flex items-center rounded-2xl border border-slate-200 bg-slate-100/80 p-1 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-b border-slate-200/80 pb-2.5">
+        <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-1 shadow-2xs self-start">
           <button
             type="button"
             onClick={() => setActiveTab("monthly")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-all ${activeTab === "monthly"
-              ? "bg-blue-600 text-white shadow-sm"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${activeTab === "monthly"
+              ? "bg-blue-600 text-white shadow-2xs"
               : "text-slate-600 hover:text-slate-900"
               }`}
           >
-            <CalendarIcon className="h-4 w-4" />
+            <CalendarIcon className="h-3.5 w-3.5" />
             Bille
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab("daily")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-all ${activeTab === "daily"
-              ? "bg-blue-600 text-white shadow-sm"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${activeTab === "daily"
+              ? "bg-blue-600 text-white shadow-2xs"
               : "text-slate-600 hover:text-slate-900"
               }`}
           >
-            <ListFilter className="h-4 w-4" />
+            <ListFilter className="h-3.5 w-3.5" />
             Maalinle
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${activeTab === "daily" ? "bg-blue-700 text-white" : "bg-white text-slate-700 shadow-2xs"
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${activeTab === "daily" ? "bg-blue-700 text-white" : "bg-white text-slate-700 shadow-2xs"
                 }`}
             >
               {data?.dailyLog.length ?? 0}
@@ -612,44 +614,44 @@ export function StudentAttendancePage() {
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Yimid
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] font-semibold text-slate-600">
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" /> Yimid
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Maqnaa
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-rose-500" /> Maqnaa
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Yimi Gelin
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-amber-500" /> Yimi Gelin
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-500" /> Cudurdaar leh
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-blue-500" /> Cudurdaar leh
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-300" /> Lama qaadin xaadiris
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-slate-300" /> Lama qaadin xaadiris
           </span>
         </div>
       </div>
 
       {/* 4. TAB 1: MONTHLY CALENDAR VIEW (Bille) */}
       {activeTab === "monthly" ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
           {/* Calendar Card */}
-          <div className="lg:col-span-7 rounded-3xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
-              <div className="flex items-center gap-2">
-                <CalendarIcon className="h-4 w-4 text-blue-600" />
-                <h3 className="text-sm font-bold text-slate-900">
+          <div className="lg:col-span-7 rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-4 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-2.5">
+              <div className="flex items-center gap-1.5">
+                <CalendarIcon className="h-3.5 w-3.5 text-blue-600" />
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900">
                   {formatSomaliMonth(data?.selectedMonth)}
                 </h3>
               </div>
-              <span className="text-[11px] text-slate-400 font-medium">
+              <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium">
                 Maalmaha Dugsiga: Sabti – khamiis
               </span>
             </div>
 
             {/* Weekday headers in Somali */}
-            <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[11px] sm:text-xs font-bold text-slate-600 mb-2">
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-[11px] font-bold text-slate-600 mb-1.5">
               <div>Axad</div>
               <div>Isniin</div>
               <div>Talaado</div>
@@ -660,10 +662,10 @@ export function StudentAttendancePage() {
             </div>
 
             {/* Days grid */}
-            <div className="grid grid-cols-7 gap-1 sm:gap-2">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {data?.days.length && data.days[0].dayOfWeek > 0
                 ? Array.from({ length: data.days[0].dayOfWeek }).map((_, i) => (
-                  <div key={`offset-${i}`} className="min-h-[50px] sm:min-h-[58px] rounded-xl bg-slate-50/40" />
+                  <div key={`offset-${i}`} className="min-h-[38px] sm:min-h-[44px] rounded-lg bg-slate-50/40" />
                 ))
                 : null}
 
@@ -680,8 +682,8 @@ export function StudentAttendancePage() {
                     type="button"
                     key={day.date}
                     onClick={() => setSelectedDayDetail(day)}
-                    className={`min-h-[50px] sm:min-h-[58px] rounded-2xl p-1.5 flex flex-col items-center justify-center text-center transition-all cursor-pointer ${isSelected
-                      ? "ring-2 ring-blue-600 bg-blue-50/70 shadow-xs border-2 border-blue-500 font-black"
+                    className={`min-h-[38px] sm:min-h-[44px] rounded-xl p-1 flex flex-col items-center justify-center text-center transition-all cursor-pointer ${isSelected
+                      ? "ring-2 ring-blue-600 bg-blue-50/80 shadow-2xs border border-blue-500 font-black"
                       : isPresent
                         ? "bg-emerald-50/80 border border-emerald-200/80 text-emerald-900 hover:bg-emerald-100/70"
                         : isAbsent
@@ -695,16 +697,16 @@ export function StudentAttendancePage() {
                                 : "bg-white border border-slate-200 hover:bg-slate-50 text-slate-700"
                       }`}
                   >
-                    <div className="flex items-center justify-center gap-1">
-                      <span className="text-xs sm:text-sm font-extrabold">{day.dayNumber}</span>
+                    <div className="flex items-center justify-center gap-0.5">
+                      <span className="text-[11px] sm:text-xs font-extrabold">{day.dayNumber}</span>
                       {isPresent ? (
-                        <Check className="h-3 w-3 stroke-[3] text-emerald-600" />
+                        <Check className="h-2.5 w-2.5 stroke-[3] text-emerald-600" />
                       ) : isAbsent ? (
-                        <span className="text-[11px] font-black text-rose-600">✕</span>
+                        <span className="text-[10px] font-black text-rose-600">✕</span>
                       ) : isPartial ? (
                         <RefreshCw className="h-2.5 w-2.5 text-amber-600" />
                       ) : isWeekend ? (
-                        <span className="text-xs text-slate-400 font-bold">-</span>
+                        <span className="text-[10px] text-slate-400 font-bold">-</span>
                       ) : null}
                     </div>
                   </button>
@@ -714,73 +716,73 @@ export function StudentAttendancePage() {
           </div>
 
           {/* Right Card: Faahfaahinta Maalinta */}
-          <div className="lg:col-span-5 rounded-3xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="lg:col-span-5 rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-4 shadow-2xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
               <div className="flex items-center gap-2">
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
-                  <CalendarCheck2 className="h-4 w-4" />
+                <span className="grid h-6 w-6 place-items-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+                  <CalendarCheck2 className="h-3.5 w-3.5" />
                 </span>
-                <h3 className="text-sm font-bold text-slate-900">Faahfaahinta Maalinta</h3>
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900">Faahfaahinta Maalinta</h3>
               </div>
               {selectedDayDetail ? (
-                <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-xl">
+                <span className="text-[11px] font-bold text-blue-700 bg-blue-50/80 border border-blue-100 px-2 py-0.5 rounded-lg">
                   {formatSomaliDate(selectedDayDetail.date, selectedDayDetail.dayOfWeek)}
                 </span>
               ) : null}
             </div>
 
             {selectedDayDetail ? (
-              <div className="space-y-3">
-                <div className="overflow-hidden rounded-2xl border border-slate-100">
+              <div className="space-y-2.5">
+                <div className="overflow-x-auto rounded-xl border border-slate-100">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10px] border-b border-slate-100">
                       <tr>
-                        <th className="py-2.5 px-3">Waqtiga (Gelin)</th>
-                        <th className="py-2.5 px-3">Xaaladda</th>
-                        <th className="py-2.5 px-3 text-right">Waqtiga Diiwaangelinta</th>
+                        <th className="py-2 px-2.5">Waqtiga (Gelin)</th>
+                        <th className="py-2 px-2.5">Xaaladda</th>
+                        <th className="py-2 px-2.5 text-right">Diiwaangelinta</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       <tr className="hover:bg-slate-50/50 transition-colors">
-                        <td className="py-2.5 px-3 font-semibold text-slate-800 flex items-center gap-1.5">
-                          <Sun className="h-3.5 w-3.5 text-amber-500" />
-                          <span>7:00 AM – 9:00 AM</span>
+                        <td className="py-2 px-2.5 font-semibold text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
+                          <Sun className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                          <span>7:00 – 9:00 AM</span>
                         </td>
-                        <td className="py-2.5 px-3">
+                        <td className="py-2 px-2.5">
                           {(() => {
                             const badge = somaliStatusBadge(
                               selectedDayDetail.morning?.status ?? (selectedDayDetail.isWeekend ? "WEEKEND" : selectedDayDetail.dayStatus)
                             );
                             return (
-                              <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-bold ${badge.tone}`}>
+                              <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${badge.tone}`}>
                                 {badge.label}
                               </span>
                             );
                           })()}
                         </td>
-                        <td className="py-2.5 px-3 text-right text-slate-500 font-mono text-[11px]">
+                        <td className="py-2 px-2.5 text-right text-slate-500 font-mono text-[10px]">
                           {selectedDayDetail.morning ? "07:20 AM" : "—"}
                         </td>
                       </tr>
 
                       <tr className="hover:bg-slate-50/50 transition-colors">
-                        <td className="py-2.5 px-3 font-semibold text-slate-800 flex items-center gap-1.5">
-                          <CloudSun className="h-3.5 w-3.5 text-blue-500" />
-                          <span>10:00 AM – 12:00 PM</span>
+                        <td className="py-2 px-2.5 font-semibold text-slate-800 flex items-center gap-1.5 whitespace-nowrap">
+                          <CloudSun className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                          <span>10:00 – 12:00 PM</span>
                         </td>
-                        <td className="py-2.5 px-3">
+                        <td className="py-2 px-2.5">
                           {(() => {
                             const badge = somaliStatusBadge(
                               selectedDayDetail.afternoon?.status ?? (selectedDayDetail.isWeekend ? "WEEKEND" : selectedDayDetail.dayStatus)
                             );
                             return (
-                              <span className={`inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-bold ${badge.tone}`}>
+                              <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${badge.tone}`}>
                                 {badge.label}
                               </span>
                             );
                           })()}
                         </td>
-                        <td className="py-2.5 px-3 text-right text-slate-500 font-mono text-[11px]">
+                        <td className="py-2 px-2.5 text-right text-slate-500 font-mono text-[10px]">
                           {selectedDayDetail.afternoon ? "10:00 AM" : "—"}
                         </td>
                       </tr>

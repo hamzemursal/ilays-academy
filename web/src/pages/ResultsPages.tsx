@@ -2043,10 +2043,10 @@ function formatPublishedOn(value: string | null) {
 function AverageRing({ value, color }: { value: number | null; color: string }) {
   const portion = value === null ? 0 : Math.max(0, Math.min(100, value));
   return (
-    <div className="relative grid h-16 w-16 shrink-0 place-items-center">
+    <div className="relative grid h-11 w-11 sm:h-12 sm:w-12 shrink-0 place-items-center">
       <div className="absolute inset-0 rounded-full" style={{ background: `conic-gradient(${color} ${portion * 3.6}deg, #e2e8f0 0deg)` }} />
-      <div className="absolute inset-[5px] rounded-full bg-white" />
-      <span className="relative text-[11px] font-semibold text-slate-700">{value === null ? "—" : formatPercent(Math.round(value))}</span>
+      <div className="absolute inset-[4px] rounded-full bg-white" />
+      <span className="relative text-[10px] font-bold text-slate-700">{value === null ? "—" : formatPercent(Math.round(value))}</span>
     </div>
   );
 }
@@ -2062,42 +2062,42 @@ function SummaryMetric({
 }) {
   const styles = {
     sky: {
-      card: "border-sky-100/90 bg-gradient-to-br from-white via-sky-50/40 to-blue-50/25 shadow-sm hover:shadow transition-shadow",
-      icon: "bg-blue-600 text-white shadow-sm shadow-blue-200",
+      card: "border-sky-100/90 bg-gradient-to-br from-white via-sky-50/40 to-blue-50/25 shadow-2xs hover:shadow-sm transition-shadow",
+      icon: "bg-blue-600 text-white shadow-2xs shadow-blue-200",
       ring: "#2563eb",
     },
     amber: {
-      card: "border-amber-100/90 bg-gradient-to-br from-white via-amber-50/40 to-orange-50/25 shadow-sm hover:shadow transition-shadow",
-      icon: "bg-amber-500 text-white shadow-sm shadow-amber-200",
+      card: "border-amber-100/90 bg-gradient-to-br from-white via-amber-50/40 to-orange-50/25 shadow-2xs hover:shadow-sm transition-shadow",
+      icon: "bg-amber-500 text-white shadow-2xs shadow-amber-200",
       ring: "#d97706",
     },
     emerald: {
-      card: "border-emerald-100/90 bg-gradient-to-br from-white via-emerald-50/40 to-teal-50/25 shadow-sm hover:shadow transition-shadow",
-      icon: "bg-emerald-600 text-white shadow-sm shadow-emerald-200",
+      card: "border-emerald-100/90 bg-gradient-to-br from-white via-emerald-50/40 to-teal-50/25 shadow-2xs hover:shadow-sm transition-shadow",
+      icon: "bg-emerald-600 text-white shadow-2xs shadow-emerald-200",
       ring: "#059669",
     },
   }[tone];
   const waiting = term.subjectCount === 0;
   return (
-    <article className={`flex h-full items-center justify-between gap-3.5 rounded-2xl border p-4 ${styles.card}`}>
+    <article className={`flex h-full items-center justify-between gap-2.5 rounded-xl border p-3 ${styles.card}`}>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className={`grid h-7 w-7 place-items-center rounded-lg ${styles.icon}`}>
+        <div className="flex items-center gap-1.5">
+          <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md ${styles.icon}`}>
             <GraduationCap className="h-3.5 w-3.5" />
           </span>
-          <p className="text-xs font-bold text-slate-700">{term.label} Average</p>
+          <p className="text-[11px] font-bold text-slate-700 truncate">{term.label} Average</p>
         </div>
         {waiting ? (
           <>
-            <p className={`mt-2 text-sm sm:text-base font-bold tracking-tight ${term.examConfigured ? "text-amber-700" : "text-slate-700"}`}>
+            <p className={`mt-1.5 text-xs sm:text-sm font-bold tracking-tight ${term.examConfigured ? "text-amber-700" : "text-slate-700"}`}>
               {term.examConfigured ? "Not Yet Published" : "Not available"}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">{term.examConfigured ? "Results will appear once published" : "This exam has not been set up"}</p>
+            <p className="mt-0.5 text-[10px] text-slate-500 truncate">{term.examConfigured ? "Results will appear once published" : "This exam has not been set up"}</p>
           </>
         ) : (
           <>
-            <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">{formatPercent(term.average)}</p>
-            <p className="mt-0.5 text-[11px] text-slate-500">{detail ?? `${term.status === "final" ? "Final" : "Provisional"} · ${term.publishedCount ?? term.subjectCount}/${term.subjectCount} published${term.possible ? ` · ${term.obtained ?? 0}/${term.possible}` : ""}`}</p>
+            <p className="mt-1.5 text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">{formatPercent(term.average)}</p>
+            <p className="mt-0.5 text-[10px] text-slate-500 truncate">{detail ?? `${term.status === "final" ? "Final" : "Provisional"} · ${term.publishedCount ?? term.subjectCount}/${term.subjectCount} published${term.possible ? ` · ${term.obtained ?? 0}/${term.possible}` : ""}`}</p>
           </>
         )}
       </div>
@@ -2153,81 +2153,79 @@ export function StudentResultsPage() {
   const primaryGuardian = data?.student?.guardians?.[0];
 
   return (
-    <div className="space-y-4">
-      {error ? <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p> : null}
-      {loading && !data ? <p className="rounded-2xl border border-slate-200 bg-white px-5 py-10 text-center text-sm text-slate-500">Loading your profile & results…</p> : null}
+    <div className="space-y-3">
+      {error ? <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs sm:text-sm text-red-600">{error}</p> : null}
+      {loading && !data ? <p className="rounded-xl border border-slate-200 bg-white px-4 py-8 text-center text-xs sm:text-sm text-slate-500">Loading your profile & results…</p> : null}
 
       {/* 1. Student Profile & Parent Details Section */}
       {data?.student ? (
-        <div className="space-y-3.5">
-          {/* Top Compact Hero Banner matching Child Profile standard */}
-          <section className="rounded-3xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-start sm:items-center gap-4">
+        <div className="space-y-3">
+          {/* Top Compact Hero Banner */}
+          <section className="rounded-2xl border border-blue-100/90 bg-gradient-to-r from-white via-white to-blue-50/35 p-3 sm:p-4 shadow-2xs">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 {data.student.photoUrl ? (
                   <img
                     src={data.student.photoUrl}
                     alt={data.student.name}
-                    className="h-16 w-16 sm:h-18 sm:w-18 rounded-2xl object-cover ring-2 ring-blue-100 shadow-sm shrink-0"
+                    className="h-12 w-12 sm:h-14 sm:w-14 rounded-xl object-cover ring-2 ring-blue-100 shadow-2xs shrink-0"
                   />
                 ) : (
-                  <div className="grid h-16 w-16 sm:h-18 sm:w-18 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold text-lg shadow-sm ring-2 ring-blue-100">
-                    <UserRound className="h-7 w-7 text-white" />
+                  <div className="grid h-12 w-12 sm:h-14 sm:w-14 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-bold shadow-2xs ring-2 ring-blue-100">
+                    <UserRound className="h-6 w-6 text-white" />
                   </div>
                 )}
-                <div>
+                <div className="min-w-0 flex-1">
                   {/* Line 1: Name and status badge */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
                       {data.student.name}
                     </h1>
                     {data.student.isTransferred || data.student.status === "TRANSFERRED" ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 ring-1 ring-inset ring-amber-600/20">
-                        <ArrowRightLeft className="h-3 w-3 text-amber-600" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 ring-1 ring-inset ring-amber-600/20">
+                        <ArrowRightLeft className="h-2.5 w-2.5 text-amber-600" />
                         Transferred
                       </span>
                     ) : data.student.isAlumni || data.student.status === "ALUMNI" ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2.5 py-0.5 text-[11px] font-bold text-purple-700 ring-1 ring-inset ring-purple-600/20">
-                        <GraduationCap className="h-3.5 w-3.5 text-purple-600" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-700 ring-1 ring-inset ring-purple-600/20">
+                        <GraduationCap className="h-3 w-3 text-purple-600" />
                         Alumni (Graduate)
                       </span>
                     ) : (
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset bg-emerald-50 text-emerald-700 ring-emerald-600/20`}>
+                      <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ring-inset bg-emerald-50 text-emerald-700 ring-emerald-600/20">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                         {data.student.status ?? data.year?.status ?? "ACTIVE"}
                       </span>
                     )}
                   </div>
 
-                  {/* Line 2: Student ID badge on its own row */}
-                  {data.student.permanentId && (
-                    <div className="mt-1.5">
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50/80 px-2.5 py-0.5 font-mono text-xs font-bold text-blue-700 ring-1 ring-blue-200 shadow-2xs">
-                        <Hash className="h-3 w-3 text-blue-500" />
-                        Student ID: {data.student.permanentId}
+                  {/* Line 2: Compact ID + Class/Branch metadata */}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+                    {data.student.permanentId && (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-blue-50/90 px-2 py-0.5 font-mono font-bold text-blue-700 ring-1 ring-blue-200/80">
+                        <Hash className="h-2.5 w-2.5 text-blue-500" />
+                        {data.student.permanentId}
                       </span>
-                    </div>
-                  )}
-
-                  {/* Line 3: School, Class, Section, and Roll */}
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+                    )}
                     {data.student.rollNumber != null ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-0.5 font-bold text-slate-700 ring-1 ring-slate-200/60">
-                        Roll: #{data.student.rollNumber}
+                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-0.5 font-semibold text-slate-700 ring-1 ring-slate-200/70">
+                        Roll #{data.student.rollNumber}
                       </span>
                     ) : null}
                     {data.year?.school ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-0.5 font-bold text-slate-700 ring-1 ring-slate-200/60" title={formatBranch(data.year.school, data.student.alumniDetails?.institutionName).fullTitleSomali}>
-                        <School className="h-3 w-3 text-blue-600" />
-                        {data.student.alumniDetails?.branchNameSomali
-                          ? `${data.student.alumniDetails.branchNameSomali} (${data.student.alumniDetails.institutionName})`
-                          : `${formatBranch(data.year.school).branchNameSomali} (${formatBranch(data.year.school).institution})`}
+                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-0.5 font-semibold text-slate-700 ring-1 ring-slate-200/70 truncate max-w-[220px] sm:max-w-none" title={formatBranch(data.year.school, data.student.alumniDetails?.institutionName).fullTitleSomali}>
+                        <School className="h-3 w-3 text-blue-600 shrink-0" />
+                        <span className="truncate">
+                          {data.student.alumniDetails?.branchNameSomali
+                            ? `${data.student.alumniDetails.branchNameSomali} (${data.student.alumniDetails.institutionName})`
+                            : `${formatBranch(data.year.school).branchNameSomali} (${formatBranch(data.year.school).institution})`}
+                        </span>
                       </span>
                     ) : null}
                     {data.year ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 font-bold text-blue-700 ring-1 ring-blue-100">
-                        <GraduationCap className="h-3 w-3" />
-                        {data.year.level} · Section {data.year.section}
+                      <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 ring-1 ring-blue-100">
+                        <GraduationCap className="h-3 w-3 shrink-0" />
+                        {data.year.level} · Sec {data.year.section}
                       </span>
                     ) : null}
                     {data.student.isTransferred && data.student.transferDetails?.certificateNumber ? (
@@ -2240,28 +2238,28 @@ export function StudentResultsPage() {
               </div>
 
               {/* Controls: Attendance Link & Year Switcher */}
-              <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto shrink-0">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
                 <Link
                   to="/student/attendance"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors"
                 >
-                  <CalendarCheck2 className="h-4 w-4 text-blue-600" />
-                  My Attendance
+                  <CalendarCheck2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                  <span className="truncate">My Attendance</span>
                 </Link>
 
                 {/* Academic Year Switcher */}
-                <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs cursor-pointer">
-                  <Calendar className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span className="text-slate-500 font-semibold">Year:</span>
+                <label className="flex items-center justify-between sm:justify-start gap-1.5 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs cursor-pointer">
+                  <Calendar className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                   <select
-                    className="bg-transparent font-bold text-slate-900 outline-none cursor-pointer"
+                    aria-label="Academic Year"
+                    className="bg-transparent font-bold text-slate-900 outline-none cursor-pointer min-w-0 w-full sm:w-auto"
                     value={yearId || data?.year?.id || ""}
                     onChange={(event) => setYearId(event.target.value)}
                   >
                     {(data?.years ?? []).map((year) => (
                       <option key={year.id} value={year.id}>
                         {year.name}
-                        {year.isCurrent ? " (Current Year)" : ""}
+                        {year.isCurrent ? " (Current)" : ""}
                       </option>
                     ))}
                   </select>
@@ -2420,60 +2418,60 @@ export function StudentResultsPage() {
           ) : null}
 
           {/* Side-by-Side Compact Info Cards: Student & Parent */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {/* Card 1: Student Information */}
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-sm hover:shadow transition-shadow">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="grid h-6 w-6 place-items-center rounded-lg bg-blue-50 text-blue-600">
-                    <UserRound className="h-3.5 w-3.5" />
+            <section className="rounded-xl border border-blue-100/80 bg-white p-3 shadow-2xs hover:shadow-sm transition-shadow">
+              <div className="flex items-center justify-between border-b border-blue-50 pb-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="grid h-5 w-5 place-items-center rounded-md bg-blue-600 text-white shadow-2xs">
+                    <UserRound className="h-3 w-3" />
                   </span>
-                  <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wide">Student Information</h2>
+                  <h2 className="text-[11px] font-bold text-slate-900 uppercase tracking-wide">Student Information</h2>
                 </div>
-                <span className="text-[11px] font-medium text-slate-400">Personal Details</span>
+                <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">Personal Details</span>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2.5">
+              <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {/* Birthday */}
-                <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                    <Calendar className="h-3.5 w-3.5 text-blue-600" />
+                <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                    <Calendar className="h-3 w-3 text-blue-600 shrink-0" />
                     Date of Birth
                   </div>
-                  <p className="mt-1 text-xs sm:text-sm font-semibold text-slate-900">
+                  <p className="mt-0.5 text-xs font-semibold text-slate-900 truncate">
                     {data.student.dateOfBirth ? prettyDate(data.student.dateOfBirth) : "—"}
                   </p>
                 </div>
 
                 {/* Student Mobile Phone */}
-                <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                    <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                    <Phone className="h-3 w-3 text-emerald-600 shrink-0" />
                     Mobile / Phone
                   </div>
-                  <p className="mt-1 text-xs sm:text-sm font-semibold text-slate-900 truncate" title={data.student.phone || "—"}>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-900 truncate" title={data.student.phone || "—"}>
                     {data.student.phone || "—"}
                   </p>
                 </div>
 
                 {/* Email */}
-                <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                    <Mail className="h-3.5 w-3.5 text-violet-600" />
+                <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                    <Mail className="h-3 w-3 text-violet-600 shrink-0" />
                     Email
                   </div>
-                  <p className="mt-1 text-xs sm:text-sm font-semibold text-slate-900 truncate" title={data.student.email ?? "—"}>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-900 truncate" title={data.student.email ?? "—"}>
                     {data.student.email ?? "—"}
                   </p>
                 </div>
 
                 {/* Gender */}
-                <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                    <UserRound className="h-3.5 w-3.5 text-amber-600" />
+                <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                    <UserRound className="h-3 w-3 text-amber-600 shrink-0" />
                     Gender
                   </div>
-                  <p className="mt-1 text-xs sm:text-sm font-semibold text-slate-900">
+                  <p className="mt-0.5 text-xs font-semibold text-slate-900">
                     {data.student.gender
                       ? data.student.gender === "MALE"
                         ? "Male"
@@ -2485,12 +2483,12 @@ export function StudentResultsPage() {
                 </div>
 
                 {/* Student NIRA */}
-                <div className="col-span-2 rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                    <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
+                <div className="sm:col-span-2 rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                    <ShieldCheck className="h-3 w-3 text-blue-600 shrink-0" />
                     National ID / NIRA
                   </div>
-                  <p className="mt-1 text-xs sm:text-sm font-semibold text-slate-900">
+                  <p className="mt-0.5 text-xs font-semibold text-slate-900 truncate">
                     {data.student.nationalId || "—"}
                   </p>
                 </div>
@@ -2498,62 +2496,62 @@ export function StudentResultsPage() {
             </section>
 
             {/* Card 2: Parent / Guardian Information */}
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-sm hover:shadow transition-shadow">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="grid h-6 w-6 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
-                    <Users className="h-3.5 w-3.5" />
+            <section className="rounded-xl border border-indigo-100/80 bg-white p-3 shadow-2xs hover:shadow-sm transition-shadow">
+              <div className="flex items-center justify-between border-b border-indigo-50 pb-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="grid h-5 w-5 place-items-center rounded-md bg-indigo-600 text-white shadow-2xs">
+                    <Users className="h-3 w-3" />
                   </span>
-                  <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wide">Parent / Guardian Information</h2>
+                  <h2 className="text-[11px] font-bold text-slate-900 uppercase tracking-wide">Parent / Guardian Information</h2>
                 </div>
                 {primaryGuardian?.relationship ? (
-                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200">
+                  <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200">
                     {primaryGuardian.relationship}
                   </span>
                 ) : null}
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2.5">
+              <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {/* Parent Name */}
-                <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                    <UserRound className="h-3.5 w-3.5 text-indigo-600" />
+                <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                    <UserRound className="h-3 w-3 text-indigo-600 shrink-0" />
                     Parent Name
                   </div>
-                  <p className="mt-1 text-xs sm:text-sm font-semibold text-slate-900 truncate" title={primaryGuardian?.name ?? "—"}>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-900 truncate" title={primaryGuardian?.name ?? "—"}>
                     {primaryGuardian?.name ?? "—"}
                   </p>
                 </div>
 
                 {/* Phone */}
-                <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                    <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                    <Phone className="h-3 w-3 text-emerald-600 shrink-0" />
                     Phone Number
                   </div>
-                  <p className="mt-1 text-xs sm:text-sm font-semibold text-slate-900 truncate" title={primaryGuardian?.phone ?? "—"}>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-900 truncate" title={primaryGuardian?.phone ?? "—"}>
                     {primaryGuardian?.phone ?? "—"}
                   </p>
                 </div>
 
                 {/* Parent Email */}
-                <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                    <Mail className="h-3.5 w-3.5 text-violet-600" />
+                <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                    <Mail className="h-3 w-3 text-violet-600 shrink-0" />
                     Parent Email
                   </div>
-                  <p className="mt-1 text-xs sm:text-sm font-semibold text-slate-900 truncate" title={primaryGuardian?.email ?? "—"}>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-900 truncate" title={primaryGuardian?.email ?? "—"}>
                     {primaryGuardian?.email ?? "—"}
                   </p>
                 </div>
 
                 {/* Parent NIRA */}
-                <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-2.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                    <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
+                <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                    <ShieldCheck className="h-3 w-3 text-blue-600 shrink-0" />
                     Parent NIRA
                   </div>
-                  <p className="mt-1 text-xs sm:text-sm font-semibold text-slate-900 truncate" title={primaryGuardian?.nationalId ?? "—"}>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-900 truncate" title={primaryGuardian?.nationalId ?? "—"}>
                     {primaryGuardian?.nationalId || "—"}
                   </p>
                 </div>
@@ -2566,26 +2564,26 @@ export function StudentResultsPage() {
 
       {/* 3. Term 1 & Term 2 Results Cards - Compact & Small across all devices */}
       {data?.terms.length ? (
-        <div className="grid gap-3.5 lg:grid-cols-2 items-start">
+        <div className="grid gap-3 lg:grid-cols-2 items-start">
           {data.terms.map((term) => {
             const publishedOn = formatPublishedOn(term.publishedAt);
             if (!term.subjects.length) {
               return (
                 <div
                   key={term.term}
-                  className="rounded-2xl border border-slate-200/80 bg-white p-3 sm:p-3.5 shadow-sm hover:shadow transition-shadow flex items-center justify-between gap-3"
+                  className="rounded-xl border border-slate-200/80 bg-white p-3 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-2.5"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-100/60">
-                      <FileText className="h-4 w-4" />
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-100/60">
+                      <FileText className="h-3.5 w-3.5" />
                     </span>
                     <div className="min-w-0">
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-900 truncate">{term.label} Results</h3>
-                      <p className="text-[11px] text-slate-500 truncate">{term.examLabel ?? "No exam configured"}</p>
+                      <h3 className="text-xs font-bold text-slate-900 truncate">{term.label} Results</h3>
+                      <p className="text-[10px] text-slate-500 truncate">{term.examLabel ?? "No exam configured"}</p>
                     </div>
                   </div>
                   <span
-                    className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${term.examConfigured
+                    className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${term.examConfigured
                       ? "bg-amber-50 text-amber-700 ring-amber-600/20"
                       : "bg-slate-100 text-slate-500 ring-slate-200/70"
                       }`}
@@ -2597,21 +2595,21 @@ export function StudentResultsPage() {
             }
 
             return (
-              <section key={term.term} className="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-sm hover:shadow transition-shadow overflow-hidden">
-                <header className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/50 px-3.5 sm:px-4 py-2.5">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="grid h-7 w-7 sm:h-8 sm:w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600 shadow-sm ring-1 ring-blue-100">
-                      <FileText className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <section key={term.term} className="flex flex-col rounded-xl border border-slate-200/80 bg-white shadow-2xs hover:shadow-sm transition-shadow overflow-hidden">
+                <header className="flex items-center justify-between gap-2.5 border-b border-slate-100 bg-slate-50/50 px-3 py-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+                      <FileText className="h-3.5 w-3.5" />
                     </span>
                     <div className="min-w-0">
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-900">{term.label} Results</h3>
-                      <p className="text-[11px] text-slate-500">{term.examLabel ?? "Term exam"}</p>
+                      <h3 className="text-xs font-bold text-slate-900 truncate">{term.label} Results</h3>
+                      <p className="text-[10px] text-slate-500 truncate">{term.examLabel ?? "Term exam"}</p>
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
                     {term.published ? (
                       <div className="flex flex-col items-end">
-                        <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                        <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
                           Published
                         </span>
                         {publishedOn ? (
@@ -2619,33 +2617,33 @@ export function StudentResultsPage() {
                         ) : null}
                       </div>
                     ) : (
-                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold ring-1 ring-inset ${term.examConfigured ? "bg-amber-50 text-amber-700 ring-amber-600/20" : "bg-slate-100 text-slate-600 ring-slate-200"}`}>
+                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${term.examConfigured ? "bg-amber-50 text-amber-700 ring-amber-600/20" : "bg-slate-100 text-slate-600 ring-slate-200"}`}>
                         {term.examConfigured ? "Not Yet Published" : "Not available"}
                       </span>
                     )}
                   </div>
                 </header>
-                <div className="px-2 sm:px-3 py-1 sm:py-1.5">
-                  <table className="w-full border-separate border-spacing-0 text-xs sm:text-sm">
+                <div className="overflow-x-auto px-2 py-1">
+                  <table className="w-full border-separate border-spacing-0 text-xs">
                     <thead>
-                      <tr className="text-left text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                        <th className="border-b border-slate-100 px-2 sm:px-2.5 py-1.5 w-8">#</th>
-                        <th className="border-b border-slate-100 px-2 sm:px-2.5 py-1.5">Subject</th>
-                        <th className="border-b border-slate-100 px-2 sm:px-2.5 py-1.5 text-right">Percentage</th>
+                      <tr className="text-left text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        <th className="border-b border-slate-100 px-2 py-1 w-7">#</th>
+                        <th className="border-b border-slate-100 px-2 py-1">Subject</th>
+                        <th className="border-b border-slate-100 px-2 py-1 text-right">Percentage</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-50">
                       {term.subjects.map((row, index) => (
                         <tr key={`${row.subject}-${index}`} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="px-2 sm:px-2.5 py-2 text-[11px] text-slate-400">{index + 1}</td>
-                          <td className="px-2 sm:px-2.5 py-2 font-medium text-slate-800">{row.subject}</td>
-                          <td className="px-2 sm:px-2.5 py-2 text-right">
+                          <td className="px-2 py-1.5 text-[11px] text-slate-400">{index + 1}</td>
+                          <td className="px-2 py-1.5 font-medium text-slate-800">{row.subject}</td>
+                          <td className="px-2 py-1.5 text-right">
                             {row.isAbsent ? (
-                              <span className="inline-flex rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">Absent</span>
+                              <span className="inline-flex rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">Absent</span>
                             ) : row.pending ? (
-                              <span className="inline-flex rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Pending</span>
+                              <span className="inline-flex rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">Pending</span>
                             ) : (
-                              <span className="inline-flex rounded-md bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 ring-1 ring-inset ring-blue-600/10">
+                              <span className="inline-flex rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 ring-1 ring-inset ring-blue-600/10">
                                 {formatPercent(row.percentage)}
                               </span>
                             )}
@@ -2656,9 +2654,9 @@ export function StudentResultsPage() {
                   </table>
                 </div>
                 {term.average !== null ? (
-                  <footer className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-3.5 sm:px-4 py-2 text-xs font-semibold text-slate-700">
-                    <span className="text-[11px] uppercase tracking-wider text-slate-500 font-medium">{term.label} Average</span>
-                    <span className="text-xs sm:text-sm font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-slate-200/80 shadow-2xs">
+                  <footer className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-3 py-1.5 text-xs font-semibold text-slate-700">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">{term.label} Average</span>
+                    <span className="text-xs font-bold text-blue-700 bg-white px-2 py-0.5 rounded-md border border-slate-200/80 shadow-2xs">
                       {formatPercent(term.average)}
                     </span>
                   </footer>
@@ -2671,19 +2669,19 @@ export function StudentResultsPage() {
 
       {/* 4. Academic Year Summary (Bottom card) */}
       {data?.year && data.terms.length ? (
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm">
-          <div className="flex items-center gap-2.5">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-600 text-white shadow-xs">
-              <GraduationCap className="h-4 w-4" />
+        <section className="rounded-xl border border-slate-200/80 bg-white p-3 sm:p-3.5 shadow-2xs">
+          <div className="flex items-center gap-2">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-blue-600 text-white shadow-2xs">
+              <GraduationCap className="h-3.5 w-3.5" />
             </span>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Academic Year Summary ({data.year.name})</h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+            <div className="min-w-0">
+              <h3 className="text-xs sm:text-sm font-bold text-slate-900 truncate">Academic Year Summary ({data.year.name})</h3>
+              <p className="text-[10px] sm:text-[11px] text-slate-500 truncate">
                 {data.yearStatus === "final" ? "Final average. Every assigned subject is published." : "Provisional average. Unpublished subjects stay in the maximum marks."}
               </p>
             </div>
           </div>
-          <div className="mt-3.5 grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+          <div className="mt-2.5 grid gap-2.5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
             {data.terms.map((term) => (
               <SummaryMetric key={`summary-${term.term}`} term={term} tone={term.term === "TERM_1" ? "sky" : "amber"} />
             ))}
