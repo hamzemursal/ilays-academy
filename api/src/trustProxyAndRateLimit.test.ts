@@ -688,6 +688,94 @@ test("Phase 1B: Express Trust Proxy & Dual-Tier Rate Limiting Test Suite", async
       assert.equal(setPasswordErr, null, "Set-password endpoint must be completely isolated from login failures");
     });
 
+    // ------------------------------------------------------------------------
+    // 21. F-02 Regression: /set-password/check Protected Once by authIpLimiter
+    // ------------------------------------------------------------------------
+    await t.test("21. F02-T1: /set-password/check admits 300 requests from one IP and blocks 301st with 429", async () => {
+      const prevEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = "production";
+      try {
+        const testIp = "198.51.100.77";
+        for (let i = 1; i <= 300; i++) {
+          const res = await fetch(`${base}/api/v1/auth/set-password/check`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Forwarded-For": testIp,
+            },
+            body: JSON.stringify({ token: "short" }),
+          });
+          assert.equal(res.status, 400, `Request ${i} should reach Zod validation (400) without 429`);
+        }
+
+        const blockedRes = await fetch(`${base}/api/v1/auth/set-password/check`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Forwarded-For": testIp,
+          },
+          body: JSON.stringify({ token: "short" }),
+        });
+        assert.equal(blockedRes.status, 429, "Request 301 must be blocked with HTTP 429");
+        assert.equal(blockedRes.headers.get("x-ratelimit-limit"), "300");
+        assert.equal(blockedRes.headers.get("x-ratelimit-remaining"), "0");
+        const retryAfter = Number(blockedRes.headers.get("retry-after"));
+        assert.ok(retryAfter >= 1 && retryAfter <= 900, `Retry-After (${retryAfter}) must be within 1..900`);
+      } finally {
+        if (prevEnv === undefined) {
+          delete process.env.NODE_ENV;
+        } else {
+          process.env.NODE_ENV = prevEnv;
+        }
+      }
+    });
+
+    await t.test("22. F02-T2: Rate-limited IP on /set-password/check receives 429 before malformed JSON parsing", async () => {
+      const prevEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = "production";
+      try {
+        const blockedRes = await fetch(`${base}/api/v1/auth/set-password/check`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Forwarded-For": "198.51.100.77",
+          },
+          body: "{invalid-json",
+        });
+        assert.equal(blockedRes.status, 429, "Blocked IP must receive 429 before express.json() rejects malformed JSON");
+      } finally {
+        if (prevEnv === undefined) {
+          delete process.env.NODE_ENV;
+        } else {
+          process.env.NODE_ENV = prevEnv;
+        }
+      }
+    });
+
+    await t.test("23. F02-T3: Fresh IP on /set-password/check receives expected HTTP 400 validation response", async () => {
+      const prevEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = "production";
+      try {
+        const res = await fetch(`${base}/api/v1/auth/set-password/check`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Forwarded-For": "198.51.100.78",
+          },
+          body: JSON.stringify({ token: "short" }),
+        });
+        assert.equal(res.status, 400, "Fresh IP must receive expected HTTP 400 for short token");
+        const body = (await res.json()) as { message?: string };
+        assert.equal(body.message, "This link is no longer valid.");
+      } finally {
+        if (prevEnv === undefined) {
+          delete process.env.NODE_ENV;
+        } else {
+          process.env.NODE_ENV = prevEnv;
+        }
+      }
+    });
+
   } finally {
     server.close();
   }
