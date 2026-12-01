@@ -30,32 +30,14 @@ export function StudentAvatarIcon({ className = "h-6 w-6" }: { className?: strin
   );
 }
 
-// 2. Parent Avatar Icon (Waalid) - Adult guardian profile with warm emerald theme & heart family pin
+// 2. Parent Avatar Icon (Waalid) - Uses /images/avatars/parent-avatar.svg
 export function ParentAvatarIcon({ className = "h-6 w-6" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
-      <defs>
-        <linearGradient id="parentAvatarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#059669" />
-          <stop offset="100%" stopColor="#047857" />
-        </linearGradient>
-      </defs>
-      <circle cx="32" cy="32" r="32" fill="url(#parentAvatarGrad)" />
-      <circle cx="32" cy="32" r="30.5" fill="none" stroke="#6EE7B7" strokeWidth="1" opacity="0.3" />
-      <path d="M 11 60 C 11 44 20 37 32 37 C 44 37 53 44 53 60 Z" fill="#064E3B" />
-      <polygon points="32,37 25,48 32,45 39,48" fill="#FFFFFF" />
-      <polygon points="32,45 28,58 32,60 36,58" fill="#A7F3D0" />
-      <rect x="29" y="30" width="6" height="8" fill="#F8FAFC" rx="1" />
-      <circle cx="32" cy="22" r="9.5" fill="#F1F5F9" />
-      <path d="M 22 21 C 22 13 26 11 32 11 C 38 11 42 13 42 21 C 42 23 41 24 40 22 C 38 16 35 15 32 15 C 29 15 26 16 24 22 C 23 24 22 23 22 21 Z" fill="#022C22" />
-      <path d="M 29 24.5 Q 32 27.5 35 24.5" fill="none" stroke="#047857" strokeWidth="1.3" strokeLinecap="round" />
-      <circle cx="28.5" cy="20.5" r="1.1" fill="#064E3B" />
-      <circle cx="35.5" cy="20.5" r="1.1" fill="#064E3B" />
-      <g transform="translate(41, 46) scale(0.75)">
-        <circle cx="0" cy="0" r="7" fill="#F59E0B" />
-        <path d="M -3.5 -1.5 C -3.5 -3.5 -1 -3.5 0 -1.5 C 1 -3.5 3.5 -3.5 3.5 -1.5 C 3.5 1 0 4.5 0 4.5 C 0 4.5 -3.5 1 -3.5 -1.5 Z" fill="#FFFFFF" />
-      </g>
-    </svg>
+    <img
+      src="/images/avatars/parent-avatar.svg"
+      alt="Parent avatar"
+      className={`${className} object-cover`}
+    />
   );
 }
 
