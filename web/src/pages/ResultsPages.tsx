@@ -32,6 +32,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { BranchContactCard, type BranchContactInfo } from "../components/BranchContactCard";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { formatBranch } from "../lib/branchUtils";
 
@@ -1950,6 +1951,7 @@ type StudentTerm = {
 };
 
 type StudentDashboard = {
+  currentBranchContact?: BranchContactInfo | null;
   student: {
     name: string;
     permanentId: string;
@@ -2558,6 +2560,14 @@ export function StudentResultsPage() {
               </div>
             </section>
           </div>
+
+          {/* Current Active Branch Contact Card */}
+          <BranchContactCard
+            contact={data.currentBranchContact}
+            title="Current Branch Contact"
+            subtitle="Direct contact for your current active branch"
+            emptyMessage="No active branch enrollment is linked to your account."
+          />
         </div>
       ) : null}
 
@@ -2695,6 +2705,93 @@ export function StudentResultsPage() {
           No student record is linked to this account.
         </p>
       ) : null}
+    </div>
+  );
+}
+
+export function StudentBranchContactPage() {
+  const [data, setData] = useState<{
+    student: {
+      name: string;
+      permanentId: string;
+      academicYear?: string | null;
+      level?: string | null;
+      section?: string | null;
+    } | null;
+    branchContact: BranchContactInfo | null;
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    api<{
+      student: {
+        name: string;
+        permanentId: string;
+        academicYear?: string | null;
+        level?: string | null;
+        section?: string | null;
+      } | null;
+      branchContact: BranchContactInfo | null;
+    }>("/api/v1/student/branch-contact")
+      .then((res) => {
+        if (!cancelled) {
+          setData(res);
+          setError("");
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load branch contact.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <div className="space-y-3">
+      <div className="rounded-2xl border border-blue-100/90 bg-gradient-to-r from-white via-white to-blue-50/40 p-3 sm:p-4 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">Branch Contact</h1>
+            <p className="text-xs text-slate-500">
+              Official contact details for your current active branch campus.
+            </p>
+          </div>
+          {data?.student ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="rounded-md bg-blue-50 px-2 py-0.5 font-mono font-bold text-blue-700 ring-1 ring-blue-200/80">
+                {data.student.permanentId}
+              </span>
+              {data.student.level ? (
+                <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                  {data.student.level} · Sec {data.student.section}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {error ? <p className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs sm:text-sm text-red-600">{error}</p> : null}
+
+      {loading && !data ? (
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-8 text-center text-xs sm:text-sm text-slate-500">
+          Loading branch contact information…
+        </div>
+      ) : (
+        <BranchContactCard
+          contact={data?.branchContact}
+          title="Current Active Branch Contact"
+          subtitle="Automatically resolved from your current active enrollment"
+          emptyMessage="No active enrollment branch found for your account."
+        />
+      )}
     </div>
   );
 }

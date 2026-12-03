@@ -99,6 +99,8 @@ schoolSettingsRouter.get("/school/settings", requireAuth, requireRole("SCHOOL_AD
         code: school.code,
         type: school.type,
         address: school.address ?? "",
+        contactPhone: school.contactPhone ?? "",
+        contactEmail: school.contactEmail ?? "",
         createdAt: school.createdAt,
         primaryColor: school.primaryColor,
         accentColor: school.accentColor,

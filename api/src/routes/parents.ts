@@ -16,7 +16,7 @@ import { HttpError } from "../middleware/error.js";
 import { buildStudentAttendancePayload } from "../lib/studentAttendance.js";
 import { writeAudit } from "../lib/audit.js";
 import { syncGuardianLifecycle, syncGuardiansOfStudent, reconcileAllGuardians } from "../lib/guardianLifecycle.js";
-import { formatApiBranch } from "../lib/branchUtils.js";
+import { formatApiBranch, serializeBranchContact } from "../lib/branchUtils.js";
 
 export const parentsRouter = Router();
 
@@ -1473,7 +1473,23 @@ parentsRouter.get("/parent/children/:studentId", requireAuth, requireRole("PAREN
         enrollments: {
           orderBy: { createdAt: "desc" },
           include: {
-            school: { include: { organization: true } },
+            school: {
+              include: {
+                organization: true,
+                adminSchools: {
+                  where: { status: "ACTIVE" },
+                  take: 1,
+                  include: {
+                    admin: {
+                      include: {
+                        user: { select: { email: true, phone: true } },
+                        employee: { select: { phone: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
             academicYear: true,
             section: { include: { subjects: { include: { subject: true } } } },
             classGroup: { include: { subjects: { include: { subject: true } } } },
@@ -1535,6 +1551,7 @@ parentsRouter.get("/parent/children/:studentId", requireAuth, requireRole("PAREN
       isTransferred,
       isReenrolled,
       reenrollmentMessage,
+      branchContact: activeEnrollment ? serializeBranchContact(activeEnrollment.school) : null,
       transferDetails: latestTransfer
         ? {
             destinationSchool: latestTransfer.destinationSchoolName ?? null,

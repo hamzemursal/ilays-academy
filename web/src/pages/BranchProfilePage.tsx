@@ -12,8 +12,10 @@ import {
   GraduationCap,
   History,
   Layers,
+  Mail,
   MapPin,
   Pencil,
+  Phone,
   RefreshCw,
   Shield,
   ShieldAlert,
@@ -36,6 +38,8 @@ export interface BranchDetails {
   code: string;
   type: string;
   address: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
   description: string | null;
   isActive: boolean;
   primaryColor?: string;
@@ -107,6 +111,8 @@ export function BranchProfilePage({
   const [editForm, setEditForm] = useState({
     name: "",
     address: "",
+    contactPhone: "",
+    contactEmail: "",
     description: "",
     type: "PRIMARY_AND_SECONDARY",
   });
@@ -137,6 +143,8 @@ export function BranchProfilePage({
       setEditForm({
         name: data.name,
         address: data.address || "",
+        contactPhone: data.contactPhone || "",
+        contactEmail: data.contactEmail || "",
         description: data.description || "",
         type: data.type || "PRIMARY_AND_SECONDARY",
       });
@@ -413,6 +421,23 @@ export function BranchProfilePage({
                   <MapPin className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
                   <span>{branch.address || "No physical address provided"}</span>
                 </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-2">
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide block">Branch Phone</span>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-800 flex items-center gap-1.5 truncate">
+                    <Phone className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span className="truncate">{branch.contactPhone || "Not configured"}</span>
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-2">
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide block">Branch Email</span>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-800 flex items-center gap-1.5 truncate">
+                    <Mail className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                    <span className="truncate">{branch.contactEmail || "Not configured"}</span>
+                  </p>
+                </div>
               </div>
 
               <div>
@@ -703,6 +728,30 @@ export function BranchProfilePage({
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
                 />
               </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="font-semibold text-slate-700">Branch Contact Phone</span>
+                  <input
+                    type="text"
+                    value={editForm.contactPhone}
+                    onChange={(e) => setEditForm({ ...editForm, contactPhone: e.target.value })}
+                    placeholder="e.g. +252 63 4000000"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="font-semibold text-slate-700">Branch Contact Email</span>
+                  <input
+                    type="email"
+                    value={editForm.contactEmail}
+                    onChange={(e) => setEditForm({ ...editForm, contactEmail: e.target.value })}
+                    placeholder="e.g. campus@ilays.edu"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  />
+                </label>
+              </div>
 
               <label className="block">
                 <span className="font-semibold text-slate-700">School Level</span>

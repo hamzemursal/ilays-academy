@@ -295,60 +295,7 @@ export function SchoolSettingsPage() {
         </div>
       </section>
 
-      {/* 2. ILAYS ACADEMY INSTITUTIONAL HERITAGE & PRESENTATION (CUSTOMIZED BY SUPER ADMIN) */}
-      <section className={`rounded-3xl border ${colorTheme.cardBorder} p-6 sm:p-7 shadow-xs space-y-4`}>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 pb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="grid h-9 w-9 place-items-center rounded-xl bg-blue-600 text-white shadow-2xs">
-              <Award className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-black tracking-tight text-slate-900">
-                {organization.name} — Institutional Identity
-              </h2>
-              <p className="text-xs text-slate-500">
-                Universal identity and core principles formulated by Super Admin for all campuses.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${colorTheme.highlightBadge}`}>
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Founded {organization.foundedYear} · {organization.yearsOfExcellence} Years of Excellence</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Motto Callout */}
-        {organization.motto && (
-          <div className="rounded-2xl border border-blue-200/70 bg-white/90 p-3.5 flex items-center gap-3">
-            <span className="rounded-lg bg-blue-50 px-2 py-1 text-[11px] font-bold text-blue-700 uppercase tracking-wider shrink-0">
-              Institutional Motto
-            </span>
-            <blockquote className="text-sm font-semibold italic text-slate-800">
-              &ldquo;{organization.motto}&rdquo;
-            </blockquote>
-          </div>
-        )}
-
-        {/* Rich Description */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-            Institutional Overview & Vision
-          </h3>
-          <div className={`text-sm sm:text-base leading-relaxed text-slate-700 ${fontClass}`}>
-            {formatRichText(organization.description, organization.descriptionColor || "blue")}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1">
-          <Info className="h-3.5 w-3.5 text-blue-500 shrink-0" />
-          <span>This institutional heritage presentation is synchronized across all active branches of Ilays Academy.</span>
-        </div>
-      </section>
-
-      {/* 3. ASSIGNED SCHOOL ADMINISTRATOR EMPLOYMENT PROFILE (READ-ONLY EXCEPT PHOTO) */}
+      {/* 2. ASSIGNED SCHOOL ADMINISTRATOR EMPLOYMENT PROFILE (READ-ONLY EXCEPT PHOTO) */}
       <section className="rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-7 shadow-xs space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2.5">

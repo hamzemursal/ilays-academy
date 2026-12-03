@@ -124,6 +124,8 @@ model School {
   code           String
   type           SchoolType
   address        String?
+  contactPhone   String?
+  contactEmail   String?
   description    String?
   createdById    String?
   createdBy      User?          @relation("SchoolCreatedBy", fields: [createdById], references: [id])

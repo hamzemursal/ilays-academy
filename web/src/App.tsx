@@ -24,7 +24,7 @@ import { AlumniPage, AlumniProfilePage, PromotionHistoryPage, PromotionPage } fr
 import { FeesPage } from "./pages/FeesPage";
 import { ParentChildPage, ParentDashboard, ParentAttendancePage, ParentFeesPage, ParentResultsPage, SchoolParentProfilePage, SchoolParentsPage } from "./pages/ParentPages";
 import { TransfersPage } from "./pages/TransferPages";
-import { ExamsPage, StudentResultsPage } from "./pages/ResultsPages";
+import { ExamsPage, StudentBranchContactPage, StudentResultsPage } from "./pages/ResultsPages";
 import { StudentAttendancePage } from "./pages/StudentAttendancePage";
 import { TeacherAssignmentsPage, TeacherDashboard, TeacherExamsPage, TeacherMarksPage, TeacherProfilePage as MyTeacherProfile, TeacherSchoolsPage } from "./pages/TeacherPortalPages";
 import { ResultsBoardPage } from "./pages/MarksPages";
@@ -138,6 +138,7 @@ export function App() {
       <Route path="/student/dashboard" element={<Protected user={user} role="STUDENT" title="Dashboard"><StudentResultsPage /></Protected>} />
       <Route path="/student/conduct" element={<Protected user={user} role="STUDENT" title="Conduct & Merits"><StudentConductPage /></Protected>} />
       <Route path="/student/attendance" element={<Protected user={user} role="STUDENT" title="Attendance"><StudentAttendancePage /></Protected>} />
+      <Route path="/student/branch-contact" element={<Protected user={user} role="STUDENT" title="Branch Contact"><StudentBranchContactPage /></Protected>} />
       <Route path="/student/announcements" element={<Protected user={user} role="STUDENT" title="Announcements"><AnnouncementsInboxPage /></Protected>} />
       <Route path="/superadmin" element={<PortalIndex user={user} role="SUPER_ADMIN" to="/superadmin/dashboard" />} />
       <Route path="/school" element={<PortalIndex user={user} role="SCHOOL_ADMIN" to="/school/dashboard" />} />

@@ -54,3 +54,53 @@ export function formatApiBranch(rawSchoolName?: string | null, orgName?: string 
   };
 }
 
+export interface BranchContactPayload {
+  id: string;
+  publicId: string | null;
+  name: string;
+  branchName: string;
+  branchNameSomali: string;
+  institutionName: string;
+  displayName: string;
+  location: string | null;
+  contactPhone: string | null;
+  contactEmail: string | null;
+}
+
+/**
+ * Formats a School record into a safe, consistent branch contact payload for portals.
+ */
+export function serializeBranchContact(school: {
+  id: string;
+  publicId?: string | null;
+  name: string;
+  address?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
+  organization?: { name?: string | null } | null;
+  adminSchools?: Array<{
+    admin?: {
+      user?: { email?: string | null; phone?: string | null } | null;
+      employee?: { phone?: string | null } | null;
+    } | null;
+  }>;
+}): BranchContactPayload {
+  const details = formatApiBranch(school.name, school.organization?.name);
+  const activeAdmin = school.adminSchools?.[0]?.admin;
+  const adminPhone = activeAdmin?.user?.phone?.trim() || activeAdmin?.employee?.phone?.trim() || null;
+  const adminEmail = activeAdmin?.user?.email?.trim() || null;
+  return {
+    id: school.id,
+    publicId: school.publicId ?? null,
+    name: school.name,
+    branchName: details.branchName,
+    branchNameSomali: details.branchNameSomali,
+    institutionName: details.institutionName,
+    displayName: details.fullTitleSomali,
+    location: school.address?.trim() || null,
+    contactPhone: school.contactPhone?.trim() || adminPhone,
+    contactEmail: school.contactEmail?.trim() || adminEmail,
+  };
+}
+
+

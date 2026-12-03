@@ -372,6 +372,8 @@ superadminRouter.get("/superadmin/schools", async (req, res, next) => {
         code: school.code,
         type: school.type,
         address: school.address,
+        contactPhone: school.contactPhone,
+        contactEmail: school.contactEmail,
         description: school.description,
         isActive: school.isActive,
         createdAt: school.createdAt,
@@ -483,6 +485,8 @@ superadminRouter.get("/superadmin/schools/:id", async (req, res, next) => {
       code: school.code,
       type: school.type,
       address: school.address,
+      contactPhone: school.contactPhone,
+      contactEmail: school.contactEmail,
       description: school.description,
       isActive: school.isActive,
       primaryColor: school.primaryColor,
@@ -524,6 +528,8 @@ const branchCreateSchema = z.object({
   name: z.string().trim().min(2).max(120),
   type: z.enum(["PRIMARY_ONLY", "SECONDARY_ONLY", "PRIMARY_AND_SECONDARY"]).default("PRIMARY_AND_SECONDARY"),
   address: z.string().trim().max(240).optional().or(z.literal("")),
+  contactPhone: z.string().trim().max(40).optional().or(z.literal("")),
+  contactEmail: z.string().trim().email().max(160).optional().or(z.literal("")),
   description: z.string().trim().max(1000).optional().or(z.literal("")),
   adminId: z.string().optional().nullable(),
   primaryColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
@@ -553,6 +559,8 @@ superadminRouter.post("/superadmin/schools", async (req, res, next) => {
           code,
           type: body.data.type || "PRIMARY_AND_SECONDARY",
           address: body.data.address?.trim() || null,
+          contactPhone: body.data.contactPhone?.trim() || null,
+          contactEmail: body.data.contactEmail?.trim() || null,
           description: body.data.description?.trim() || null,
           createdById: req.authUser!.id,
           primaryColor: body.data.primaryColor ?? "#4f46e5",
@@ -660,10 +668,12 @@ superadminRouter.patch("/superadmin/schools/:id", async (req, res, next) => {
     const body = z.object({
       name: z.string().trim().min(2).max(120),
       address: z.string().trim().max(240).optional().or(z.literal("")),
+      contactPhone: z.string().trim().max(40).optional().or(z.literal("")),
+      contactEmail: z.string().trim().email().max(160).optional().or(z.literal("")),
       description: z.string().trim().max(1000).optional().or(z.literal("")),
       type: z.enum(["PRIMARY_ONLY", "SECONDARY_ONLY", "PRIMARY_AND_SECONDARY"]),
     }).safeParse(req.body);
-    if (!body.success) throw new HttpError(400, "Branch name and level are required.");
+    if (!body.success) throw new HttpError(400, "Valid branch name, level, and contact details are required.");
     const school = await prisma.school.findUnique({ where: { id: String(req.params.id) } });
     if (!school) throw new HttpError(404, "Branch was not found.");
     const updated = await prisma.school.update({
@@ -671,6 +681,8 @@ superadminRouter.patch("/superadmin/schools/:id", async (req, res, next) => {
       data: {
         name: body.data.name,
         address: body.data.address?.trim() || null,
+        contactPhone: body.data.contactPhone?.trim() || null,
+        contactEmail: body.data.contactEmail?.trim() || null,
         description: body.data.description?.trim() || null,
         type: body.data.type,
       },

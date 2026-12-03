@@ -55,6 +55,7 @@ import {
   UserX
 } from "lucide-react";
 import { api, type SessionUser } from "../lib/api";
+import { BranchContactCard, type BranchContactInfo } from "../components/BranchContactCard";
 import { PasswordLinkDialog, passwordLinkUrl } from "../components/PasswordLinkDialog";
 import { Avatar, DataTable } from "../components/PeopleList";
 import { RoleAvatarIcon } from "../components/AdminAvatar";
@@ -2911,6 +2912,7 @@ type ChildProfile = {
   isTransferred?: boolean;
   isReenrolled?: boolean;
   reenrollmentMessage?: string | null;
+  branchContact?: BranchContactInfo | null;
   transferDetails?: {
     destinationSchool: string | null;
     certificateNumber: string;
@@ -3962,6 +3964,22 @@ export function ParentChildPage() {
           </div>
         ) : null}
       </article>
+
+      {/* Branch Contact Details Card for this child's current active branch */}
+      <BranchContactCard
+        contact={profile.branchContact}
+        title="Branch Contact Details"
+        subtitle={
+          profile.branchContact
+            ? `Official office contact for ${profile.branchContact.branchNameSomali}`
+            : "Branch contact for this student's current enrollment"
+        }
+        emptyMessage={
+          isTransferred
+            ? "This student has no active branch enrollment."
+            : "Branch contact details are not available for this student."
+        }
+      />
 
       <section>
         <div className="mb-3 flex items-center gap-2"><Users className="h-4 w-4 text-blue-600" /><div><h3 className="text-sm font-semibold text-slate-900">Enrollment history</h3><p className="text-xs text-slate-500">A summary of your child's enrollment records across different schools and academic years.</p></div></div>

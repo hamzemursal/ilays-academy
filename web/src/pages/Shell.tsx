@@ -231,6 +231,7 @@ type NavIconKey =
   | "employees"
   | "accountants"
   | "payroll"
+  | "phone"
   | "about";
 
 type NavItem = { to: string; label: string; icon: NavIconKey; group?: string };
@@ -266,6 +267,7 @@ const navIcons: Record<NavIconKey, ReactNode> = {
   employees: <Users className={iconClass} />,
   accountants: <Wallet className={iconClass} />,
   payroll: <CreditCard className={iconClass} />,
+  phone: <Phone className={iconClass} />,
 };
 
 export function Shell({
@@ -416,6 +418,7 @@ export function Shell({
                   { to: "/student/dashboard", label: "Xogta & Natiijooyinka", icon: "dashboard" },
                   { to: "/student/conduct", label: "Anshaxa & Horumarka", icon: "conduct" },
                   { to: "/student/attendance", label: "Joogitaanka", icon: "attendance" },
+                  { to: "/student/branch-contact", label: "Branch Contact", icon: "phone" },
                   { to: "/student/announcements", label: "Ogeysiisyada", icon: "announcements" },
                   { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },
                 ]

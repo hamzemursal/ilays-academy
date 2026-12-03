@@ -6,7 +6,7 @@ import { levelLabel } from "../lib/levels.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
-import { formatApiBranch } from "../lib/branchUtils.js";
+import { formatApiBranch, serializeBranchContact } from "../lib/branchUtils.js";
 
 const subjectPickSchema = z.object({
   classGroupId: z.string().min(1),
@@ -1618,11 +1618,79 @@ const enrollmentStatusLabel: Record<string, string> = {
 };
 
 
+resultsRouter.get("/student/branch-contact", requireAuth, requireRole("STUDENT"), async (req, res, next) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.authUser!.id } });
+    if (!user) throw new HttpError(403, "You are not allowed to access this record.");
+    if (!user.personKey && !user.phone) {
+      res.json({ student: null, branchContact: null });
+      return;
+    }
+
+    const student = await prisma.student.findFirst({
+      where: {
+        OR: [
+          ...(user.personKey ? [{ permanentId: user.personKey }, { secondaryPermanentId: user.personKey }] : []),
+          ...(user.phone ? [{ phone: user.phone }] : []),
+        ],
+      },
+      include: {
+        enrollments: {
+          where: { status: "ACTIVE" },
+          orderBy: [{ academicYear: { startDate: "desc" } }, { createdAt: "desc" }],
+          take: 1,
+          include: {
+            school: {
+              include: {
+                organization: true,
+                adminSchools: {
+                  where: { status: "ACTIVE" },
+                  take: 1,
+                  include: {
+                    admin: {
+                      include: {
+                        user: { select: { email: true, phone: true } },
+                        employee: { select: { phone: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            academicYear: true,
+            classGroup: true,
+            section: true,
+          },
+        },
+      },
+    });
+
+    if (!student) {
+      res.json({ student: null, branchContact: null });
+      return;
+    }
+
+    const activeEnrollment = student.enrollments[0] ?? null;
+    res.json({
+      student: {
+        name: `${student.firstName} ${student.fatherName} ${student.grandfatherName}`.replace(/\s+/g, " ").trim(),
+        permanentId: student.secondaryPermanentId ?? student.permanentId,
+        academicYear: activeEnrollment?.academicYear?.name ?? null,
+        level: activeEnrollment ? levelLabel(activeEnrollment.classGroup.level) : null,
+        section: activeEnrollment?.section?.name ?? null,
+      },
+      branchContact: activeEnrollment ? serializeBranchContact(activeEnrollment.school) : null,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async (req, res, next) => {
   try {
     const user = await prisma.user.findUnique({ where: { id: req.authUser!.id } });
     if (!user) throw new HttpError(403, "You are not allowed to access this record.");
-    const empty = { student: null, years: [], year: null, terms: [], yearAverage: null, yearSubjectCount: 0 };
+    const empty = { student: null, currentBranchContact: null, years: [], year: null, terms: [], yearAverage: null, yearSubjectCount: 0 };
     if (!user.personKey && !user.phone) {
       res.json(empty);
       return;
@@ -1660,7 +1728,23 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
         },
         enrollments: {
           include: {
-            school: { include: { organization: true } },
+            school: {
+              include: {
+                organization: true,
+                adminSchools: {
+                  where: { status: "ACTIVE" },
+                  take: 1,
+                  include: {
+                    admin: {
+                      include: {
+                        user: { select: { email: true, phone: true } },
+                        employee: { select: { phone: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
             academicYear: true,
             classGroup: { include: { subjects: { include: { subject: { select: { id: true, name: true } } } } } },
             section: { include: { subjects: { include: { subject: { select: { id: true, name: true } } } } } },
@@ -1950,6 +2034,7 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
         teachers,
       },
       terms,
+      currentBranchContact: activeEnrollment ? serializeBranchContact(activeEnrollment.school) : null,
       yearAverage: overall?.average ?? null,
       yearStatus: overall?.status ?? "unavailable",
       yearObtained: overall?.obtained ?? 0,
