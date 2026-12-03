@@ -1636,9 +1636,8 @@ resultsRouter.get("/student/branch-contact", requireAuth, requireRole("STUDENT")
       },
       include: {
         enrollments: {
-          where: { status: "ACTIVE" },
+          where: { status: { in: ["ACTIVE", "ALUMNI"] } },
           orderBy: [{ academicYear: { startDate: "desc" } }, { createdAt: "desc" }],
-          take: 1,
           include: {
             school: {
               include: {
@@ -1670,7 +1669,10 @@ resultsRouter.get("/student/branch-contact", requireAuth, requireRole("STUDENT")
       return;
     }
 
-    const activeEnrollment = student.enrollments[0] ?? null;
+    const activeEnrollment =
+      student.enrollments.find((e) => e.status === "ACTIVE") ??
+      (student.status === "ALUMNI" ? student.enrollments.find((e) => e.status === "ALUMNI") : undefined) ??
+      null;
     res.json({
       student: {
         name: `${student.firstName} ${student.fatherName} ${student.grandfatherName}`.replace(/\s+/g, " ").trim(),
@@ -1969,6 +1971,11 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
       yearIdCounts.set(row.academicYearId, (yearIdCounts.get(row.academicYearId) ?? 0) + 1);
     }
 
+    const contactEnrollment =
+      activeEnrollment ??
+      (!isTransferred && isAlumni ? student.enrollments.find((row) => row.status === "ALUMNI") : undefined) ??
+      null;
+
     res.json({
       student: {
         name: `${student.firstName} ${student.fatherName} ${student.grandfatherName}`.replace(/\s+/g, " ").trim(),
@@ -2034,7 +2041,7 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
         teachers,
       },
       terms,
-      currentBranchContact: activeEnrollment ? serializeBranchContact(activeEnrollment.school) : null,
+      currentBranchContact: contactEnrollment ? serializeBranchContact(contactEnrollment.school) : null,
       yearAverage: overall?.average ?? null,
       yearStatus: overall?.status ?? "unavailable",
       yearObtained: overall?.obtained ?? 0,

@@ -1539,6 +1539,12 @@ parentsRouter.get("/parent/children/:studentId", requireAuth, requireRole("PAREN
       ? "Your re-enrollment has been approved. You can now access your current academic information and previous academic records."
       : null;
 
+    const alumniEnrollment =
+      !activeEnrollment && !isTransferred
+        ? student.enrollments.find((item) => item.status === "ALUMNI")
+        : undefined;
+    const contactEnrollment = activeEnrollment ?? alumniEnrollment ?? null;
+
     res.json({
       id: student.id,
       permanentId: student.secondaryPermanentId ?? student.permanentId,
@@ -1551,7 +1557,7 @@ parentsRouter.get("/parent/children/:studentId", requireAuth, requireRole("PAREN
       isTransferred,
       isReenrolled,
       reenrollmentMessage,
-      branchContact: activeEnrollment ? serializeBranchContact(activeEnrollment.school) : null,
+      branchContact: contactEnrollment ? serializeBranchContact(contactEnrollment.school) : null,
       transferDetails: latestTransfer
         ? {
             destinationSchool: latestTransfer.destinationSchoolName ?? null,
