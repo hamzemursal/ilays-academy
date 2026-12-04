@@ -564,6 +564,22 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
             });
           }
 
+          await tx.sectionSubject.upsert({
+            where: {
+              sectionId_subjectId: {
+                sectionId: section.id,
+                subjectId: destSubject.id,
+              },
+            },
+            update: {},
+            create: {
+              sectionId: section.id,
+              subjectId: destSubject.id,
+              maxMarks: sr.examSubject.maxMarks || 100,
+              termsScope: sr.examSubject.exam.term === "TERM_1" ? "TERM_1_ONLY" : sr.examSubject.exam.term === "TERM_2" ? "TERM_2_ONLY" : "BOTH_TERMS",
+            },
+          });
+
           // Find or create destination Exam for this term (e.g. TERM_1)
           let destExam = await tx.exam.findUnique({
             where: {

@@ -1068,7 +1068,13 @@ export function PromotionPage() {
                           ) : row.blocked ? (
                             <span className="text-rose-600 font-semibold">{row.blockReason}</span>
                           ) : row.status === "PASS" ? (
-                            <span className="text-emerald-700 font-medium">Eligible based on Term 2 score</span>
+                            <span className="text-emerald-700 font-medium">
+                              {row.term1Average != null && row.term2Average != null
+                                ? "Eligible based on 2 terms"
+                                : row.term1Average != null
+                                  ? "Eligible based on Term 1 score"
+                                  : "Eligible based on Term 2 score"}
+                            </span>
                           ) : (
                             <span>{row.remarks || "—"}</span>
                           )}

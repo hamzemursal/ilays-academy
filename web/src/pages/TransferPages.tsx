@@ -1884,16 +1884,25 @@ export function TransfersPage() {
                         Partner Campus
                       </label>
                       <select
-                        className="mt-1.5 w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm transition focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                        className="mt-1.5 w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm transition focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-500"
                         value={toSchoolId}
+                        disabled={compatibleSchools.length === 0}
                         onChange={(e) => setToSchoolId(e.target.value)}
                       >
+                        {compatibleSchools.length === 0 && (
+                          <option value="">No other compatible branch in this organization</option>
+                        )}
                         {compatibleSchools.map((s) => (
                           <option key={s.id} value={s.id}>
                             {s.name} ({s.code})
                           </option>
                         ))}
                       </select>
+                      {compatibleSchools.length === 0 && (
+                        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                          Internal transfer only moves students between branches of the same organization. Create or use another branch under this organization, or use External Transfer.
+                        </p>
+                      )}
                     </div>
 
                     <div>

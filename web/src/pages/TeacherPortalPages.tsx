@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import * as XLSX from "xlsx";
 import {
   AlertCircle,
   ArrowLeft,
@@ -14,6 +15,8 @@ import {
   ClipboardCheck,
   ClipboardList,
   Clock,
+  Download,
+  FileSpreadsheet,
   Filter,
   GraduationCap,
   LayoutGrid,
@@ -1272,6 +1275,7 @@ export function TeacherMarksPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const teacherFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     api<SchoolCard[]>("/api/v1/teacher/schools")
@@ -1554,14 +1558,24 @@ export function TeacherMarksPage() {
                       className={`${inputField} w-24`}
                       type="number"
                       min={0}
-                      max={maxMarks}
+                      max={Math.min(100, maxMarks)}
                       disabled={!isEditing || !row.canEdit || row.isAbsent}
                       value={row.marks ?? ""}
-                      onChange={(event) =>
-                        update(row.enrollmentId, {
-                          marks: event.target.value === "" ? null : Number(event.target.value),
-                        })
-                      }
+                      onChange={(event) => {
+                        const raw = event.target.value;
+                        if (raw === "") {
+                          update(row.enrollmentId, { marks: null });
+                          return;
+                        }
+                        const num = Number(raw);
+                        const cap = Math.min(100, maxMarks);
+                        if (!Number.isFinite(num) || num < 0 || num > cap) {
+                          setError(`Marks for ${row.student} must be between 0 and ${cap}.`);
+                          return;
+                        }
+                        setError("");
+                        update(row.enrollmentId, { marks: Math.round(num) });
+                      }}
                     />
                     <label className="mt-1.5 flex items-center gap-2 text-xs text-slate-500 cursor-pointer">
                       <input
@@ -1592,27 +1606,219 @@ export function TeacherMarksPage() {
           </table>
         </div>
 
-        {/* Action Controls */}
-        {isEditing && anyEditable ? (
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+        {/* Export / Import & Action Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={teacherFileInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file && open) {
+                  void (async () => {
+                    setError("");
+                    setMessage("");
+                    try {
+                      const buffer = await file.arrayBuffer();
+                      const wb = XLSX.read(buffer, { type: "array" });
+                      const sheetName = wb.SheetNames[0];
+                      if (!sheetName) {
+                        setError("The uploaded file has no sheets.");
+                        return;
+                      }
+                      const rawRows = XLSX.utils.sheet_to_json<Array<string | number>>(wb.Sheets[sheetName], {
+                        header: 1,
+                        defval: "",
+                      });
+                      if (rawRows.length < 2) {
+                        setError("The uploaded file must include a header row and student rows.");
+                        return;
+                      }
+                      const norm = (v: unknown) =>
+                        String(v ?? "")
+                          .trim()
+                          .replace(/\s*\(\d+\)\s*$/i, "")
+                          .toLowerCase();
+                      const headers = rawRows[0].map(norm);
+                      const idIdx = headers.findIndex((h) => h === "student id" || h === "permanent id" || h === "id");
+                      const rollIdx = headers.findIndex((h) => h === "roll" || h === "roll number");
+                      const nameIdx = headers.findIndex((h) => h === "student name" || h === "student" || h === "name");
+                      const marksIdx = headers.findIndex(
+                        (h) => h === "marks" || h === open.subject.trim().toLowerCase(),
+                      );
+                      const absentIdx = headers.findIndex((h) => h === "absent" || h === "is absent");
+                      const remarksIdx = headers.findIndex((h) => h === "remarks" || h === "comment" || h === "note");
+
+                      if (marksIdx === -1) {
+                        setError(`Could not find a 'Marks' or '${open.subject}' column in the file header.`);
+                        return;
+                      }
+                      if (idIdx === -1 && rollIdx === -1 && nameIdx === -1) {
+                        setError("Could not find 'Student ID', 'Roll', or 'Student' column.");
+                        return;
+                      }
+
+                      const cap = Math.min(100, maxMarks);
+                      const byId = new Map(markRows.map((r) => [r.permanentId.trim().toLowerCase(), r.enrollmentId]));
+                      const byRoll = new Map(
+                        markRows.filter((r) => r.rollNumber != null).map((r) => [String(r.rollNumber).trim(), r.enrollmentId]),
+                      );
+                      const byName = new Map(markRows.map((r) => [r.student.trim().toLowerCase(), r.enrollmentId]));
+
+                      const patchMap = new Map<string, Partial<MarkRow>>();
+                      let imported = 0;
+                      const warnings: string[] = [];
+
+                      for (let i = 1; i < rawRows.length; i += 1) {
+                        const r = rawRows[i];
+                        if (!r || r.every((c) => String(c ?? "").trim() === "")) continue;
+                        const eid =
+                          (idIdx !== -1 ? byId.get(String(r[idIdx] ?? "").trim().toLowerCase()) : undefined) ??
+                          (rollIdx !== -1 ? byRoll.get(String(r[rollIdx] ?? "").trim()) : undefined) ??
+                          (nameIdx !== -1 ? byName.get(String(r[nameIdx] ?? "").trim().toLowerCase()) : undefined);
+                        if (!eid) continue;
+                        const rowObj = markRows.find((m) => m.enrollmentId === eid);
+                        if (!rowObj || !rowObj.canEdit) continue;
+
+                        const rawMark = String(r[marksIdx] ?? "").trim();
+                        const rawAbsent = absentIdx !== -1 ? String(r[absentIdx] ?? "").trim().toLowerCase() : "";
+                        const isAbs =
+                          /^(abs|absent|abs\s*\(0\))$/i.test(rawMark) ||
+                          ["yes", "true", "1", "abs", "absent"].includes(rawAbsent);
+                        const note = remarksIdx !== -1 ? String(r[remarksIdx] ?? "").trim() : undefined;
+
+                        if (isAbs) {
+                          patchMap.set(eid, {
+                            isAbsent: true,
+                            marks: null,
+                            ...(note !== undefined ? { comment: note } : {}),
+                          });
+                          imported += 1;
+                          continue;
+                        }
+                        if (rawMark === "" || rawMark === "—") continue;
+                        const num = Number(rawMark);
+                        if (!Number.isFinite(num) || num < 0 || num > cap) {
+                          warnings.push(`Row ${i + 1}: "${rawMark}" must be 0-${cap}.`);
+                          continue;
+                        }
+                        patchMap.set(eid, {
+                          isAbsent: false,
+                          marks: Math.round(num),
+                          ...(note !== undefined ? { comment: note } : {}),
+                        });
+                        imported += 1;
+                      }
+
+                      if (!imported) {
+                        setError(warnings[0] ?? "No editable marks were imported from the file.");
+                        return;
+                      }
+
+                      setMarkRows((prev) =>
+                        prev.map((row) => (patchMap.has(row.enrollmentId) ? { ...row, ...patchMap.get(row.enrollmentId) } : row)),
+                      );
+                      setIsEditing(true);
+                      setMessage(
+                        `Imported ${imported} mark(s) from "${file.name}". Review and click 'Save Draft' or 'Submit for Review'.${
+                          warnings.length ? ` (${warnings.length} skipped)` : ""
+                        }`,
+                      );
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Could not read the uploaded file.");
+                    }
+                  })();
+                }
+                e.target.value = "";
+              }}
+            />
             <button
               type="button"
-              disabled={busy}
-              onClick={() => void save(false)}
-              className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+              onClick={() => {
+                if (!open) return;
+                const cap = Math.min(100, maxMarks);
+                const header = ["Student ID", "Student Name", "Roll", `Marks (${cap})`, "Absent", "Remarks"];
+                const rows = markRows.map((r) => [
+                  r.permanentId,
+                  r.student,
+                  r.rollNumber ?? "",
+                  r.isAbsent ? "ABS" : r.marks ?? "",
+                  r.isAbsent ? "YES" : "",
+                  r.comment ?? "",
+                ]);
+                const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, open.subject.slice(0, 31));
+                XLSX.writeFile(wb, `${open.subject}-${open.term}-Sec_${open.section}.xlsx`);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 px-3.5 py-2 text-xs font-bold text-emerald-800 shadow-2xs transition cursor-pointer"
             >
-              Save Draft
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> Export Excel
             </button>
             <button
               type="button"
-              disabled={busy}
-              onClick={() => setConfirming(true)}
-              className="rounded-xl bg-blue-600 hover:bg-blue-700 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+              onClick={() => {
+                if (!open) return;
+                const cap = Math.min(100, maxMarks);
+                const header = ["Student ID", "Student Name", "Roll", `Marks (${cap})`, "Absent", "Remarks"];
+                const rows = markRows.map((r) => [
+                  r.permanentId,
+                  r.student,
+                  String(r.rollNumber ?? ""),
+                  r.isAbsent ? "ABS" : r.marks != null ? String(r.marks) : "",
+                  r.isAbsent ? "YES" : "",
+                  r.comment ?? "",
+                ]);
+                const csv = [header, ...rows]
+                  .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+                  .join("\n");
+                const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `${open.subject}-${open.term}-Sec_${open.section}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs transition cursor-pointer"
             >
-              Submit for Review
+              <Download className="h-3.5 w-3.5 text-slate-500" /> Export CSV
             </button>
+            {anyEditable && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => teacherFileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 px-3.5 py-2 text-xs font-bold text-indigo-800 shadow-2xs transition cursor-pointer"
+              >
+                <Upload className="h-3.5 w-3.5 text-indigo-600" /> Import Excel / CSV
+              </button>
+            )}
           </div>
-        ) : null}
+
+          {isEditing && anyEditable && (
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void save(false)}
+                className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+              >
+                Save Draft
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirming(true)}
+                className="rounded-xl bg-blue-600 hover:bg-blue-700 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+              >
+                Submit for Review
+              </button>
+            </div>
+          )}
+        </div>
 
         {confirming && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-5 shadow-xs">

@@ -377,7 +377,11 @@ export function AcademicYearsPage() {
       setEditYear(null);
       await load();
     } catch (caught) {
-      setFormError(caught instanceof Error ? caught.message : "Could not update the academic year.");
+      const msg = caught instanceof Error ? caught.message : "Could not update the academic year.";
+      setFormError(msg);
+      if (msg.toLowerCase().includes("not found")) {
+        void load();
+      }
     } finally {
       setSaving(false);
     }
@@ -510,6 +514,7 @@ export function AcademicYearsPage() {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
+                          setFormError("");
                           setEditYear(year);
                           setEditForm({
                             name: year.name,

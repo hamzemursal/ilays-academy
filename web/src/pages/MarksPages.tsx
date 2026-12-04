@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as XLSX from "xlsx";
 import {
   AlertCircle,
   AlertTriangle,
@@ -14,6 +15,7 @@ import {
   Download,
   Eye,
   FileCheck2,
+  FileSpreadsheet,
   FileText,
   Filter,
   GraduationCap,
@@ -32,6 +34,7 @@ import {
   Sparkles,
   Trash2,
   Unlock,
+  Upload,
   User,
   Users,
   X,
@@ -225,6 +228,7 @@ export function ResultsBoardPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const excelInputRef = useRef<HTMLInputElement | null>(null);
 
   // Search & Pagination in matrix
   const [searchQuery, setSearchQuery] = useState("");
@@ -899,6 +903,156 @@ export function ResultsBoardPage() {
     URL.revokeObjectURL(url);
   }
 
+  function exportSectionExcel() {
+    const header = [
+      "Roll",
+      "Student Name",
+      "Student ID",
+      ...sectionSubjects.map((s) => `${s.name} (${Math.min(100, s.maxMarks || 100)})`),
+    ];
+    const rows = sectionPeople.map(([enrollmentId, person]) => {
+      const studentDraft = matrixDrafts[enrollmentId] ?? {};
+      const subjectCols = sectionSubjects.map((s) => {
+        const cell = studentDraft[s.id];
+        if (cell?.isAbsent) return "ABS";
+        if (cell?.marks !== "" && cell?.marks != null) return Number(cell.marks);
+        const originalRow = s.rows.find((r) => r.enrollmentId === enrollmentId && r.section === sectionName);
+        if (originalRow?.isAbsent) return "ABS";
+        if (originalRow?.marks != null) return originalRow.marks;
+        return "";
+      });
+      return [person.roll, person.name, person.permanentId, ...subjectCols];
+    });
+    const worksheet = XLSX.utils.aoa_to_sheet([header, ...rows]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, `Section ${sectionName}`.slice(0, 31));
+    XLSX.writeFile(
+      workbook,
+      `Marks-Template-${currentClass?.label ?? "Class"}-Sec_${sectionName}-${exam?.term ?? "Term"}.xlsx`,
+    );
+  }
+
+  async function handleImportExcel(file: File) {
+    setError("");
+    setNotice("");
+    if (!sectionPeople.length || !sectionSubjects.length) {
+      setError("Select a class and section with students and subjects first.");
+      return;
+    }
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: "array" });
+      const firstSheetName = workbook.SheetNames[0];
+      if (!firstSheetName) {
+        setError("The uploaded Excel file has no sheets.");
+        return;
+      }
+      const sheet = workbook.Sheets[firstSheetName];
+      const rawRows = XLSX.utils.sheet_to_json<Array<string | number>>(sheet, { header: 1, defval: "" });
+      if (rawRows.length < 2) {
+        setError("The Excel file must include a header row and at least one student row.");
+        return;
+      }
+
+      const normalizeHeader = (val: unknown) =>
+        String(val ?? "")
+          .trim()
+          .replace(/\s*\(\d+\)\s*$/i, "")
+          .toLowerCase();
+
+      const headers = rawRows[0].map((cell) => normalizeHeader(cell));
+      const idColIdx = headers.findIndex((h) => h === "student id" || h === "permanent id" || h === "id" || h === "studentid");
+      const rollColIdx = headers.findIndex((h) => h === "roll" || h === "roll #" || h === "roll number");
+      const nameColIdx = headers.findIndex((h) => h === "student name" || h === "name" || h === "student");
+
+      if (idColIdx === -1 && rollColIdx === -1 && nameColIdx === -1) {
+        setError("Could not find a 'Student ID', 'Roll', or 'Student Name' column in the Excel header.");
+        return;
+      }
+
+      const subjectColMap: Array<{ colIdx: number; subject: (typeof sectionSubjects)[number] }> = [];
+      sectionSubjects.forEach((subj) => {
+        const targetName = subj.name.trim().toLowerCase();
+        const colIdx = headers.findIndex((h) => h === targetName);
+        if (colIdx !== -1) {
+          subjectColMap.push({ colIdx, subject: subj });
+        }
+      });
+
+      if (!subjectColMap.length) {
+        setError("No matching subject columns were found in the Excel header. Download the Excel template first to see the exact column names.");
+        return;
+      }
+
+      const byPermanentId = new Map(sectionPeople.map(([eid, p]) => [p.permanentId.trim().toLowerCase(), eid]));
+      const byRoll = new Map(sectionPeople.map(([eid, p]) => [String(p.roll).trim(), eid]));
+      const byName = new Map(sectionPeople.map(([eid, p]) => [p.name.trim().toLowerCase(), eid]));
+
+      const nextDrafts: Record<string, Record<string, { marks: string; isAbsent: boolean }>> = { ...matrixDrafts };
+      let importedCells = 0;
+      let matchedStudents = 0;
+      const warnings: string[] = [];
+
+      for (let r = 1; r < rawRows.length; r += 1) {
+        const row = rawRows[r];
+        if (!row || row.every((cell) => String(cell ?? "").trim() === "")) continue;
+
+        const rawId = idColIdx !== -1 ? String(row[idColIdx] ?? "").trim().toLowerCase() : "";
+        const rawRoll = rollColIdx !== -1 ? String(row[rollColIdx] ?? "").trim() : "";
+        const rawName = nameColIdx !== -1 ? String(row[nameColIdx] ?? "").trim().toLowerCase() : "";
+
+        const enrollmentId =
+          (rawId ? byPermanentId.get(rawId) : undefined) ??
+          (rawRoll ? byRoll.get(rawRoll) : undefined) ??
+          (rawName ? byName.get(rawName) : undefined);
+
+        if (!enrollmentId) {
+          warnings.push(`Row ${r + 1}: student not matched (${rawId || rawName || rawRoll || "empty"}).`);
+          continue;
+        }
+
+        matchedStudents += 1;
+        nextDrafts[enrollmentId] = { ...(nextDrafts[enrollmentId] ?? {}) };
+
+        for (const { colIdx, subject } of subjectColMap) {
+          const rawCell = row[colIdx];
+          const text = String(rawCell ?? "").trim();
+          if (text === "" || text === "—" || text === "-") continue;
+
+          if (/^(abs|absent|abs\s*\(0\))$/i.test(text)) {
+            nextDrafts[enrollmentId][subject.id] = { marks: "", isAbsent: true };
+            importedCells += 1;
+            continue;
+          }
+
+          const num = Number(text);
+          const cap = Math.min(100, subject.maxMarks || 100);
+          if (!Number.isFinite(num) || num < 0 || num > cap) {
+            warnings.push(`Row ${r + 1} (${subject.name}): "${text}" must be 0-${cap}.`);
+            continue;
+          }
+
+          nextDrafts[enrollmentId][subject.id] = { marks: String(Math.round(num)), isAbsent: false };
+          importedCells += 1;
+        }
+      }
+
+      if (importedCells === 0) {
+        setError(warnings[0] ?? "No valid marks found in the uploaded file.");
+        return;
+      }
+
+      setMatrixDrafts(nextDrafts);
+      setIsMatrixEditing(true);
+      setNotice(
+        `Imported ${importedCells} mark(s) for ${matchedStudents} student(s) from "${file.name}". Review the table and click 'Save as Draft' or 'Save & Approve Now'.${warnings.length ? ` (${warnings.length} skipped: ${warnings.slice(0, 2).join(" ")})` : ""
+        }`,
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not read the uploaded Excel file.");
+    }
+  }
+
   // Clear all marks in matrix with confirmation
   function handleClearAllMarks() {
     const next: Record<string, Record<string, { marks: string; isAbsent: boolean }>> = {};
@@ -955,17 +1109,15 @@ export function ResultsBoardPage() {
                   .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not fetch publish scope."))
                   .finally(() => setBusy(false));
               }}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all duration-200 shrink-0 ${
-                readyCount > 0
-                  ? "bg-emerald-600 text-white hover:bg-emerald-500 shadow-sm shadow-emerald-600/25 active:scale-95"
-                  : "bg-indigo-600 text-white/95 opacity-85 cursor-not-allowed shadow-xs"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all duration-200 shrink-0 ${readyCount > 0
+                ? "bg-emerald-600 text-white hover:bg-emerald-500 shadow-sm shadow-emerald-600/25 active:scale-95"
+                : "bg-indigo-600 text-white/95 opacity-85 cursor-not-allowed shadow-xs"
+                }`}
             >
               <Send className="h-3.5 w-3.5" />
               <span>Publish Results</span>
-              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
-                readyCount > 0 ? "bg-white text-emerald-700" : "bg-white/20 text-white"
-              }`}>
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${readyCount > 0 ? "bg-white text-emerald-700" : "bg-white/20 text-white"
+                }`}>
                 {readyCount}
               </span>
             </button>
@@ -1105,15 +1257,14 @@ export function ResultsBoardPage() {
                 <span>{s.name}</span>
                 <span className="text-[10px] font-normal text-indigo-500">({s.maxMarks})</span>
                 <span
-                  className={`rounded-md px-1.5 py-0.2 text-[9px] font-bold ${
-                    isBoth
-                      ? "bg-emerald-100 text-emerald-800"
-                      : isT1
+                  className={`rounded-md px-1.5 py-0.2 text-[9px] font-bold ${isBoth
+                    ? "bg-emerald-100 text-emerald-800"
+                    : isT1
                       ? "bg-sky-100 text-sky-800"
                       : isT2
-                      ? "bg-purple-100 text-purple-800"
-                      : "bg-indigo-100 text-indigo-800"
-                  }`}
+                        ? "bg-purple-100 text-purple-800"
+                        : "bg-indigo-100 text-indigo-800"
+                    }`}
                 >
                   {isBoth ? "T1 & T2" : isT1 ? "Term 1" : isT2 ? "Term 2" : "Active"}
                 </span>
@@ -1366,9 +1517,8 @@ export function ResultsBoardPage() {
                                   [row.enrollmentId]: { ...prev[row.enrollmentId], marks: val, isAbsent: false },
                                 }));
                               }}
-                              className={`w-24 text-center font-bold text-base ${inputCls} ${
-                                isAbsent ? "bg-slate-100 cursor-not-allowed text-slate-400" : ""
-                              }`}
+                              className={`w-24 text-center font-bold text-base ${inputCls} ${isAbsent ? "bg-slate-100 cursor-not-allowed text-slate-400" : ""
+                                }`}
                             />
                           ) : isAbsent ? (
                             <span className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 border border-rose-200">
@@ -1426,12 +1576,11 @@ export function ResultsBoardPage() {
                         </td>
 
                         <td className="px-4 py-3 text-center">
-                          <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                            row.state === "PUBLISHED" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
+                          <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${row.state === "PUBLISHED" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" :
                             row.state === "VERIFIED" ? "bg-indigo-50 text-indigo-700 border border-indigo-200" :
-                            row.state === "SUBMITTED" ? "bg-blue-50 text-blue-700 border border-blue-200" :
-                            "bg-slate-100 text-slate-600"
-                          }`}>
+                              row.state === "SUBMITTED" ? "bg-blue-50 text-blue-700 border border-blue-200" :
+                                "bg-slate-100 text-slate-600"
+                            }`}>
                             {row.state === "PUBLISHED" ? "Published" : row.state === "VERIFIED" ? "Approved" : row.state === "SUBMITTED" ? "Submitted" : "Draft"}
                           </span>
                         </td>
@@ -1609,11 +1758,10 @@ export function ResultsBoardPage() {
         /* 5. PRIMARY WORKSPACE: MULTI-SUBJECT LIVE MARKS MATRIX */
         <section className="space-y-3">
           {sectionPeople.length > 0 && sectionSubjects.length > 0 && (
-            <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-xs ${
-              sectionPublishSummary.unpublishedSubjects.length > 0
-                ? "border-amber-200 bg-amber-50/70 text-amber-900"
-                : "border-emerald-200 bg-emerald-50/70 text-emerald-900"
-            }`}>
+            <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-xs ${sectionPublishSummary.unpublishedSubjects.length > 0
+              ? "border-amber-200 bg-amber-50/70 text-amber-900"
+              : "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+              }`}>
               {sectionPublishSummary.unpublishedSubjects.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 font-bold text-amber-800">
@@ -1660,15 +1808,14 @@ export function ResultsBoardPage() {
                           <div className="flex items-center justify-center gap-1 mt-0.5">
                             <span className="text-[10px] text-slate-400 font-normal">({s.maxMarks})</span>
                             <span
-                              className={`rounded px-1 text-[9px] font-bold ${
-                                isBoth
-                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                  : isT1
+                              className={`rounded px-1 text-[9px] font-bold ${isBoth
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : isT1
                                   ? "bg-sky-50 text-sky-700 border border-sky-200"
                                   : isT2
-                                  ? "bg-purple-50 text-purple-700 border border-purple-200"
-                                  : "bg-slate-100 text-slate-600"
-                              }`}
+                                    ? "bg-purple-50 text-purple-700 border border-purple-200"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
                             >
                               {isBoth ? "T1 & T2" : isT1 ? "Term 1" : isT2 ? "Term 2" : ""}
                             </span>
@@ -1774,9 +1921,8 @@ export function ResultsBoardPage() {
                                       },
                                     }));
                                   }}
-                                  className={`w-20 text-center font-bold text-sm py-1.5 px-2 rounded-xl border border-slate-300 bg-white transition-all hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 outline-none shadow-2xs cursor-text ${
-                                    isAbsent ? "bg-rose-50/80 text-rose-700 font-bold border-rose-200 cursor-not-allowed" : ""
-                                  }`}
+                                  className={`w-20 text-center font-bold text-sm py-1.5 px-2 rounded-xl border border-slate-300 bg-white transition-all hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 outline-none shadow-2xs cursor-text ${isAbsent ? "bg-rose-50/80 text-rose-700 font-bold border-rose-200 cursor-not-allowed" : ""
+                                    }`}
                                 />
                               ) : isAbsent ? (
                                 <span className="inline-block rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 border border-rose-200">
@@ -1785,11 +1931,10 @@ export function ResultsBoardPage() {
                               ) : val !== "" ? (
                                 <span
                                   title={originalRow?.state === "PUBLISHED" ? "Published" : "Not yet published"}
-                                  className={`inline-block min-w-[3.25rem] rounded-xl border px-3 py-1.5 text-sm font-bold ${
-                                    originalRow?.state === "PUBLISHED"
-                                      ? "border-emerald-200 bg-emerald-50/40 text-slate-800"
-                                      : "border-amber-200 bg-amber-50/60 text-amber-900"
-                                  }`}
+                                  className={`inline-block min-w-[3.25rem] rounded-xl border px-3 py-1.5 text-sm font-bold ${originalRow?.state === "PUBLISHED"
+                                    ? "border-emerald-200 bg-emerald-50/40 text-slate-800"
+                                    : "border-amber-200 bg-amber-50/60 text-amber-900"
+                                    }`}
                                 >
                                   {val}
                                 </span>
@@ -1819,18 +1964,17 @@ export function ResultsBoardPage() {
 
                         {/* STATUS BADGE */}
                         <td className="px-3 py-3.5 text-center whitespace-nowrap">
-                          <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                            allPublished && enteredSubjectsCount === sectionSubjects.length
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                              : allApproved && enteredSubjectsCount === sectionSubjects.length
+                          <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${allPublished && enteredSubjectsCount === sectionSubjects.length
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            : allApproved && enteredSubjectsCount === sectionSubjects.length
                               ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
                               : "bg-amber-50 text-amber-800 border border-amber-200"
-                          }`}>
+                            }`}>
                             {allPublished && enteredSubjectsCount === sectionSubjects.length
                               ? "Published"
                               : allApproved && enteredSubjectsCount === sectionSubjects.length
-                              ? "Approved (Unpub)"
-                              : "Unpublished"}
+                                ? "Approved (Unpub)"
+                                : "Unpublished"}
                           </span>
                         </td>
                       </tr>
@@ -1883,11 +2027,10 @@ export function ResultsBoardPage() {
                       key={i + 1}
                       type="button"
                       onClick={() => setCurrentPage(i + 1)}
-                      className={`grid h-7 w-7 place-items-center rounded-lg text-xs font-bold transition-all ${
-                        currentPage === i + 1
-                          ? "bg-blue-600 text-white shadow-sm"
-                          : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
+                      className={`grid h-7 w-7 place-items-center rounded-lg text-xs font-bold transition-all ${currentPage === i + 1
+                        ? "bg-blue-600 text-white shadow-sm"
+                        : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
                     >
                       {i + 1}
                     </button>
@@ -1917,12 +2060,40 @@ export function ResultsBoardPage() {
                   <Trash2 className="h-3.5 w-3.5" /> Clear All Marks
                 </button>
               )}
+              <input
+                ref={excelInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    void handleImportExcel(file);
+                  }
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={exportSectionExcel}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition-colors shadow-sm"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> Export Excel
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => excelInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-100 transition-colors shadow-sm"
+              >
+                <Upload className="h-3.5 w-3.5 text-indigo-600" /> Import Excel
+              </button>
               <button
                 type="button"
                 onClick={exportSectionCSV}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm"
               >
-                <Download className="h-3.5 w-3.5 text-slate-500" /> Export Template / CSV
+                <Download className="h-3.5 w-3.5 text-slate-500" /> Export CSV
               </button>
               <button
                 type="button"
@@ -2039,12 +2210,18 @@ export function ResultsBoardPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 text-lg">
-                    {successReceipt.status.includes("PUBLISH") ? "Results Published" : "Marks Approved"}
+                    {successReceipt.status.includes("PUBLISH")
+                      ? "Results Published"
+                      : successReceipt.status.includes("DRAFT")
+                        ? "Marks Saved as Draft"
+                        : "Marks Approved"}
                   </h3>
                   <p className="text-xs text-slate-500">
                     {successReceipt.status.includes("PUBLISH")
                       ? "Exam marks are now published to student portals."
-                      : "Student marks have been approved successfully."}
+                      : successReceipt.status.includes("DRAFT")
+                        ? "Draft marks have been saved. Click 'Save & Approve Now' when ready to approve."
+                        : "Student marks have been approved successfully."}
                   </p>
                 </div>
               </div>
