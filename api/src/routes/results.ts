@@ -41,11 +41,11 @@ const saveSchema = z.object({
   rows: z.array(
     z.object({
       enrollmentId: z.string(),
-      marks: z.number().int().min(0).nullable(),
+      marks: z.number().int().min(0).max(100).nullable(),
       isAbsent: z.boolean(),
       comment: z.string().optional(),
       isReExam: z.boolean().optional(),
-      originalMarks: z.number().int().nullable().optional(),
+      originalMarks: z.number().int().min(0).max(100).nullable().optional(),
     }),
   ),
 });
@@ -172,17 +172,19 @@ async function syncExamScope(
   const existingSubjects = await prisma.examSubject.findMany({ where: { examId } });
   for (const row of existingSubjects) {
     if (uniqueSubjects.has(`${row.classGroupId}|${row.subjectId}`)) continue;
-    if (allClassIds.includes(row.classGroupId)) {
-      // Keep existing subject active if its class group is retained
-      continue;
-    }
-    const resultCount = await prisma.subjectResult.count({ where: { examSubjectId: row.id } });
+    const resultCount = await prisma.subjectResult.count({
+      where: {
+        examSubjectId: row.id,
+        OR: [{ marks: { not: null } }, { isAbsent: true }, { state: { not: "DRAFT" as const } }],
+      },
+    });
     if (resultCount > 0) {
       await prisma.examSubject.update({
         where: { id: row.id },
         data: { status: "REMOVED", removedAt: new Date() },
       });
     } else {
+      await prisma.subjectResult.deleteMany({ where: { examSubjectId: row.id } });
       await prisma.examSubject.delete({ where: { id: row.id } });
     }
   }
@@ -198,12 +200,18 @@ async function syncExamScope(
 
     // Link SectionSubject for each section belonging to this class group
     const classSections = sections.filter((s) => s.classGroupId === subject.classGroupId);
+    let subjectMaxMarks = Math.min(100, Math.max(1, generalMax));
     for (const cs of classSections) {
-      await prisma.sectionSubject.upsert({
-        where: { sectionId_subjectId: { sectionId: cs.id, subjectId: subject.subjectId } },
-        update: {},
-        create: { sectionId: cs.id, subjectId: subject.subjectId },
-      });
+      const existingSectionSub = cs.subjects.find((ss) => ss.subjectId === subject.subjectId);
+      if (existingSectionSub) {
+        subjectMaxMarks = Math.min(100, Math.max(1, existingSectionSub.maxMarks ?? 100));
+      } else {
+        await prisma.sectionSubject.upsert({
+          where: { sectionId_subjectId: { sectionId: cs.id, subjectId: subject.subjectId } },
+          update: {},
+          create: { sectionId: cs.id, subjectId: subject.subjectId, maxMarks: subjectMaxMarks },
+        });
+      }
 
       if (subject.teacherId) {
         await prisma.teacherAssignment.upsert({
@@ -220,6 +228,8 @@ async function syncExamScope(
       }
     }
 
+    const subjectMinMarks = Math.round(subjectMaxMarks / 2);
+
     await prisma.examSubject.upsert({
       where: {
         examId_classGroupId_subjectId: {
@@ -228,13 +238,13 @@ async function syncExamScope(
           subjectId: subject.subjectId,
         },
       },
-      update: { examDay, maxMarks: generalMax, minMarks: passMark, status: "ACTIVE", removedAt: null },
+      update: { examDay, maxMarks: subjectMaxMarks, minMarks: subjectMinMarks, status: "ACTIVE", removedAt: null },
       create: {
         examId,
         classGroupId: subject.classGroupId,
         subjectId: subject.subjectId,
-        maxMarks: generalMax,
-        minMarks: passMark,
+        maxMarks: subjectMaxMarks,
+        minMarks: subjectMinMarks,
         examDay,
         status: "ACTIVE",
       },
@@ -330,11 +340,15 @@ resultsRouter.post("/exams/:id/sections", requireAuth, requireRole("SCHOOL_ADMIN
         create: { examId: exam.id, sectionId: section.id },
       });
 
-      // Auto-provision exam subjects for this section's curriculum
+      // Auto-provision exam subjects for this section's curriculum respecting each subject's termsScope
       const sectionSubjects = await prisma.sectionSubject.findMany({
         where: { sectionId: section.id },
       });
       for (const ss of sectionSubjects) {
+        if (ss.termsScope === "TERM_1_ONLY" && exam.term === "TERM_2") continue;
+        if (ss.termsScope === "TERM_2_ONLY" && exam.term === "TERM_1") continue;
+        const ssMax = Math.min(100, Math.max(1, ss.maxMarks ?? exam.generalMax));
+        const ssMin = Math.round(ssMax / 2);
         await prisma.examSubject.upsert({
           where: {
             examId_classGroupId_subjectId: {
@@ -348,8 +362,8 @@ resultsRouter.post("/exams/:id/sections", requireAuth, requireRole("SCHOOL_ADMIN
             examId: exam.id,
             classGroupId: section.classGroupId,
             subjectId: ss.subjectId,
-            maxMarks: exam.generalMax,
-            minMarks: Math.round(exam.generalMax / 2),
+            maxMarks: ssMax,
+            minMarks: ssMin,
             status: "ACTIVE",
           },
         });
@@ -1187,14 +1201,15 @@ resultsRouter.post("/exams/:id/admin-marks", requireAuth, requireRole("SCHOOL_AD
       const current = await prisma.subjectResult.findUnique({
         where: { enrollmentId_examSubjectId: { enrollmentId: enrollment.id, examSubjectId: examSubject.id } },
       });
-      if (!row.isAbsent && row.marks !== null && (row.marks < 0 || row.marks > examSubject.maxMarks)) {
-        throw new HttpError(400, `Marks must be from 0 to ${examSubject.maxMarks}.`);
+      const maxAllowed = Math.min(100, examSubject.maxMarks);
+      if (!row.isAbsent && row.marks !== null && (row.marks < 0 || row.marks > maxAllowed)) {
+        throw new HttpError(400, `Marks must be from 0 to ${maxAllowed}.`);
       }
-      const keepPublished = current?.state === "PUBLISHED";
       const isReExam = Boolean(row.isReExam);
       const commentValue = isReExam
         ? `RE_EXAM:${row.originalMarks ?? current?.marks ?? ""}`
         : (row.comment !== undefined ? row.comment : current?.comment);
+      const nextState = current?.state === "PUBLISHED" ? "PUBLISHED" : "SUBMITTED";
       await prisma.subjectResult.upsert({
         where: { enrollmentId_examSubjectId: { enrollmentId: enrollment.id, examSubjectId: examSubject.id } },
         create: {
@@ -1210,9 +1225,9 @@ resultsRouter.post("/exams/:id/admin-marks", requireAuth, requireRole("SCHOOL_AD
           marks: row.isAbsent ? null : row.marks,
           isAbsent: row.isAbsent,
           comment: commentValue,
-          state: keepPublished ? "PUBLISHED" : "SUBMITTED",
+          state: nextState,
           submittedAt: new Date(),
-          publishedAt: keepPublished ? new Date() : current?.publishedAt,
+          publishedAt: current?.publishedAt,
           editAllowed: false,
         },
       });
@@ -1240,7 +1255,7 @@ const bulkMatrixMarksSchema = z.object({
       marks: z.array(
         z.object({
           examSubjectId: z.string().min(1),
-          marks: z.number().min(0).max(1000).nullable(),
+          marks: z.number().int().min(0).max(100).nullable(),
           isAbsent: z.boolean().default(false),
           comment: z.string().optional(),
         })
@@ -1283,19 +1298,17 @@ resultsRouter.post("/exams/:id/bulk-matrix-marks", requireAuth, requireRole("SCH
         });
         if (!isSubjectAssigned) continue;
 
-        if (!item.isAbsent && item.marks !== null && (item.marks < 0 || item.marks > es.maxMarks)) {
-          throw new HttpError(400, `Marks must be between 0 and ${es.maxMarks}.`);
+        const maxAllowed = Math.min(100, es.maxMarks);
+        if (!item.isAbsent && item.marks !== null && (item.marks < 0 || item.marks > maxAllowed)) {
+          throw new HttpError(400, `Marks must be between 0 and ${maxAllowed}.`);
         }
 
         const current = await prisma.subjectResult.findUnique({
           where: { enrollmentId_examSubjectId: { enrollmentId: enrollment.id, examSubjectId: es.id } },
         });
 
-        const keepPublished = current?.state === "PUBLISHED";
-        const nextState = keepPublished
-          ? "PUBLISHED"
-          : body.data.approveImmediately
-          ? "VERIFIED"
+        const nextState = body.data.approveImmediately
+          ? (current?.state === "PUBLISHED" ? "PUBLISHED" : "VERIFIED")
           : "SUBMITTED";
 
         await prisma.subjectResult.upsert({
@@ -1317,7 +1330,8 @@ resultsRouter.post("/exams/:id/bulk-matrix-marks", requireAuth, requireRole("SCH
             comment: item.comment !== undefined ? item.comment : current?.comment,
             state: nextState,
             submittedAt: new Date(),
-            publishedAt: keepPublished ? new Date() : current?.publishedAt,
+            publishedAt: nextState === "PUBLISHED" ? current?.publishedAt : null,
+            publishedByUserId: nextState === "PUBLISHED" ? current?.publishedByUserId : null,
             reviewedByUserId: body.data.approveImmediately ? req.authUser!.id : current?.reviewedByUserId,
             reviewedAt: body.data.approveImmediately ? new Date() : current?.reviewedAt,
             editAllowed: false,
@@ -1342,6 +1356,52 @@ resultsRouter.post("/exams/:id/bulk-matrix-marks", requireAuth, requireRole("SCH
       studentsCount: body.data.entries.length,
       approved: body.data.approveImmediately,
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const unlockSectionMarksSchema = z.object({
+  classId: z.string().min(1),
+  sectionName: z.string().min(1),
+});
+
+resultsRouter.post("/exams/:id/unlock-section-marks", requireAuth, requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+  try {
+    const school = await schoolOfAdmin(req.authUser!.id);
+    const body = unlockSectionMarksSchema.safeParse(req.body);
+    if (!body.success) throw new HttpError(400, "Class and section are required to unlock marks.");
+    const exam = await prisma.exam.findFirst({ where: { id: String(req.params.id), schoolId: school.id } });
+    if (!exam) throw new HttpError(404, "Exam was not found.");
+
+    const updated = await prisma.subjectResult.updateMany({
+      where: {
+        state: "PUBLISHED",
+        examSubject: { examId: exam.id, status: { not: "REMOVED" } },
+        enrollment: {
+          schoolId: school.id,
+          academicYearId: exam.academicYearId,
+          classGroupId: body.data.classId,
+          section: { name: body.data.sectionName },
+        },
+      },
+      data: {
+        state: "VERIFIED",
+        publishedAt: null,
+        publishedByUserId: null,
+      },
+    });
+
+    await writeAudit({
+      schoolId: school.id,
+      actorUserId: req.authUser!.id,
+      action: "MARKS_UNLOCKED_FOR_EDIT",
+      entityType: "Exam",
+      entityId: exam.id,
+      summary: `School admin unlocked ${updated.count} published mark(s) for editing in section ${body.data.sectionName}.`,
+    });
+
+    res.json({ ok: true, unlocked: updated.count });
   } catch (error) {
     next(error);
   }
@@ -2364,7 +2424,6 @@ resultsRouter.put("/my-marks", requireAuth, requireRole("TEACHER"), async (req, 
       if (!row.isAbsent && row.marks !== null && (row.marks < 0 || row.marks > examSubject.maxMarks)) {
         throw new HttpError(400, `Marks must be from 0 to ${examSubject.maxMarks}.`);
       }
-      if (row.isAbsent && !row.comment?.trim()) throw new HttpError(400, "An absent student needs a comment.");
       await prisma.subjectResult.update({
         where: { id: current.id },
         data: {
@@ -2439,14 +2498,14 @@ function sectionBoardStatus(statuses: string[]) {
 }
 
 function markIsValid(row: { marks: number | null; isAbsent: boolean; comment: string | null }, bounds: { minMarks: number; maxMarks: number }) {
-  if (row.isAbsent) return Boolean(row.comment?.trim());
+  if (row.isAbsent) return true;
   return row.marks !== null && row.marks >= 0 && row.marks <= bounds.maxMarks;
 }
 
 function markIssue(row: { marks: number | null; isAbsent: boolean; comment: string | null; state: string } | undefined, minMarks: number, maxMarks: number) {
   if (!row || row.state === "WAITING") return "Missing mark";
   if (row.state === "PUBLISHED" || row.state === "VERIFIED") return markIsValid(row, { minMarks, maxMarks }) ? null : "Approved mark is incomplete";
-  if (row.isAbsent && !row.comment?.trim()) return "Absent student needs a comment";
+  if (row.isAbsent) return null;
   if (!row.isAbsent && row.marks === null) return "Mark is missing";
   if (!row.isAbsent && row.marks !== null && (row.marks < 0 || row.marks > maxMarks)) return `Mark must be from 0 to ${maxMarks}`;
   return null;

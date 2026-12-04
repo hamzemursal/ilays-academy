@@ -18,6 +18,7 @@ import {
   Filter,
   GraduationCap,
   Layers,
+  Lock,
   Pencil,
   Plus,
   Printer,
@@ -30,6 +31,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Unlock,
   User,
   Users,
   X,
@@ -180,6 +182,16 @@ function sectionScore(subjects: ReviewSubject[], enrollmentId: string) {
   return { cells, ...provisionalTotal(cells) };
 }
 
+function validateMarkInput(raw: string, maxMarks: number): { valid: boolean; message?: string } {
+  if (raw === "") return { valid: true };
+  const cap = Math.min(100, maxMarks || 100);
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 0 || num > cap) {
+    return { valid: false, message: `Marks must be between 0 and ${cap}.` };
+  }
+  return { valid: true };
+}
+
 export function ResultsBoardPage() {
   const [years, setYears] = useState<Placement[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
@@ -200,12 +212,14 @@ export function ResultsBoardPage() {
   // Detailed single subject inspection & marks editing
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   const [isEditingMarks, setIsEditingMarks] = useState(false);
+  const [isMatrixEditing, setIsMatrixEditing] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, { marks: string; isAbsent: boolean }>>({});
 
   // Modals & triggers
   const [preview, setPreview] = useState<PublishScope | null>(null);
   const [successReceipt, setSuccessReceipt] = useState<SuccessReceipt | null>(null);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [unlockConfirmOpen, setUnlockConfirmOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -366,9 +380,57 @@ export function ResultsBoardPage() {
     return [...people.entries()].sort((a, b) => a[1].roll - b[1].roll);
   }, [sectionSubjects, sectionName]);
 
+  const hasExistingMatrixMarks = useMemo(() => {
+    return sectionPeople.some(([enrollmentId]) =>
+      sectionSubjects.some((subj) => {
+        const row = subj.rows.find((r) => r.enrollmentId === enrollmentId && r.section === sectionName);
+        return Boolean(row && (row.marks != null || row.isAbsent));
+      }),
+    );
+  }, [sectionPeople, sectionSubjects, sectionName]);
+
+  const allMatrixPublished = useMemo(() => {
+    if (!sectionPeople.length || !sectionSubjects.length) return false;
+    return sectionPeople.every(([enrollmentId]) =>
+      sectionSubjects.every((subj) => {
+        const row = subj.rows.find((r) => r.enrollmentId === enrollmentId && r.section === sectionName);
+        return row?.state === "PUBLISHED";
+      }),
+    );
+  }, [sectionPeople, sectionSubjects, sectionName]);
+
+  const matrixEditable = !hasExistingMatrixMarks || isMatrixEditing;
+
+  const sectionPublishSummary = useMemo(() => {
+    const unpublishedSubjects: Array<{ id: string; name: string; unpublishedCount: number; readyCount: number }> = [];
+    const unpublishedStudentIds = new Set<string>();
+
+    sectionSubjects.forEach((subj) => {
+      let unpub = 0;
+      let ready = 0;
+      sectionPeople.forEach(([enrollmentId]) => {
+        const row = subj.rows.find((r) => r.enrollmentId === enrollmentId && r.section === sectionName);
+        if (row?.state !== "PUBLISHED") {
+          unpub += 1;
+          unpublishedStudentIds.add(enrollmentId);
+          if (row?.state === "VERIFIED") ready += 1;
+        }
+      });
+      if (unpub > 0) {
+        unpublishedSubjects.push({ id: subj.id, name: subj.name, unpublishedCount: unpub, readyCount: ready });
+      }
+    });
+
+    return {
+      unpublishedSubjects,
+      unpublishedStudentsCount: unpublishedStudentIds.size,
+    };
+  }, [sectionSubjects, sectionPeople, sectionName]);
+
   // Clear drafts when switching exam, class, or section
   useEffect(() => {
     setMatrixDrafts({});
+    setIsMatrixEditing(false);
   }, [exam?.id, classId, sectionName]);
 
   // Sync latest backend marks into matrixDrafts without wiping unsubmitted user edits
@@ -419,6 +481,26 @@ export function ResultsBoardPage() {
     setDrafts(next);
   }, [selectedSubjectId, isEditingMarks, activeSubjectRoster]);
 
+  async function handleUnlockPublishedMarks() {
+    if (!exam || !classId || !sectionName) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api<{ ok: boolean; unlocked: number }>(`/api/v1/exams/${exam.id}/unlock-section-marks`, {
+        method: "POST",
+        body: JSON.stringify({ classId, sectionName }),
+      });
+      setUnlockConfirmOpen(false);
+      setIsMatrixEditing(true);
+      setNotice(`Unlocked ${res.unlocked} mark(s) for editing. Parents and students will not see them until published again.`);
+      setTick((t) => t + 1);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Failed to unlock published marks.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   // Bulk Matrix Marks Save (Save as Draft OR Save & Approve Now)
   async function handleSaveMatrixMarks(approveImmediately = false) {
     if (!exam) return;
@@ -449,10 +531,13 @@ export function ResultsBoardPage() {
 
         const rawVal = cell?.marks !== undefined ? cell.marks : (studentRow?.marks != null ? String(studentRow.marks) : "");
         if (rawVal !== "" && rawVal != null) {
+          const cap = Math.min(100, subj.maxMarks || 100);
           const num = Number(rawVal);
-          if (Number.isFinite(num) && num >= 0 && num <= subj.maxMarks) {
-            marksArr.push({ examSubjectId: subj.id, marks: Math.round(num), isAbsent: false });
+          if (!Number.isFinite(num) || num < 0 || num > cap) {
+            setError(`Marks for ${subj.name} must be between 0 and ${cap}.`);
+            return;
           }
+          marksArr.push({ examSubjectId: subj.id, marks: Math.round(num), isAbsent: false });
         }
       }
 
@@ -498,6 +583,7 @@ export function ResultsBoardPage() {
 
       setNotice(approveImmediately ? `Successfully saved and APPROVED ${res.saved} marks!` : `Saved ${res.saved} marks as draft.`);
       setMatrixDrafts({});
+      setIsMatrixEditing(false);
       setTick((t) => t + 1);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Failed to save marks matrix.");
@@ -519,7 +605,10 @@ export function ResultsBoardPage() {
       }
       if (draft.marks === "" || draft.marks == null) continue;
       const num = Number(draft.marks);
-      if (!Number.isFinite(num) || num < 0 || num > activeSubject.maxMarks) continue;
+      if (!Number.isFinite(num) || num < 0 || num > activeSubject.maxMarks || num > 100) {
+        setError(`Marks for ${row.student} must be between 0 and ${activeSubject.maxMarks}.`);
+        return;
+      }
       rows.push({ enrollmentId: row.enrollmentId, marks: Math.round(num), isAbsent: false, comment: "" });
     }
 
@@ -825,21 +914,36 @@ export function ResultsBoardPage() {
   }
 
   return (
-    <div className="space-y-5 pb-16">
-      {/* 1. TOP HEADER & FILTER BAR (Matches Mockup Image 2) */}
-      <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-5 lg:flex-row lg:items-center">
-          <div>
-            <h1 className="text-xl font-black text-slate-900 sm:text-2xl">
+    <div className="space-y-4 pb-14">
+      {/* 1. COMPACT RESPONSIVE HEADER & FILTER BAR */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+        <div className="flex flex-col justify-between gap-3 border-b border-slate-100 pb-3.5 lg:flex-row lg:items-center">
+          <div className="min-w-0">
+            <h1 className="text-base font-extrabold text-slate-900 sm:text-lg">
               School Examination Board
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Enter marks for all students in a class and all subjects at once. Review teacher entries, edit marks with full admin authority, and publish verified school results.
+            <p className="mt-0.5 text-xs text-slate-500">
+              Manage class marks, review entries, and publish verified results.
             </p>
           </div>
 
-          {/* VIBRANT BLUE PUBLISH BUTTON WITH READY PILL */}
-          <div className="flex flex-col items-start gap-2 sm:items-end">
+          {/* COMPACT VISIBLE PUBLISH RESULTS BUTTON + COUNTS */}
+          <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700 border border-emerald-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {publishedCount} Published
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700 border border-indigo-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+                {readyCount} Ready
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-0.5 font-semibold text-amber-700 border border-amber-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                {pendingCount + waitingCount} Pending
+              </span>
+            </div>
+
             <button
               type="button"
               disabled={!exam || busy || readyCount === 0}
@@ -851,41 +955,31 @@ export function ResultsBoardPage() {
                   .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not fetch publish scope."))
                   .finally(() => setBusy(false));
               }}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-all duration-200 ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all duration-200 shrink-0 ${
                 readyCount > 0
-                  ? "bg-blue-600 text-white hover:bg-blue-700 shadow-md shadow-blue-500/25 active:scale-95"
-                  : "bg-blue-50 text-blue-700 border border-blue-200 cursor-not-allowed hover:bg-blue-100/70"
+                  ? "bg-emerald-600 text-white hover:bg-emerald-500 shadow-sm shadow-emerald-600/25 active:scale-95"
+                  : "bg-indigo-600 text-white/95 opacity-85 cursor-not-allowed shadow-xs"
               }`}
             >
-              <Send className="h-4 w-4" />
-              <span>Publish Results to Portal</span>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                readyCount > 0 ? "bg-white text-blue-700 shadow-sm" : "bg-blue-200/80 text-blue-800"
+              <Send className="h-3.5 w-3.5" />
+              <span>Publish Results</span>
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                readyCount > 0 ? "bg-white text-emerald-700" : "bg-white/20 text-white"
               }`}>
-                {readyCount} ready
+                {readyCount}
               </span>
             </button>
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-              <span><strong>{publishedCount}</strong> Published</span>
-              <span className="text-slate-300">|</span>
-              <span className="inline-block h-2 w-2 rounded-full bg-indigo-500" />
-              <span><strong>{readyCount}</strong> Approved (Private)</span>
-              <span className="text-slate-300">|</span>
-              <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
-              <span><strong>{pendingCount + waitingCount}</strong> Pending Entry/Review</span>
-            </div>
           </div>
         </div>
 
         {/* COMPACT FILTER BAR WITH 4 SELECTORS AND RIGHT SUMMARY CHIP */}
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-center">
+        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
               1. Academic Year
             </label>
             <select
-              className={`${inputCls} mt-1 w-full text-xs font-bold py-2`}
+              className={`${inputCls} mt-1 w-full text-xs font-bold py-1.5`}
               value={yearId}
               onChange={(e) => {
                 setYearId(e.target.value);
@@ -899,11 +993,11 @@ export function ResultsBoardPage() {
           </div>
 
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
               2. Exam Term
             </label>
             <select
-              className={`${inputCls} mt-1 w-full text-xs font-bold py-2`}
+              className={`${inputCls} mt-1 w-full text-xs font-bold py-1.5`}
               value={exam?.term ?? ""}
               onChange={(e) => {
                 setTerm(e.target.value);
@@ -918,11 +1012,11 @@ export function ResultsBoardPage() {
           </div>
 
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
               3. Class / Form
             </label>
             <select
-              className={`${inputCls} mt-1 w-full text-xs font-bold py-2`}
+              className={`${inputCls} mt-1 w-full text-xs font-bold py-1.5`}
               value={classId}
               onChange={(e) => {
                 setClassId(e.target.value);
@@ -938,11 +1032,11 @@ export function ResultsBoardPage() {
           </div>
 
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
               4. Section
             </label>
             <select
-              className={`${inputCls} mt-1 w-full text-xs font-bold py-2`}
+              className={`${inputCls} mt-1 w-full text-xs font-bold py-1.5`}
               value={sectionName}
               onChange={(e) => {
                 setSectionName(e.target.value);
@@ -957,14 +1051,12 @@ export function ResultsBoardPage() {
           </div>
 
           {/* RIGHT SUMMARY PILL CARD */}
-          <div className="flex items-center justify-center rounded-2xl bg-indigo-50/70 border border-indigo-100 p-2.5 text-center mt-3 lg:mt-0">
-            <div className="flex items-center gap-3 text-xs font-bold text-indigo-950">
-              <Users className="h-4 w-4 text-indigo-600 shrink-0" />
-              <div>
-                <span>Students: <strong>{sectionPeople.length}</strong></span>
-                <span className="mx-1.5 text-indigo-300">|</span>
-                <span>Subjects: <strong>{sectionSubjects.length}</strong></span>
-              </div>
+          <div className="flex items-center justify-center rounded-xl bg-indigo-50/70 border border-indigo-100 px-3 py-2 text-center sm:col-span-2 lg:col-span-1">
+            <div className="flex items-center gap-2 text-xs font-bold text-indigo-950">
+              <Users className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+              <span>Students: <strong>{sectionPeople.length}</strong></span>
+              <span className="text-indigo-300">|</span>
+              <span>Subjects: <strong>{sectionSubjects.length}</strong></span>
             </div>
           </div>
         </div>
@@ -1056,7 +1148,40 @@ export function ResultsBoardPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {activeTab === "results_matrix" && exam && sectionSubjects.length > 0 && sectionPeople.length > 0 && (
+            hasExistingMatrixMarks && !isMatrixEditing ? (
+              <div className="flex items-center gap-2">
+                {allMatrixPublished && (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
+                    <CheckCheck className="h-3.5 w-3.5" /> Published
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setIsMatrixEditing(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-500 transition-colors"
+                >
+                  <Pencil className="h-3.5 w-3.5" /> Edit Marks
+                </button>
+              </div>
+            ) : hasExistingMatrixMarks && isMatrixEditing ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMatrixEditing(false);
+                  setMatrixDrafts({});
+                  setError("");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                <X className="h-3.5 w-3.5" /> Cancel Edit
+              </button>
+            ) : null
+          )}
           <button
             type="button"
             onClick={() => setActiveTab(activeTab === "results_matrix" ? "subjects_table" : "results_matrix")}
@@ -1114,24 +1239,38 @@ export function ResultsBoardPage() {
                 <ArrowLeft className="h-3.5 w-3.5" /> Back to Matrix
               </button>
               <div>
-                <h2 className="text-lg font-bold text-slate-900">
+                <h2 className="text-base sm:text-lg font-bold text-slate-900">
                   {activeSubject.name} <span className="text-slate-400 font-normal">({currentClass?.label} · Section {sectionName})</span>
                 </h2>
-                <p className="text-xs text-slate-500">
-                  Teacher: <strong className="text-slate-700">{activeSubject.teacher ?? "No teacher assigned"}</strong> · Max Marks: <strong>{activeSubject.maxMarks}</strong>
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                  <span className="rounded-md bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 border border-blue-100">
+                    {termLabel(exam.term)}
+                  </span>
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                    Section {sectionName} · {activeSubjectRoster.length} Students
+                  </span>
+                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700 border border-indigo-100">
+                    Max Marks: {activeSubject.maxMarks}
+                  </span>
+                  <span>Teacher: <strong className="text-slate-800">{activeSubject.teacher ?? "No teacher assigned"}</strong></span>
+                </div>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {activeSubjectRoster.length > 0 && activeSubjectRoster.every((r) => r.state === "PUBLISHED") && (
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800">
+                  <CheckCheck className="h-3.5 w-3.5 text-emerald-600" /> Published
+                </span>
+              )}
               {!isEditingMarks ? (
                 <>
                   <button
                     type="button"
                     onClick={() => setIsEditingMarks(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500 shadow-sm transition-all"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500 shadow-sm transition-all cursor-pointer"
                   >
-                    <Pencil className="h-3.5 w-3.5" /> Edit Marks as Admin
+                    <Pencil className="h-3.5 w-3.5" /> Edit Marks
                   </button>
                   <button
                     type="button"
@@ -1216,6 +1355,12 @@ export function ResultsBoardPage() {
                               value={displayMarks ?? ""}
                               onChange={(e) => {
                                 const val = e.target.value;
+                                const check = validateMarkInput(val, activeSubject.maxMarks);
+                                if (!check.valid) {
+                                  setError(check.message ?? "Marks must be between 0 and 100.");
+                                  return;
+                                }
+                                setError("");
                                 setDrafts((prev) => ({
                                   ...prev,
                                   [row.enrollmentId]: { ...prev[row.enrollmentId], marks: val, isAbsent: false },
@@ -1341,14 +1486,14 @@ export function ResultsBoardPage() {
             <table className="min-w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
                 <tr>
-                  <th className="px-5 py-3.5 w-12">#</th>
-                  <th className="px-5 py-3.5 min-w-[180px]">Subject Name</th>
-                  <th className="px-5 py-3.5 min-w-[140px]">Term Assignment</th>
-                  <th className="px-5 py-3.5 min-w-[180px]">Assigned Teacher</th>
-                  <th className="px-4 py-3.5 text-center">Max Marks</th>
-                  <th className="px-4 py-3.5 text-center">Submissions / Entered</th>
-                  <th className="px-4 py-3.5 text-center">Status</th>
-                  <th className="px-5 py-3.5 text-right min-w-[200px]">Actions</th>
+                  <th className="px-3.5 py-3 w-10">#</th>
+                  <th className="px-3.5 py-3 min-w-[140px]">Subject Name</th>
+                  <th className="px-3.5 py-3 min-w-[100px]">Term</th>
+                  <th className="px-3.5 py-3 min-w-[130px]">Teacher</th>
+                  <th className="px-3 py-3 text-center">Max</th>
+                  <th className="px-3 py-3 text-center">Entered</th>
+                  <th className="px-3 py-3 text-center">Status</th>
+                  <th className="px-3.5 py-3 text-right min-w-[160px]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1365,63 +1510,71 @@ export function ResultsBoardPage() {
 
                   return (
                     <tr key={subj.id} className="hover:bg-indigo-50/20 transition-colors">
-                      <td className="px-5 py-4 text-xs font-bold text-slate-400">{idx + 1}</td>
-                      <td className="px-5 py-4">
-                        <span className="font-extrabold text-slate-900 text-base">{subj.name}</span>
+                      <td className="px-3.5 py-3 text-xs font-bold text-slate-400">{idx + 1}</td>
+                      <td className="px-3.5 py-3">
+                        <span className="font-extrabold text-slate-900 text-sm">{subj.name}</span>
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-3.5 py-3 whitespace-nowrap">
                         {isT1Only ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-[11px] font-bold text-sky-700">
-                            📘 Term 1 Only
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-bold text-sky-700">
+                            Term 1 Only
                           </span>
                         ) : isT2Only ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 border border-purple-200 px-2.5 py-0.5 text-[11px] font-bold text-purple-700">
-                            📗 Term 2 Only
+                          <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 border border-purple-200 px-2 py-0.5 text-[11px] font-bold text-purple-700">
+                            Term 2 Only
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                            🌟 Both Terms (T1 & T2)
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                            T1 & T2
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-2">
-                          <span className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-50 text-indigo-700">
-                            <User className="h-3.5 w-3.5" />
+                      <td className="px-3.5 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-700">
+                            <User className="h-3 w-3" />
                           </span>
-                          <span className="font-semibold text-slate-800 text-sm">
-                            {subj.teacher ?? <span className="text-slate-400 font-normal italic">No teacher assigned</span>}
+                          <span className="font-semibold text-slate-800 text-xs truncate max-w-[140px]">
+                            {subj.teacher ?? <span className="text-slate-400 font-normal italic">Unassigned</span>}
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-4 text-center font-bold text-slate-700">{subj.maxMarks}</td>
-                      <td className="px-4 py-4 text-center">
-                        <span className="font-bold text-xs text-slate-800">{enteredCount} / {totalStudents} Entered</span>
-                      </td>
-                      <td className="px-4 py-4 text-center">
-                        {isFullyPublished ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 border border-emerald-200">
-                            <Eye className="h-3 w-3" /> Published
-                          </span>
-                        ) : isFullyApproved ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 border border-indigo-200">
-                            <CheckCircle2 className="h-3 w-3" /> Approved (Private)
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 border border-amber-200">
-                            <Clock className="h-3 w-3" /> In Progress
+                      <td className="px-3 py-3 text-center font-bold text-slate-700 text-xs">{subj.maxMarks}</td>
+                      <td className="px-3 py-3 text-center whitespace-nowrap">
+                        <span className="font-bold text-xs text-slate-800">{enteredCount} / {totalStudents}</span>
+                        {publishedRowsCount < totalStudents && (
+                          <span className="block text-[10px] font-semibold text-amber-600">
+                            {totalStudents - publishedRowsCount} unpublished
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-4 text-right">
-                        <div className="inline-flex items-center gap-2">
+                      <td className="px-3 py-3 text-center whitespace-nowrap">
+                        {isFullyPublished ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 border border-emerald-200">
+                            <Eye className="h-3 w-3" /> Published
+                          </span>
+                        ) : isFullyApproved ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 border border-indigo-200">
+                            <CheckCircle2 className="h-3 w-3" /> Approved (Unpublished)
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700 border border-amber-200">
+                            <Clock className="h-3 w-3" /> Unpublished ({publishedRowsCount}/{totalStudents})
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3.5 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
+                              const hasSubjectMarks = subj.rows.some(
+                                (r) => r.section === sectionName && (r.marks != null || r.isAbsent),
+                              );
                               setSelectedSubjectId(subj.id);
-                              setIsEditingMarks(true);
+                              setIsEditingMarks(!hasSubjectMarks);
                             }}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors"
                           >
                             <Eye className="h-3.5 w-3.5" /> Open Marksheet
                           </button>
@@ -1453,8 +1606,38 @@ export function ResultsBoardPage() {
           </div>
         </section>
       ) : (
-        /* 5. PRIMARY WORKSPACE: MULTI-SUBJECT LIVE MARKS MATRIX (MATCHES MOCKUP IMAGE 2) */
-        <section className="space-y-4">
+        /* 5. PRIMARY WORKSPACE: MULTI-SUBJECT LIVE MARKS MATRIX */
+        <section className="space-y-3">
+          {sectionPeople.length > 0 && sectionSubjects.length > 0 && (
+            <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-xs ${
+              sectionPublishSummary.unpublishedSubjects.length > 0
+                ? "border-amber-200 bg-amber-50/70 text-amber-900"
+                : "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+            }`}>
+              {sectionPublishSummary.unpublishedSubjects.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-bold text-amber-800">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    Unpublished Marks ({sectionPublishSummary.unpublishedStudentsCount} student{sectionPublishSummary.unpublishedStudentsCount === 1 ? "" : "s"}):
+                  </span>
+                  {sectionPublishSummary.unpublishedSubjects.map((sub) => (
+                    <span
+                      key={sub.id}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-bold text-amber-800"
+                    >
+                      {sub.name} · {sub.unpublishedCount} unpublished
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  All {sectionPeople.length} students & {sectionSubjects.length} subjects in Section {sectionName} are Published.
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-sm">
@@ -1466,6 +1649,10 @@ export function ResultsBoardPage() {
                       const isBoth = s.termsScope === "BOTH_TERMS" || (!s.termsScope && s.inTerm1 && s.inTerm2);
                       const isT1 = s.termsScope === "TERM_1_ONLY" || (s.inTerm1 && !s.inTerm2);
                       const isT2 = s.termsScope === "TERM_2_ONLY" || (!s.inTerm1 && s.inTerm2);
+                      const hasUnpublishedInSubject = sectionPeople.some(([eid]) => {
+                        const r = s.rows.find((row) => row.enrollmentId === eid && row.section === sectionName);
+                        return r?.state !== "PUBLISHED";
+                      });
 
                       return (
                         <th key={s.id} className="px-3 py-3 text-center min-w-[110px]">
@@ -1485,6 +1672,14 @@ export function ResultsBoardPage() {
                             >
                               {isBoth ? "T1 & T2" : isT1 ? "Term 1" : isT2 ? "Term 2" : ""}
                             </span>
+                            {hasUnpublishedInSubject && (
+                              <span
+                                title="This subject has unpublished marks"
+                                className="rounded bg-amber-100 px-1 text-[9px] font-bold text-amber-800 border border-amber-200"
+                              >
+                                Unpub
+                              </span>
+                            )}
                           </div>
                         </th>
                       );
@@ -1549,31 +1744,58 @@ export function ResultsBoardPage() {
                           const originalRow = s.rows.find((r) => r.enrollmentId === enrollmentId && r.section === sectionName);
                           const isAbsent = cell?.isAbsent ?? Boolean(originalRow?.isAbsent);
                           const val = cell?.marks !== undefined ? cell.marks : (originalRow?.marks != null ? String(originalRow.marks) : "");
+                          const cellEditable = matrixEditable;
+                          const maxCap = Math.min(100, s.maxMarks || 100);
 
                           return (
                             <td key={s.id} className="px-2.5 py-3 text-center">
-                              <input
-                                type="number"
-                                min={0}
-                                max={s.maxMarks}
-                                placeholder={isAbsent ? "ABS" : "0"}
-                                title={`Click to enter marks for ${s.name} (0 - ${s.maxMarks})`}
-                                disabled={isAbsent}
-                                value={isAbsent ? "" : val}
-                                onChange={(e) => {
-                                  const text = e.target.value;
-                                  setMatrixDrafts((prev) => ({
-                                    ...prev,
-                                    [enrollmentId]: {
-                                      ...(prev[enrollmentId] ?? {}),
-                                      [s.id]: { marks: text, isAbsent: false },
-                                    },
-                                  }));
-                                }}
-                                className={`w-20 text-center font-bold text-sm py-1.5 px-2 rounded-xl border border-slate-300 bg-white transition-all hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 outline-none shadow-2xs cursor-text ${
-                                  isAbsent ? "bg-rose-50/80 text-rose-700 font-bold border-rose-200 cursor-not-allowed" : ""
-                                }`}
-                              />
+                              {cellEditable ? (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={maxCap}
+                                  placeholder={isAbsent ? "ABS" : "0"}
+                                  title={`Click to enter marks for ${s.name} (0 - ${maxCap})`}
+                                  disabled={isAbsent}
+                                  value={isAbsent ? "" : val}
+                                  onChange={(e) => {
+                                    const text = e.target.value;
+                                    const check = validateMarkInput(text, maxCap);
+                                    if (!check.valid) {
+                                      setError(check.message ?? `Marks for ${s.name} must be between 0 and ${maxCap}.`);
+                                      return;
+                                    }
+                                    setError("");
+                                    setMatrixDrafts((prev) => ({
+                                      ...prev,
+                                      [enrollmentId]: {
+                                        ...(prev[enrollmentId] ?? {}),
+                                        [s.id]: { marks: text, isAbsent: false },
+                                      },
+                                    }));
+                                  }}
+                                  className={`w-20 text-center font-bold text-sm py-1.5 px-2 rounded-xl border border-slate-300 bg-white transition-all hover:border-indigo-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 outline-none shadow-2xs cursor-text ${
+                                    isAbsent ? "bg-rose-50/80 text-rose-700 font-bold border-rose-200 cursor-not-allowed" : ""
+                                  }`}
+                                />
+                              ) : isAbsent ? (
+                                <span className="inline-block rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 border border-rose-200">
+                                  ABS
+                                </span>
+                              ) : val !== "" ? (
+                                <span
+                                  title={originalRow?.state === "PUBLISHED" ? "Published" : "Not yet published"}
+                                  className={`inline-block min-w-[3.25rem] rounded-xl border px-3 py-1.5 text-sm font-bold ${
+                                    originalRow?.state === "PUBLISHED"
+                                      ? "border-emerald-200 bg-emerald-50/40 text-slate-800"
+                                      : "border-amber-200 bg-amber-50/60 text-amber-900"
+                                  }`}
+                                >
+                                  {val}
+                                </span>
+                              ) : (
+                                <span title="Not entered / Unpublished" className="text-xs italic text-amber-600/80">Unpub</span>
+                              )}
                             </td>
                           );
                         })}
@@ -1596,19 +1818,19 @@ export function ResultsBoardPage() {
                         </td>
 
                         {/* STATUS BADGE */}
-                        <td className="px-3 py-3.5 text-center">
+                        <td className="px-3 py-3.5 text-center whitespace-nowrap">
                           <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             allPublished && enteredSubjectsCount === sectionSubjects.length
                               ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                               : allApproved && enteredSubjectsCount === sectionSubjects.length
                               ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
-                              : "bg-slate-100 text-slate-600 border border-slate-200"
+                              : "bg-amber-50 text-amber-800 border border-amber-200"
                           }`}>
                             {allPublished && enteredSubjectsCount === sectionSubjects.length
                               ? "Published"
                               : allApproved && enteredSubjectsCount === sectionSubjects.length
-                              ? "Approved"
-                              : "Draft"}
+                              ? "Approved (Unpub)"
+                              : "Unpublished"}
                           </span>
                         </td>
                       </tr>
@@ -1686,13 +1908,15 @@ export function ResultsBoardPage() {
           {/* 6. BOTTOM ACTION BAR (MATCHES MOCKUP IMAGE 2) */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setClearConfirmOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100/70 transition-colors"
-              >
-                <Trash2 className="h-3.5 w-3.5" /> Clear All Marks
-              </button>
+              {matrixEditable && (
+                <button
+                  type="button"
+                  onClick={() => setClearConfirmOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100/70 transition-colors"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Clear All Marks
+                </button>
+              )}
               <button
                 type="button"
                 onClick={exportSectionCSV}
@@ -1710,28 +1934,101 @@ export function ResultsBoardPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleSaveMatrixMarks(false)}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm transition-all"
-              >
-                <Save className="h-3.5 w-3.5 text-slate-500" /> Save as Draft
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleSaveMatrixMarks(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 shadow-md shadow-emerald-600/20 active:scale-95 transition-all"
-              >
-                <CheckCheck className="h-4 w-4" /> Save & Approve Now
-              </button>
+              {!matrixEditable ? (
+                <>
+                  {allMatrixPublished && (
+                    <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700">
+                      <CheckCheck className="h-3.5 w-3.5" /> Published
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError("");
+                      setIsMatrixEditing(true);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 shadow-md shadow-indigo-600/20 active:scale-95 transition-all"
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit Marks
+                  </button>
+                </>
+              ) : (
+                <>
+                  {isMatrixEditing && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setIsMatrixEditing(false);
+                        setMatrixDrafts({});
+                        setError("");
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm transition-all"
+                    >
+                      <X className="h-3.5 w-3.5" /> Cancel
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleSaveMatrixMarks(false)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm transition-all"
+                  >
+                    <Save className="h-3.5 w-3.5 text-slate-500" /> Save as Draft
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleSaveMatrixMarks(true)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 shadow-md shadow-emerald-600/20 active:scale-95 transition-all"
+                  >
+                    <CheckCheck className="h-4 w-4" /> Save & Approve Now
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </section>
       )}
 
       {/* 7. MARKS CONFIRMATION MODAL */}
+      {unlockConfirmOpen && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="grid h-11 w-11 place-items-center rounded-2xl border border-amber-200 bg-amber-50 text-amber-700">
+                <Unlock className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Unlock Published Marks?</h3>
+                <p className="text-xs text-slate-500">{currentClass?.label} · {sectionName}</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Unlocking will temporarily unpublish these marks so you can edit them. Parents and students will not see these marks until you publish them again.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setUnlockConfirmOpen(false)}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleUnlockPublishedMarks()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-500"
+              >
+                <Unlock className="h-3.5 w-3.5" /> Unlock & Edit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {successReceipt && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-xs animate-in fade-in">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl border border-slate-200 space-y-4">

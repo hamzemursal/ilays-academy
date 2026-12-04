@@ -28,13 +28,18 @@ dashboardRouter.get("/summary", requireAuth, requireRole("SUPER_ADMIN"), async (
     femaleStudents: number;
     teachers: number;
     staff: number;
+    accountants: number;
     activeEnrollments: number;
+    enrolledThisYear: number;
+    newAdmissionsThisYear: number;
     parents: number;
     paymentsAmount: number;
     pendingTransfers: number;
     totalSchoolAdmins: number;
     assignedSchoolAdmins: number;
     totalEmployees: number;
+    classesCount: number;
+    sectionsCount: number;
   };
 
   // Phase 1A: Consolidated 15 scalar count & sum queries into 1 raw SQL query.
@@ -52,15 +57,20 @@ dashboardRouter.get("/summary", requireAuth, requireRole("SUPER_ADMIN"), async (
         (SELECT COUNT(*)::int FROM "Student") AS "students",
         (SELECT COUNT(*)::int FROM "Student" WHERE "gender"::text = 'MALE') AS "maleStudents",
         (SELECT COUNT(*)::int FROM "Student" WHERE "gender"::text = 'FEMALE') AS "femaleStudents",
-        (SELECT COUNT(*)::int FROM "Teacher") AS "teachers",
+        (SELECT COUNT(*)::int FROM "Teacher" WHERE "isActive" = true) AS "teachers",
         (SELECT COUNT(*)::int FROM "StaffMember" WHERE "isActive" = true) AS "staff",
+        (SELECT COUNT(*)::int FROM "Accountant" WHERE "status"::text = 'ACTIVE') AS "accountants",
         (SELECT COUNT(*)::int FROM "Enrollment" WHERE "status"::text = 'ACTIVE') AS "activeEnrollments",
+        (SELECT COUNT(*)::int FROM "Enrollment" e JOIN "AcademicYear" ay ON ay.id = e."academicYearId" WHERE ay."isCurrent" = true) AS "enrolledThisYear",
+        (SELECT COUNT(DISTINCT e."studentId")::int FROM "Enrollment" e JOIN "AcademicYear" ay ON ay.id = e."academicYearId" WHERE ay."isCurrent" = true AND NOT EXISTS (SELECT 1 FROM "Enrollment" e2 JOIN "AcademicYear" ay2 ON ay2.id = e2."academicYearId" WHERE e2."studentId" = e."studentId" AND ay2."startDate" < ay."startDate")) AS "newAdmissionsThisYear",
         (SELECT COUNT(*)::int FROM "Guardian") AS "parents",
         (SELECT COALESCE(SUM("amount"), 0)::int FROM "Payment" WHERE "voidedAt" IS NULL) AS "paymentsAmount",
         (SELECT COUNT(*)::int FROM "TransferRequest" WHERE "status"::text IN ('PENDING', 'WAITING_FOR_SECTION')) AS "pendingTransfers",
         (SELECT COUNT(*)::int FROM "SchoolAdmin") AS "totalSchoolAdmins",
         (SELECT COUNT(*)::int FROM "AdminSchool" WHERE "status"::text = 'ACTIVE') AS "assignedSchoolAdmins",
-        (SELECT COUNT(*)::int FROM "Employee") AS "totalEmployees"
+        (SELECT COUNT(*)::int FROM "Employee") AS "totalEmployees",
+        (SELECT COUNT(*)::int FROM "ClassGroup") AS "classesCount",
+        (SELECT COUNT(*)::int FROM "Section") AS "sectionsCount"
     `,
     prisma.alumniRecord.findMany({ select: { schoolId: true, studentId: true }, distinct: ["schoolId", "studentId"] }),
     prisma.studentFee.groupBy({ by: ["schoolId"], _sum: { amount: true, paidAmount: true } }),
@@ -75,13 +85,18 @@ dashboardRouter.get("/summary", requireAuth, requireRole("SUPER_ADMIN"), async (
     femaleStudents: 0,
     teachers: 0,
     staff: 0,
+    accountants: 0,
     activeEnrollments: 0,
+    enrolledThisYear: 0,
+    newAdmissionsThisYear: 0,
     parents: 0,
     paymentsAmount: 0,
     pendingTransfers: 0,
     totalSchoolAdmins: 0,
     assignedSchoolAdmins: 0,
     totalEmployees: 0,
+    classesCount: 0,
+    sectionsCount: 0,
   };
 
   const organizations = Number(scalars.organizations);
@@ -92,12 +107,17 @@ dashboardRouter.get("/summary", requireAuth, requireRole("SUPER_ADMIN"), async (
   const femaleStudents = Number(scalars.femaleStudents);
   const teachers = Number(scalars.teachers);
   const staff = Number(scalars.staff);
+  const accountants = Number(scalars.accountants);
   const activeEnrollments = Number(scalars.activeEnrollments);
+  const enrolledThisYear = Number(scalars.enrolledThisYear);
+  const newAdmissionsThisYear = Number(scalars.newAdmissionsThisYear);
   const parents = Number(scalars.parents);
   const pendingTransfers = Number(scalars.pendingTransfers);
   const totalSchoolAdmins = Number(scalars.totalSchoolAdmins);
   const assignedSchoolAdmins = Number(scalars.assignedSchoolAdmins);
   const totalEmployees = Number(scalars.totalEmployees);
+  const classesCount = Number(scalars.classesCount);
+  const sectionsCount = Number(scalars.sectionsCount);
   const feesCollected = Number(scalars.paymentsAmount);
 
   const [schoolList, schoolRoles, activeAdminSchools] = await Promise.all([
@@ -182,6 +202,7 @@ dashboardRouter.get("/summary", requireAuth, requireRole("SUPER_ADMIN"), async (
     femaleStudents,
     teachers,
     staff,
+    accountants,
     totalEmployees: Math.max(totalEmployees, staff),
     schoolAdminsTotal: totalSchoolAdmins,
     schoolAdminsAssigned: assignedSchoolAdmins,
@@ -189,6 +210,10 @@ dashboardRouter.get("/summary", requireAuth, requireRole("SUPER_ADMIN"), async (
     parents,
     graduates: new Set(graduateRows.map((row) => row.studentId)).size,
     activeEnrollments,
+    enrolledThisYear,
+    newAdmissionsThisYear,
+    classesCount,
+    sectionsCount,
     pendingTransfers,
     feesCollected,
     feesOutstanding,

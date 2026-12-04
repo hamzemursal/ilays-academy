@@ -102,6 +102,7 @@ type Summary = {
   femaleStudents: number;
   teachers: number;
   staff: number;
+  accountants?: number;
   totalEmployees?: number;
   schoolAdminsTotal?: number;
   schoolAdminsAssigned?: number;
@@ -109,6 +110,10 @@ type Summary = {
   parents: number;
   graduates: number;
   activeEnrollments: number;
+  enrolledThisYear?: number;
+  newAdmissionsThisYear?: number;
+  classesCount?: number;
+  sectionsCount?: number;
   pendingTransfers: number;
   feesCollected: number;
   feesOutstanding: number;
@@ -158,10 +163,16 @@ type SchoolDash = {
   academicYear?: string;
   students: number;
   activeEnrollments: number;
+  enrolledThisYear?: number;
+  newAdmissionsThisYear?: number;
   teachers: number;
   parents: number;
   graduates: number;
   staff: number;
+  accountants?: number;
+  classesCount?: number;
+  sectionsCount?: number;
+  enrollmentTrends?: Array<{ id: string; name: string; isCurrent: boolean; count: number }>;
   fees: { unpaid: number; partial: number; paid: number; collected: number; outstanding: number };
   pendingTransfers: number;
   alumni: number;
@@ -1572,135 +1583,141 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
             </div>
           </section>
 
-          {/* Primary Institutional KPI Metric Cards: Students, Parents, Alumni & Financial Collections */}
-          <div className="grid gap-3 sm:gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-            {/* Total Students */}
-            <article className="group relative overflow-hidden rounded-2xl border border-emerald-100/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:shadow-xs transition-all duration-200">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Total Students</span>
-                <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 group-hover:scale-105 transition-transform">
-                  <GraduationCap className="h-4 w-4" />
-                </div>
+          {/* Compact Colorful Institutional KPI Mini-Cards (8 Cards, 2 rows on desktop, 2 cols on mobile) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {/* 1. Total Students */}
+            <article className="group rounded-xl border border-blue-200/80 bg-gradient-to-br from-white via-blue-50/40 to-blue-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-blue-300 transition-all">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700">Total Students</span>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-blue-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                  <GraduationCap className="h-3.5 w-3.5" />
+                </span>
               </div>
-              <p className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-slate-950">{summary.students.toLocaleString()}</p>
-              <div className="mt-1 flex items-center justify-between text-[11px] text-slate-600 font-medium">
-                <span>👦 {summary.maleStudents} Male</span>
-                <span>👧 {summary.femaleStudents} Female</span>
-              </div>
-              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
-                <span>Active Enrollments</span>
-                <span className="font-bold text-emerald-700">{summary.activeEnrollments}</span>
+              <p className="mt-1.5 text-xl sm:text-2xl font-black tracking-tight text-slate-950">{summary.students.toLocaleString()}</p>
+              <div className="mt-1.5 pt-1.5 border-t border-blue-100/80 flex items-center justify-between text-[10px] text-slate-500">
+                <span>♂ {summary.maleStudents} · ♀ {summary.femaleStudents}</span>
+                <span className="font-bold text-blue-700">{summary.activeEnrollments} Active</span>
               </div>
             </article>
 
-            {/* Parents & Guardians */}
-            <article className="group relative overflow-hidden rounded-2xl border border-amber-100/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:shadow-xs transition-all duration-200">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Parents & Guardians</span>
-                <div className="grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-600 group-hover:scale-105 transition-transform">
-                  <Users className="h-4 w-4" />
-                </div>
+            {/* 2. New Admissions This Year */}
+            <article className="group rounded-xl border border-sky-200/80 bg-gradient-to-br from-white via-sky-50/40 to-cyan-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-sky-300 transition-all">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-sky-700">New This Year</span>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-sky-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                  <UserPlus className="h-3.5 w-3.5" />
+                </span>
               </div>
-              <p className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-slate-950">{summary.parents.toLocaleString()}</p>
-              <div className="mt-1 flex items-center justify-between text-[11px] text-slate-600 font-medium">
-                <span>👨‍👩‍👧 Families</span>
-                <span className="font-bold text-emerald-600">Active</span>
-              </div>
-              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
-                <span>Portal Access</span>
-                <span className="font-bold text-amber-700">{summary.parents} Connected</span>
+              <p className="mt-1.5 text-xl sm:text-2xl font-black tracking-tight text-slate-950">{(summary.newAdmissionsThisYear ?? 0).toLocaleString()}</p>
+              <div className="mt-1.5 pt-1.5 border-t border-sky-100/80 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Year Enrolled</span>
+                <span className="font-bold text-sky-700">{(summary.enrolledThisYear ?? summary.activeEnrollments).toLocaleString()}</span>
               </div>
             </article>
 
-            {/* Alumni & Graduates */}
+            {/* 3. Total Teachers */}
+            <article
+              onClick={() => setActiveSuperTab("TEACHERS")}
+              className="group rounded-xl border border-indigo-200/80 bg-gradient-to-br from-white via-indigo-50/40 to-indigo-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-indigo-300 transition-all cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">Total Teachers</span>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-indigo-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                  <User className="h-3.5 w-3.5" />
+                </span>
+              </div>
+              <p className="mt-1.5 text-xl sm:text-2xl font-black tracking-tight text-slate-950">{summary.teachers.toLocaleString()}</p>
+              <div className="mt-1.5 pt-1.5 border-t border-indigo-100/80 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Active Faculty</span>
+                <span className="font-bold text-indigo-700">View →</span>
+              </div>
+            </article>
+
+            {/* 4. Staff & Accountants */}
+            <article
+              onClick={() => setActiveSuperTab("STAFF")}
+              className="group rounded-xl border border-violet-200/80 bg-gradient-to-br from-white via-violet-50/40 to-purple-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-violet-300 transition-all cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-violet-700">Staff &amp; Finance</span>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-violet-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                  <ClipboardList className="h-3.5 w-3.5" />
+                </span>
+              </div>
+              <p className="mt-1.5 text-xl sm:text-2xl font-black tracking-tight text-slate-950">{(summary.staff + (summary.accountants ?? 0)).toLocaleString()}</p>
+              <div className="mt-1.5 pt-1.5 border-t border-violet-100/80 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Staff: <strong className="text-violet-700">{summary.staff}</strong></span>
+                <span>Acc: <strong className="text-violet-700">{summary.accountants ?? 0}</strong></span>
+              </div>
+            </article>
+
+            {/* 5. Parents & Guardians */}
+            <article className="group rounded-xl border border-teal-200/80 bg-gradient-to-br from-white via-teal-50/40 to-emerald-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-teal-300 transition-all">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">Parents</span>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-teal-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                  <Users className="h-3.5 w-3.5" />
+                </span>
+              </div>
+              <p className="mt-1.5 text-xl sm:text-2xl font-black tracking-tight text-slate-950">{summary.parents.toLocaleString()}</p>
+              <div className="mt-1.5 pt-1.5 border-t border-teal-100/80 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Guardians</span>
+                <span className="font-bold text-teal-700">Connected</span>
+              </div>
+            </article>
+
+            {/* 6. Alumni & Graduates */}
             <article
               onClick={() => setActiveSuperTab("ALUMNI")}
-              className="group relative overflow-hidden rounded-2xl border border-indigo-100/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:shadow-xs transition-all duration-200 cursor-pointer"
+              className="group rounded-xl border border-amber-200/80 bg-gradient-to-br from-white via-amber-50/40 to-orange-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-amber-300 transition-all cursor-pointer"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Alumni & Graduates</span>
-                <div className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-50 text-indigo-600 group-hover:scale-105 transition-transform">
-                  <Award className="h-4 w-4" />
-                </div>
-              </div>
-              <p className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-slate-950">{summary.graduates.toLocaleString()}</p>
-              <div className="mt-1 flex items-center justify-between text-[11px] text-slate-600 font-medium">
-                <span>🎓 Graduated</span>
-                <span className="font-bold text-indigo-600">Certified</span>
-              </div>
-              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
-                <span>Directory</span>
-                <span className="font-bold text-indigo-700 flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                  View All →
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Total Alumni</span>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-amber-500 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                  <Award className="h-3.5 w-3.5" />
                 </span>
+              </div>
+              <p className="mt-1.5 text-xl sm:text-2xl font-black tracking-tight text-slate-950">{summary.graduates.toLocaleString()}</p>
+              <div className="mt-1.5 pt-1.5 border-t border-amber-100/80 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Graduates</span>
+                <span className="font-bold text-amber-700">Directory →</span>
               </div>
             </article>
 
-            {/* Tuition Fees & Financial Overview */}
-            <article className="group relative overflow-hidden rounded-2xl border border-blue-100/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:shadow-xs transition-all duration-200">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">Fees & Finance</span>
-                <div className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600 group-hover:scale-105 transition-transform">
-                  <Wallet className="h-4 w-4" />
-                </div>
-              </div>
-              <p className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-slate-950">${summary.feesCollected.toLocaleString()}</p>
-              <div className="mt-1 flex items-center justify-between text-[11px]">
-                <span className="font-bold text-emerald-600">Collected</span>
-                <span className="font-bold text-rose-600">Unpaid: ${summary.feesOutstanding.toLocaleString()}</span>
-              </div>
-              <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-500">
-                <span>Collection Rate</span>
-                <span className="font-bold text-blue-700">
-                  {summary.feesCollected + summary.feesOutstanding > 0
-                    ? `${Math.round((summary.feesCollected / (summary.feesCollected + summary.feesOutstanding)) * 100)}%`
-                    : "100%"}
+            {/* 7. Fees & Finance */}
+            <article className="group rounded-xl border border-emerald-200/80 bg-gradient-to-br from-white via-emerald-50/40 to-green-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-emerald-300 transition-all">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Fee Collected</span>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-emerald-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                  <Wallet className="h-3.5 w-3.5" />
                 </span>
               </div>
+              <p className="mt-1.5 text-xl sm:text-2xl font-black tracking-tight text-slate-950">${summary.feesCollected.toLocaleString()}</p>
+              <div className="mt-1.5 pt-1.5 border-t border-emerald-100/80 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Unpaid</span>
+                <span className="font-bold text-rose-600">${summary.feesOutstanding.toLocaleString()}</span>
+              </div>
             </article>
-          </div>
 
-          {/* Secondary Quick Metric Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-            <div className="rounded-xl border border-slate-200/80 bg-white p-2.5 sm:p-3 shadow-2xs flex items-center gap-2.5">
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
-                <School className="h-4 w-4" />
+            {/* 8. Branches & Academic Structure */}
+            <a
+              href="#schools-overview"
+              className="group rounded-xl border border-rose-200/80 bg-gradient-to-br from-white via-rose-50/35 to-pink-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-rose-300 transition-all"
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700">Branches</span>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-rose-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+                  <School className="h-3.5 w-3.5" />
+                </span>
               </div>
-              <div className="min-w-0">
-                <p className="text-[10px] text-slate-500 font-medium">Campuses</p>
-                <p className="text-sm sm:text-base font-black text-slate-900">{summary.schools} ({activeSchools} Active)</p>
+              <p className="mt-1.5 text-xl sm:text-2xl font-black tracking-tight text-slate-950">
+                {summary.schools} <span className="text-xs font-bold text-emerald-600">({activeSchools} Active)</span>
+              </p>
+              <div className="mt-1.5 pt-1.5 border-t border-rose-100/80 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Classes: <strong className="text-rose-700">{summary.classesCount ?? 0}</strong></span>
+                <span>Transfers: <strong className="text-rose-700">{summary.pendingTransfers}</strong></span>
               </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200/80 bg-white p-2.5 sm:p-3 shadow-2xs flex items-center gap-2.5">
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-purple-50 text-purple-600">
-                <ArrowLeftRight className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] text-slate-500 font-medium">Transfers</p>
-                <p className="text-sm sm:text-base font-black text-slate-900">{summary.pendingTransfers}</p>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200/80 bg-white p-2.5 sm:p-3 shadow-2xs flex items-center gap-2.5">
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600">
-                <User className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] text-slate-500 font-medium">System Users</p>
-                <p className="text-sm sm:text-base font-black text-slate-900">{summary.users}</p>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200/80 bg-white p-2.5 sm:p-3 shadow-2xs flex items-center gap-2.5">
-              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-600">
-                <UsersRound className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] text-slate-500 font-medium">Faculty & Staff</p>
-                <p className="text-sm sm:text-base font-black text-slate-900">{summary.teachers}T · {summary.staff}S</p>
-              </div>
-            </div>
+            </a>
           </div>
 
           {/* Schools Directory / Branches Section - Compact Premium UI */}
@@ -2828,50 +2845,56 @@ export function SchoolDashboard({ user }: { user?: SessionUser }) {
   const lateCount = data.attendanceToday?.late ?? "—";
   const onLeaveCount = data.attendanceToday?.onLeave ?? "—";
 
+  const trendRows = data.enrollmentTrends && data.enrollmentTrends.length > 0
+    ? data.enrollmentTrends
+    : [{ id: "current", name: data.academicYear || "Current", isCurrent: true, count: data.enrolledThisYear ?? data.activeEnrollments }];
+  const maxTrendCount = Math.max(...trendRows.map((t) => t.count), 1);
+  const totalStaffAndAccountants = data.staff + (data.accountants ?? 0);
+
   return (
-    <div className="space-y-3.5 sm:space-y-4">
-      {/* 1. Welcome Hero Banner - Compact Premium */}
-      <section className="relative overflow-hidden rounded-2xl border-2 border-slate-200/90 bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-white p-4 sm:p-5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3.5">
-        <div className="relative z-10 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 text-[#1D4ED8] px-2.5 py-0.5 text-[11px] font-extrabold border border-blue-200 shadow-2xs">
+    <div className="space-y-3">
+      {/* 1. Welcome Hero Banner - Compact & Responsive */}
+      <section className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-50/80 via-indigo-50/40 to-white p-3.5 sm:p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="relative z-10 space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 text-white px-2.5 py-0.5 text-[10px] font-bold shadow-2xs">
               <School className="h-3 w-3" />
               {schoolName}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-[11px] font-bold border border-emerald-200 shadow-2xs">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-[10px] font-bold border border-emerald-200">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
               Active Campus
             </span>
             {data.academicYear && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-700 px-2 py-0.5 text-[11px] font-semibold border border-slate-200">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white text-slate-700 px-2 py-0.5 text-[10px] font-semibold border border-slate-200 shadow-2xs">
                 <GraduationCap className="h-3 w-3 text-blue-600" />
                 {data.academicYear}
               </span>
             )}
           </div>
-          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+          <h2 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 truncate">
             Welcome back, <span className="text-[#1D4ED8]">{adminName}!</span>
           </h2>
-          <p className="text-xs font-medium text-slate-500 max-w-xl">
-            Command center for <span className="font-bold text-slate-700">{schoolName}</span> — enrollments, attendance, operations, and fee collections.
+          <p className="text-[11px] sm:text-xs font-medium text-slate-500">
+            Live branch overview for <span className="font-bold text-slate-700">{schoolName}</span> — students, faculty, parents, attendance, and finance.
           </p>
         </div>
 
-        {/* Date & Export Action on the right */}
-        <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 shadow-2xs">
-            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-[#1D4ED8] border border-blue-100">
-              <Calendar className="h-4 w-4" />
+        {/* Date & Export Action */}
+        <div className="relative z-10 grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs">
+            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-blue-50 text-[#1D4ED8] border border-blue-100">
+              <Calendar className="h-3.5 w-3.5" />
             </div>
-            <div className="leading-tight text-left">
+            <div className="leading-tight min-w-0">
               <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Today</div>
-              <div className="text-xs font-bold text-slate-900">{dateFormatted}</div>
+              <div className="text-[11px] font-bold text-slate-900 truncate">{dateFormatted}</div>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setReportModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-blue-500/20 transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 px-3 py-2 text-xs font-bold text-white shadow-2xs transition cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Export Reports</span>
@@ -2879,120 +2902,177 @@ export function SchoolDashboard({ user }: { user?: SessionUser }) {
         </div>
       </section>
 
-      {/* 2. Top 4 KPI Metric Cards - Compact Premium */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Total Students */}
-        <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 shadow-2xs hover:border-blue-300 hover:shadow-xs transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">Students</span>
-            <div className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-[#1D4ED8] border border-blue-200">
-              <Users className="h-4 w-4" />
-            </div>
+      {/* 2. Compact Colorful KPI Mini-Cards (8 Cards, 2 rows on desktop, 2 cols on mobile) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        {/* 1. Total Students */}
+        <Link to="/school/students" className="group rounded-xl border border-blue-200/80 bg-gradient-to-br from-white via-blue-50/40 to-blue-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-blue-300 transition-all">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700">Total Students</span>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-blue-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+              <Users className="h-3.5 w-3.5" />
+            </span>
           </div>
-          <p className="text-2xl font-black text-slate-900 mt-2">{data.students}</p>
-          <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Active Enrollments</span>
-            <span className="font-bold text-blue-700">{data.activeEnrollments}</span>
+          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{data.students.toLocaleString()}</p>
+          <div className="mt-1.5 pt-1.5 border-t border-blue-100/80 flex items-center justify-between text-[10px] text-slate-500">
+            <span>Active Enrolled</span>
+            <span className="font-bold text-blue-700">{data.activeEnrollments.toLocaleString()}</span>
           </div>
-        </div>
+        </Link>
 
-        {/* Teachers & Faculty */}
-        <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 shadow-2xs hover:border-purple-300 hover:shadow-xs transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-100">Faculty</span>
-            <div className="grid h-8 w-8 place-items-center rounded-xl bg-purple-50 text-purple-600 border border-purple-200">
-              <User className="h-4 w-4" />
-            </div>
+        {/* 2. Admitted This Year */}
+        <Link to="/school/students" className="group rounded-xl border border-sky-200/80 bg-gradient-to-br from-white via-sky-50/40 to-cyan-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-sky-300 transition-all">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-sky-700">New This Year</span>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-sky-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+              <UserPlus className="h-3.5 w-3.5" />
+            </span>
           </div>
-          <p className="text-2xl font-black text-slate-900 mt-2">{data.teachers}</p>
-          <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Staff & Operations</span>
-            <span className="font-bold text-purple-700">{data.staff}</span>
+          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{(data.newAdmissionsThisYear ?? 0).toLocaleString()}</p>
+          <div className="mt-1.5 pt-1.5 border-t border-sky-100/80 flex items-center justify-between text-[10px] text-slate-500">
+            <span>Year Total</span>
+            <span className="font-bold text-sky-700">{(data.enrolledThisYear ?? data.activeEnrollments).toLocaleString()}</span>
           </div>
-        </div>
+        </Link>
 
-        {/* Tuition Collections & Finance */}
-        <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 shadow-2xs hover:border-emerald-300 hover:shadow-xs transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">Collections</span>
-            <div className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200">
-              <Wallet className="h-4 w-4" />
-            </div>
+        {/* 3. Teachers */}
+        <Link to="/school/teachers" className="group rounded-xl border border-indigo-200/80 bg-gradient-to-br from-white via-indigo-50/40 to-indigo-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-indigo-300 transition-all">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">Total Teachers</span>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-indigo-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+              <User className="h-3.5 w-3.5" />
+            </span>
           </div>
-          <p className="text-2xl font-black text-slate-900 mt-2">${data.fees.collected.toLocaleString()}</p>
-          <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-            <span className="text-slate-500">Unpaid Balance</span>
-            <span className="font-bold text-rose-600">${data.fees.outstanding.toLocaleString()}</span>
+          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{data.teachers.toLocaleString()}</p>
+          <div className="mt-1.5 pt-1.5 border-t border-indigo-100/80 flex items-center justify-between text-[10px] text-slate-500">
+            <span>Active Faculty</span>
+            <span className="font-bold text-indigo-700">Assigned</span>
           </div>
-        </div>
+        </Link>
 
-        {/* Graduates / Alumni */}
-        <div className="rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 shadow-2xs hover:border-amber-300 hover:shadow-xs transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-100">Graduates</span>
-            <div className="grid h-8 w-8 place-items-center rounded-xl bg-amber-50 text-amber-600 border border-amber-200">
-              <GraduationCap className="h-4 w-4" />
-            </div>
+        {/* 4. Staff & Accountants */}
+        <Link to="/school/staff" className="group rounded-xl border border-violet-200/80 bg-gradient-to-br from-white via-violet-50/40 to-purple-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-violet-300 transition-all">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-violet-700">Staff &amp; Finance</span>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-violet-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+              <ClipboardList className="h-3.5 w-3.5" />
+            </span>
           </div>
-          <p className="text-2xl font-black text-slate-900 mt-2">{data.graduates}</p>
-          <div className="mt-2 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Certified Alumni</span>
+          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{totalStaffAndAccountants.toLocaleString()}</p>
+          <div className="mt-1.5 pt-1.5 border-t border-violet-100/80 flex items-center justify-between text-[10px] text-slate-500">
+            <span>Staff: <strong className="text-violet-700">{data.staff}</strong></span>
+            <span>Acc: <strong className="text-violet-700">{data.accountants ?? 0}</strong></span>
+          </div>
+        </Link>
+
+        {/* 5. Parents / Guardians */}
+        <Link to="/school/parents" className="group rounded-xl border border-teal-200/80 bg-gradient-to-br from-white via-teal-50/40 to-emerald-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-teal-300 transition-all">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">Total Parents</span>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-teal-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+              <UsersRound className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{data.parents.toLocaleString()}</p>
+          <div className="mt-1.5 pt-1.5 border-t border-teal-100/80 flex items-center justify-between text-[10px] text-slate-500">
+            <span>Guardians</span>
+            <span className="font-bold text-teal-700">Linked</span>
+          </div>
+        </Link>
+
+        {/* 6. Alumni / Graduates */}
+        <Link to="/school/alumni" className="group rounded-xl border border-amber-200/80 bg-gradient-to-br from-white via-amber-50/40 to-orange-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-amber-300 transition-all">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Total Alumni</span>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-amber-500 text-white shadow-2xs group-hover:scale-105 transition-transform">
+              <GraduationCap className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{data.graduates.toLocaleString()}</p>
+          <div className="mt-1.5 pt-1.5 border-t border-amber-100/80 flex items-center justify-between text-[10px] text-slate-500">
+            <span>Graduates</span>
             <span className="font-bold text-amber-700">Verified</span>
           </div>
-        </div>
+        </Link>
+
+        {/* 7. Fee Collections */}
+        <Link to="/school/fees" className="group rounded-xl border border-emerald-200/80 bg-gradient-to-br from-white via-emerald-50/40 to-green-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-emerald-300 transition-all">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Fee Collected</span>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-emerald-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+              <Wallet className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">${data.fees.collected.toLocaleString()}</p>
+          <div className="mt-1.5 pt-1.5 border-t border-emerald-100/80 flex items-center justify-between text-[10px] text-slate-500">
+            <span>Unpaid</span>
+            <span className="font-bold text-rose-600">${data.fees.outstanding.toLocaleString()}</span>
+          </div>
+        </Link>
+
+        {/* 8. Classes & Sections */}
+        <Link to="/school/academic-years" className="group rounded-xl border border-rose-200/80 bg-gradient-to-br from-white via-rose-50/35 to-pink-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-rose-300 transition-all">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700">Classes</span>
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-rose-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
+              <Layers className="h-3.5 w-3.5" />
+            </span>
+          </div>
+          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{(data.classesCount ?? 0).toLocaleString()}</p>
+          <div className="mt-1.5 pt-1.5 border-t border-rose-100/80 flex items-center justify-between text-[10px] text-slate-500">
+            <span>Sections</span>
+            <span className="font-bold text-rose-700">{(data.sectionsCount ?? 0).toLocaleString()}</span>
+          </div>
+        </Link>
       </div>
 
-      {/* 3. Middle Row: 3 Visual Analytics Cards - Compact Premium */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        {/* Card 1: Student Enrollment Trends (col-span-5) */}
-        <div className="lg:col-span-5 rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-start justify-between gap-2 mb-3">
+      {/* 3. Middle Row: 3 Visual Analytics Cards - Compact & Real Data */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        {/* Card 1: Real Enrollment by Academic Year (col-span-5) */}
+        <div className="lg:col-span-5 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-2 mb-2">
             <div>
               <div className="flex items-center gap-1.5">
                 <BarChart2 className="h-4 w-4 text-[#1D4ED8]" />
-                <h3 className="font-bold text-slate-900 text-sm">Student Enrollment Trends</h3>
+                <h3 className="font-bold text-slate-900 text-xs sm:text-sm">Enrollment by Academic Year</h3>
               </div>
-              <p className="text-[10px] text-slate-400 mt-0.5">Academic Year enrollment growth across terms</p>
+              <p className="text-[10px] text-slate-400 mt-0.5">Actual student enrollments per academic year</p>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-              {data.academicYear || "Current Year"}
+            <span className="inline-flex items-center gap-1 rounded-md border border-blue-100 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+              {data.academicYear || "Current"}
             </span>
           </div>
 
-          {/* Bar Chart Visualization */}
-          <div className="mt-2 flex items-end justify-between gap-2 h-32 pt-2 border-b border-slate-100 pb-2 px-1">
-            {[
-              { m: "Term 1", h: 70, count: Math.round(data.students * 0.7) },
-              { m: "Mid Term", h: 85, count: Math.round(data.students * 0.85) },
-              { m: "Term 2", h: 92, count: Math.round(data.students * 0.92) },
-              { m: "Current", h: 100, count: data.students },
-            ].map((item) => (
-              <div key={item.m} className="flex-1 flex flex-col items-center gap-1 h-full justify-end group">
-                <div
-                  className="w-full max-w-[32px] rounded-t-lg bg-blue-500 group-hover:bg-[#1D4ED8] transition-all relative"
-                  style={{ height: `${item.h}%` }}
-                >
-                  <span className="opacity-0 group-hover:opacity-100 absolute -top-6 left-1/2 -translate-x-1/2 text-[9px] font-bold text-white bg-slate-900 px-1.5 py-0.5 rounded shadow pointer-events-none transition-opacity">
-                    {item.count}
+          {/* Bar Chart Visualization using Real Data */}
+          <div className="mt-1 flex items-end justify-between gap-2 h-28 pt-4 border-b border-slate-100 pb-2 px-1">
+            {trendRows.map((item) => {
+              const pct = Math.max(Math.round((item.count / maxTrendCount) * 100), item.count > 0 ? 12 : 4);
+              return (
+                <div key={item.id} className="flex-1 flex flex-col items-center gap-1 h-full justify-end group min-w-0">
+                  <span className="text-[10px] font-bold text-slate-700">{item.count}</span>
+                  <div
+                    className={`w-full max-w-[36px] rounded-t-lg transition-all ${item.isCurrent ? "bg-blue-600 group-hover:bg-blue-700" : "bg-indigo-400/80 group-hover:bg-indigo-500"}`}
+                    style={{ height: `${pct}%` }}
+                  />
+                  <span className="text-[9px] font-semibold text-slate-500 truncate max-w-full" title={item.name}>
+                    {item.name}
                   </span>
                 </div>
-                <span className="text-[9px] font-semibold text-slate-500 group-hover:text-slate-900">{item.m}</span>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Total Enrolled</span>
-            <span className="font-bold text-slate-900">{data.students} Students</span>
+            <span>Current Year Enrolled</span>
+            <span className="font-bold text-slate-900">{(data.enrolledThisYear ?? data.activeEnrollments).toLocaleString()} Students</span>
           </div>
         </div>
 
         {/* Card 2: Attendance Overview (col-span-3) */}
-        <div className="lg:col-span-3 rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
+        <div className="lg:col-span-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2 mb-2">
             <div className="flex items-center gap-1.5">
               <Activity className="h-4 w-4 text-[#1D4ED8]" />
-              <h3 className="font-bold text-slate-900 text-sm">Attendance Overview</h3>
+              <h3 className="font-bold text-slate-900 text-xs sm:text-sm">Attendance Overview</h3>
             </div>
             <Link to="/school/attendance" className="text-slate-400 hover:text-[#1D4ED8] transition-colors" title="Open Attendance">
               <ChevronRight className="h-3.5 w-3.5" />
@@ -3001,7 +3081,7 @@ export function SchoolDashboard({ user }: { user?: SessionUser }) {
 
           <div className="flex items-center justify-center py-1 gap-3">
             {/* SVG Donut Ring */}
-            <div className="relative grid place-items-center w-24 h-24 shrink-0">
+            <div className="relative grid place-items-center w-20 h-20 shrink-0">
               <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
                 <circle cx="50" cy="50" r="38" stroke="#f1f5f9" strokeWidth="11" fill="none" />
                 <circle
@@ -3011,21 +3091,21 @@ export function SchoolDashboard({ user }: { user?: SessionUser }) {
                   stroke="#10b981"
                   strokeWidth="11"
                   strokeDasharray="238"
-                  strokeDashoffset={data.attendanceRate ? 238 - (238 * data.attendanceRate) / 100 : 70}
+                  strokeDashoffset={data.attendanceRate != null && data.attendanceRate > 0 ? 238 - (238 * data.attendanceRate) / 100 : 238}
                   strokeLinecap="round"
                   fill="none"
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-sm font-extrabold text-slate-900 leading-none">
-                  {data.attendanceRate != null ? `${data.attendanceRate}%` : "—"}
+                <span className="text-xs font-extrabold text-slate-900 leading-none">
+                  {data.attendanceRate != null ? `${data.attendanceRate}%` : "0%"}
                 </span>
                 <span className="text-[9px] font-bold text-emerald-700 mt-0.5">Rate</span>
               </div>
             </div>
 
             {/* Donut Legend */}
-            <div className="space-y-1.5 text-xs flex-1 min-w-0">
+            <div className="space-y-1 text-xs flex-1 min-w-0">
               <div className="flex items-center justify-between gap-1">
                 <span className="flex items-center gap-1 text-slate-600 text-[10px]">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
@@ -3050,7 +3130,7 @@ export function SchoolDashboard({ user }: { user?: SessionUser }) {
               <div className="flex items-center justify-between gap-1">
                 <span className="flex items-center gap-1 text-slate-600 text-[10px]">
                   <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shrink-0" />
-                  Leave
+                  Excused
                 </span>
                 <span className="font-bold text-xs text-slate-900">{onLeaveCount}</span>
               </div>
@@ -3065,11 +3145,11 @@ export function SchoolDashboard({ user }: { user?: SessionUser }) {
         </div>
 
         {/* Card 3: Fee Collection Overview (col-span-4) */}
-        <div className="lg:col-span-4 rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
+        <div className="lg:col-span-4 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2 mb-2">
             <div className="flex items-center gap-1.5">
               <Wallet className="h-4 w-4 text-[#1D4ED8]" />
-              <h3 className="font-bold text-slate-900 text-sm">Fee Collection Health</h3>
+              <h3 className="font-bold text-slate-900 text-xs sm:text-sm">Fee Collection Health</h3>
             </div>
             <Link to="/school/fees" className="text-slate-400 hover:text-[#1D4ED8] transition-colors" title="Open Finance">
               <ChevronRight className="h-3.5 w-3.5" />
@@ -3082,22 +3162,22 @@ export function SchoolDashboard({ user }: { user?: SessionUser }) {
               <span className="text-xs font-black text-emerald-700">
                 {data.fees.collected + data.fees.outstanding > 0
                   ? `${Math.round((data.fees.collected / (data.fees.collected + data.fees.outstanding)) * 100)}%`
-                  : "100%"}
+                  : "0%"}
               </span>
             </div>
             {/* Progress bar */}
-            <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
+            <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
               <div
                 className="bg-emerald-500 h-full rounded-full transition-all duration-500"
                 style={{
                   width: `${data.fees.collected + data.fees.outstanding > 0
                     ? Math.round((data.fees.collected / (data.fees.collected + data.fees.outstanding)) * 100)
-                    : 100
+                    : 0
                     }%`,
                 }}
               />
             </div>
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2.5 border border-slate-100">
+            <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2 border border-slate-100">
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Total Collected</p>
                 <p className="text-sm font-extrabold text-emerald-700 mt-0.5">${data.fees.collected.toLocaleString()}</p>
@@ -3107,11 +3187,16 @@ export function SchoolDashboard({ user }: { user?: SessionUser }) {
                 <p className="text-sm font-extrabold text-rose-600 mt-0.5">${data.fees.outstanding.toLocaleString()}</p>
               </div>
             </div>
+            <div className="flex items-center justify-between text-[10px] text-slate-500 px-0.5">
+              <span>Paid: <strong className="text-emerald-700">{data.fees.paid}</strong></span>
+              <span>Partial: <strong className="text-amber-600">{data.fees.partial}</strong></span>
+              <span>Unpaid: <strong className="text-rose-600">{data.fees.unpaid}</strong></span>
+            </div>
           </div>
 
           <div className="pt-1.5 border-t border-slate-100 text-center">
             <Link to="/school/fees" className="text-[11px] font-bold text-[#1D4ED8] hover:underline">
-              Manage Tuition & Fees →
+              Manage Tuition &amp; Fees →
             </Link>
           </div>
         </div>

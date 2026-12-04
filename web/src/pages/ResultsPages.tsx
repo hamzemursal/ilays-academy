@@ -1871,16 +1871,12 @@ export function ExamsPage() {
 
               <div>
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block mb-1">
-                  Maximum Marks
+                  Maximum Marks (From Section Setup)
                 </label>
-                <input
-                  type="number"
-                  min={10}
-                  max={exam?.generalMax || 100}
-                  className={`${field} w-full text-xs font-bold`}
-                  value={editingSubject.maxMarks}
-                  onChange={(e) => setEditingSubject((prev) => (prev ? { ...prev, maxMarks: Number(e.target.value) } : null))}
-                />
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 flex items-center justify-between">
+                  <span>{editingSubject.maxMarks} Marks</span>
+                  <span className="text-[10px] font-medium text-slate-500">Edit inside Section → Subjects</span>
+                </div>
               </div>
 
               <div className="mt-5 flex items-center justify-end gap-2 pt-3 border-t border-slate-100">

@@ -1267,6 +1267,7 @@ export function TeacherMarksPage() {
   const [markRows, setMarkRows] = useState<MarkRow[]>([]);
   const [examSubjectId, setExamSubjectId] = useState("");
   const [maxMarks, setMaxMarks] = useState(100);
+  const [isEditing, setIsEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -1373,6 +1374,8 @@ export function TeacherMarksPage() {
       setExamSubjectId(data.examSubjectId);
       setMaxMarks(data.maxMarks);
       setMarkRows(data.rows);
+      const hasAnySavedMarks = data.rows.some((r) => r.marks != null || r.isAbsent);
+      setIsEditing(!hasAnySavedMarks && data.rows.some((r) => r.canEdit));
       setParams({ school: sheet.schoolId, year: sheet.academicYearId, exam: sheet.examId });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not open this marksheet.");
@@ -1389,10 +1392,10 @@ export function TeacherMarksPage() {
 
   function invalidRow(row: MarkRow) {
     if (!row.canEdit) return "";
-    if (row.isAbsent) return row.comment.trim() ? "" : "An absent student needs a remark.";
+    if (row.isAbsent) return "";
     if (row.marks == null || Number.isNaN(row.marks)) return "Enter a mark.";
     if (!Number.isInteger(row.marks) || row.marks < 0) return "Marks cannot be negative.";
-    if (row.marks > maxMarks) return `Marks cannot be higher than ${maxMarks}.`;
+    if (row.marks > maxMarks || row.marks > 100) return `Marks cannot be higher than ${Math.min(100, maxMarks)}.`;
     return "";
   }
 
@@ -1455,13 +1458,16 @@ export function TeacherMarksPage() {
 
   if (open) {
     const reason = markRows.find((row) => row.rejectReason)?.rejectReason;
+    const anyEditable = markRows.some((r) => r.canEdit);
+    const allPublished = markRows.length > 0 && markRows.every((r) => r.state === "PUBLISHED");
     return (
-      <div className="max-w-6xl mx-auto space-y-6 pb-12">
+      <div className="max-w-6xl mx-auto space-y-4 pb-12">
         <button
           type="button"
-          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600 hover:text-slate-900 cursor-pointer"
           onClick={() => {
             setOpen(null);
+            setIsEditing(false);
             setConfirming(false);
             setError("");
           }}
@@ -1470,19 +1476,56 @@ export function TeacherMarksPage() {
           <span>Back to marksheets</span>
         </button>
 
-        <section className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-            {formatBranch(open.school).branchName}
-          </p>
-          <h2 className="mt-1 text-xl font-bold text-slate-950">{open.subject}</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            {open.year} · {open.termLabel} · {open.classLabel} · Section {open.section} · Maximum Score: {maxMarks}
-          </p>
-          {reason && (
-            <p className="mt-3 rounded-xl bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700 border border-rose-200">
-              Returned for correction: {reason}
+        <section className="rounded-2xl border border-blue-200/80 bg-gradient-to-r from-white via-white to-blue-50/40 p-4 sm:p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
+              {formatBranch(open.school).branchName}
             </p>
-          )}
+            <h2 className="mt-0.5 text-lg sm:text-xl font-extrabold text-slate-950">{open.subject}</h2>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+              <span className="rounded-md bg-blue-50 px-2 py-0.5 font-bold text-blue-700 border border-blue-100">
+                {open.termLabel}
+              </span>
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                {open.classLabel} · Section {open.section}
+              </span>
+              <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700 border border-indigo-100">
+                Total Students: {markRows.length}
+              </span>
+              <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700 border border-emerald-100">
+                Max Marks: {maxMarks}
+              </span>
+            </div>
+            {reason && (
+              <p className="mt-2.5 rounded-xl bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 border border-rose-200">
+                Returned for correction: {reason}
+              </p>
+            )}
+          </div>
+
+          <div className="shrink-0">
+            {allPublished ? (
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
+                Published · Locked
+              </span>
+            ) : !anyEditable ? (
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600">
+                Submitted · Locked
+              </span>
+            ) : !isEditing ? (
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-2xs transition cursor-pointer"
+              >
+                Edit Marks
+              </button>
+            ) : (
+              <span className="inline-flex items-center rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-bold text-amber-800">
+                Editing Enabled
+              </span>
+            )}
+          </div>
         </section>
 
         {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">{error}</p>}
@@ -1512,7 +1555,7 @@ export function TeacherMarksPage() {
                       type="number"
                       min={0}
                       max={maxMarks}
-                      disabled={!row.canEdit || row.isAbsent}
+                      disabled={!isEditing || !row.canEdit || row.isAbsent}
                       value={row.marks ?? ""}
                       onChange={(event) =>
                         update(row.enrollmentId, {
@@ -1523,7 +1566,7 @@ export function TeacherMarksPage() {
                     <label className="mt-1.5 flex items-center gap-2 text-xs text-slate-500 cursor-pointer">
                       <input
                         type="checkbox"
-                        disabled={!row.canEdit}
+                        disabled={!isEditing || !row.canEdit}
                         checked={row.isAbsent}
                         onChange={(event) =>
                           update(row.enrollmentId, { isAbsent: event.target.checked, marks: null })
@@ -1537,8 +1580,8 @@ export function TeacherMarksPage() {
                     <input
                       className={`${inputField} w-64`}
                       type="text"
-                      disabled={!row.canEdit}
-                      placeholder={row.isAbsent ? "Remark required..." : "Optional comment..."}
+                      disabled={!isEditing || !row.canEdit}
+                      placeholder={row.isAbsent ? "Optional absent note..." : "Optional comment..."}
                       value={row.comment}
                       onChange={(event) => update(row.enrollmentId, { comment: event.target.value })}
                     />
@@ -1550,24 +1593,26 @@ export function TeacherMarksPage() {
         </div>
 
         {/* Action Controls */}
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void save(false)}
-            className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition"
-          >
-            Save Draft
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setConfirming(true)}
-            className="rounded-xl bg-indigo-600 hover:bg-indigo-700 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition"
-          >
-            Submit for Review
-          </button>
-        </div>
+        {isEditing && anyEditable ? (
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void save(false)}
+              className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition cursor-pointer"
+            >
+              Save Draft
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirming(true)}
+              className="rounded-xl bg-blue-600 hover:bg-blue-700 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+            >
+              Submit for Review
+            </button>
+          </div>
+        ) : null}
 
         {confirming && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-5 shadow-xs">

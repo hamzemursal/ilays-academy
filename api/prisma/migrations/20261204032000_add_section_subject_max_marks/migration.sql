@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "SectionSubject" ADD COLUMN "maxMarks" INTEGER NOT NULL DEFAULT 100;

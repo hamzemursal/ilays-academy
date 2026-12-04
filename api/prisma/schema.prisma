@@ -810,9 +810,11 @@ model ClassSubject {
 }
 
 model SectionSubject {
-  sectionId String
-  subjectId String
-  section   Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  sectionId  String
+  subjectId  String
+  maxMarks   Int     @default(100)
+  termsScope String  @default("BOTH_TERMS")
+  section    Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
 
   @@id([sectionId, subjectId])

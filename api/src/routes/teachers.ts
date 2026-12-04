@@ -116,7 +116,7 @@ teachersRouter.get("/teacher-placement", async (req, res, next) => {
     });
     const sectionIds = years.flatMap((year) => year.classes.flatMap((item) => item.sections.map((section) => section.id)));
     const assignments = await prisma.teacherAssignment.findMany({
-      where: { schoolId: school.id, sectionId: { in: sectionIds } },
+      where: { sectionId: { in: sectionIds } },
       select: { sectionId: true, subjectId: true },
     });
     res.json(
@@ -592,7 +592,22 @@ teachersRouter.post("/teachers", async (req, res, next) => {
     }
     const invite = newRefreshToken();
     const teacher = await prisma.$transaction(async (tx) => {
-      const sequence = await nextValue(tx, `teacher:${school.organizationId}`);
+      let publicId = "";
+      for (let attempt = 0; attempt < 25; attempt += 1) {
+        const sequence = await nextValue(tx, `teacher:${school.organizationId}`);
+        const candidate = `TCH-${String(sequence).padStart(5, "0")}`;
+        const exists = await tx.teacher.findUnique({
+          where: { publicId: candidate },
+          select: { id: true },
+        });
+        if (!exists) {
+          publicId = candidate;
+          break;
+        }
+      }
+      if (!publicId) {
+        throw new HttpError(500, "Could not allocate a unique teacher ID.");
+      }
       const user = await tx.user.create({
         data: {
           email,
@@ -615,7 +630,7 @@ teachersRouter.post("/teachers", async (req, res, next) => {
         data: {
           organizationId: school.organizationId,
           userId: user.id,
-          publicId: `TCH-${String(sequence).padStart(5, "0")}`,
+          publicId,
           phone: body.data.phone,
           qualification: body.data.qualification?.trim() || null,
           schools: { create: { schoolId: school.id } },
@@ -641,7 +656,22 @@ teachersRouter.post("/teachers", async (req, res, next) => {
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      next(new HttpError(409, "One of these subjects already has a teacher in this section."));
+      const target = error.meta?.target;
+      const targetList = Array.isArray(target) ? target.map(String) : target ? [String(target)] : [];
+      if (targetList.some((field) => field.includes("email"))) {
+        next(new HttpError(409, "This email is already used by another account."));
+        return;
+      }
+      if (targetList.some((field) => field.includes("sectionId") || field.includes("subjectId"))) {
+        next(new HttpError(409, "One of these subjects already has a teacher in this section."));
+        return;
+      }
+      next(
+        new HttpError(
+          409,
+          `Duplicate teacher record (${targetList.length ? targetList.join(", ") : "unique constraint"}).`,
+        ),
+      );
       return;
     }
     next(error);

@@ -15,11 +15,25 @@ export const reportsRouter = Router();
 reportsRouter.get("/dashboard/school", requireAuth, requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
   try {
     const school = await schoolOfUser(req.authUser!.id);
+    const currentYear =
+      (await prisma.academicYear.findFirst({
+        where: { schoolId: school.id, isCurrent: true },
+        select: { id: true, name: true, startDate: true },
+      })) ??
+      (await prisma.academicYear.findFirst({
+        where: { schoolId: school.id },
+        orderBy: { startDate: "desc" },
+        select: { id: true, name: true, startDate: true },
+      }));
+
     const [
       students,
       activeEnrollments,
+      enrolledThisYear,
+      newAdmissionsThisYear,
       teachers,
       staff,
+      accountants,
       unpaidFees,
       partialFees,
       paidFees,
@@ -32,16 +46,54 @@ reportsRouter.get("/dashboard/school", requireAuth, requireRole("SCHOOL_ADMIN"),
       upcomingExams,
       attendancePresent,
       attendanceTotal,
+      classesCount,
+      sectionsCount,
+      yearTrends,
     ] = await Promise.all([
       prisma.student.count({ where: { enrollments: { some: { schoolId: school.id } } } }),
       prisma.enrollment.count({ where: { schoolId: school.id, status: "ACTIVE" } }),
+      currentYear
+        ? prisma.enrollment.count({ where: { schoolId: school.id, academicYearId: currentYear.id } })
+        : Promise.resolve(0),
+      currentYear
+        ? prisma.enrollment.count({
+            where: {
+              schoolId: school.id,
+              academicYearId: currentYear.id,
+              student: {
+                enrollments: {
+                  none: {
+                    schoolId: school.id,
+                    academicYear: { startDate: { lt: currentYear.startDate } },
+                  },
+                },
+              },
+            },
+          })
+        : Promise.resolve(0),
       prisma.teacher.count({
         where: {
           organizationId: school.organizationId,
-          OR: [{ user: { schoolId: school.id } }, { assignments: { some: { schoolId: school.id } } }],
+          isActive: true,
+          OR: [
+            { schools: { some: { schoolId: school.id, status: "ACTIVE" } } },
+            { user: { schoolId: school.id } },
+            { assignments: { some: { schoolId: school.id } } },
+          ],
         },
       }),
-      prisma.staffMember.count({ where: { schoolId: school.id, isActive: true } }),
+      prisma.staffMember.count({
+        where: {
+          isActive: true,
+          OR: [
+            { schoolId: school.id },
+            { employments: { some: { schoolId: school.id, status: "ACTIVE" } } },
+          ],
+        },
+      }),
+      prisma.accountantSchool.count({
+        where: { schoolId: school.id, status: "ACTIVE", accountant: { status: "ACTIVE" } },
+      }),
       prisma.studentFee.count({ where: { schoolId: school.id, status: "UNPAID" } }),
       prisma.studentFee.count({ where: { schoolId: school.id, status: "PARTIALLY_PAID" } }),
       prisma.studentFee.count({ where: { schoolId: school.id, status: "PAID" } }),
@@ -55,24 +107,38 @@ reportsRouter.get("/dashboard/school", requireAuth, requireRole("SCHOOL_ADMIN"),
       }),
       prisma.transferRequest.count({ where: { OR: [{ fromSchoolId: school.id }, { toSchoolId: school.id }], status: "PENDING" } }),
       prisma.alumniRecord.findMany({ where: { schoolId: school.id }, select: { studentId: true }, distinct: ["studentId"] }),
-      prisma.guardian.count({ where: { students: { some: { student: { enrollments: { some: { schoolId: school.id } } } } } } }),
+      prisma.guardian.count({
+        where: {
+          students: {
+            some: {
+              status: "ACTIVE",
+              student: { enrollments: { some: { schoolId: school.id } } },
+            },
+          },
+        },
+      }),
       prisma.announcement.count({ where: { schoolId: school.id, status: "PUBLISHED" } }),
       prisma.exam.count({ where: { schoolId: school.id } }),
       prisma.attendanceRecord.count({ where: { enrollment: { schoolId: school.id }, status: "PRESENT" } }),
       prisma.attendanceRecord.count({ where: { enrollment: { schoolId: school.id } } }),
+      prisma.classGroup.count({ where: { schoolId: school.id } }),
+      prisma.section.count({ where: { classGroup: { schoolId: school.id } } }),
+      prisma.academicYear.findMany({
+        where: { schoolId: school.id },
+        orderBy: { startDate: "asc" },
+        take: -5,
+        select: {
+          id: true,
+          name: true,
+          isCurrent: true,
+          _count: { select: { enrollments: true } },
+        },
+      }),
     ]);
 
-    const [currentYear, recentPayments, recentEnrollments, recentConduct, attendanceTodayBreakdown] = await Promise.all([
-      prisma.academicYear.findFirst({
-        where: { schoolId: school.id, isCurrent: true },
-        select: { id: true, name: true },
-      }).then(async (y) => y || prisma.academicYear.findFirst({
-        where: { schoolId: school.id },
-        orderBy: { startDate: "desc" },
-        select: { id: true, name: true },
-      })),
+    const [recentPayments, recentEnrollments, recentConduct, attendanceTodayBreakdown] = await Promise.all([
       prisma.payment.findMany({
-        where: { studentFee: { schoolId: school.id } },
+        where: { voidedAt: null, studentFee: { schoolId: school.id } },
         orderBy: { createdAt: "desc" },
         take: 3,
         include: { studentFee: { include: { enrollment: { include: { student: true } } } } },
@@ -105,13 +171,25 @@ reportsRouter.get("/dashboard/school", requireAuth, requireRole("SCHOOL_ADMIN"),
     const outstandingAmount = Math.max((feeOutstanding._sum.amount ?? 0) - (feeOutstanding._sum.paidAmount ?? 0), 0);
     res.json({
       school: { id: school.id, name: school.name, code: school.code, type: school.type },
-      academicYear: currentYear?.name ?? "Academic Year 2024 - 2025",
+      academicYear: currentYear?.name ?? "No Academic Year",
       students,
       activeEnrollments,
+      enrolledThisYear,
+      newAdmissionsThisYear,
       teachers,
       parents,
       graduates: alumni.length,
+      alumni: alumni.length,
       staff,
+      accountants,
+      classesCount,
+      sectionsCount,
+      enrollmentTrends: yearTrends.map((y) => ({
+        id: y.id,
+        name: y.name,
+        isCurrent: y.isCurrent,
+        count: y._count.enrollments,
+      })),
       fees: {
         unpaid: unpaidFees,
         partial: partialFees,

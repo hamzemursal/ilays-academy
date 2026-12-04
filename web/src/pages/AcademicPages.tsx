@@ -179,6 +179,7 @@ type SectionDetail = {
     id: string;
     name: string;
     code: string;
+    maxMarks?: number;
     inTerm1?: boolean;
     inTerm2?: boolean;
     termsScope?: "BOTH_TERMS" | "TERM_1_ONLY" | "TERM_2_ONLY" | "NONE";
@@ -1669,7 +1670,10 @@ export function SectionPage() {
   const [showSubjectAssign, setShowSubjectAssign] = useState(false);
   const [selectedSubjectIds, setSelectedSubjectIds] = useState<string[]>([]);
   const [assignTermsScope, setAssignTermsScope] = useState<"BOTH_TERMS" | "TERM_1_ONLY" | "TERM_2_ONLY">("BOTH_TERMS");
+  const [subjectMaxMarksMap, setSubjectMaxMarksMap] = useState<Record<string, number>>({});
+  const [subjectTermsScopeMap, setSubjectTermsScopeMap] = useState<Record<string, "BOTH_TERMS" | "TERM_1_ONLY" | "TERM_2_ONLY">>({});
   const [updatingSubjectTermId, setUpdatingSubjectTermId] = useState<string | null>(null);
+  const [updatingSubjectMaxId, setUpdatingSubjectMaxId] = useState<string | null>(null);
   const [deletingSubjectId, setDeletingSubjectId] = useState<string | null>(null);
   const [subjectToRemove, setSubjectToRemove] = useState<{ id: string; name: string; code: string } | null>(null);
   const [savingSubjects, setSavingSubjects] = useState(false);
@@ -1929,14 +1933,24 @@ export function SectionPage() {
     setSavingSubjects(true);
     setError("");
     try {
+      const perSubjectMax: Record<string, number> = {};
+      const perSubjectTerms: Record<string, "BOTH_TERMS" | "TERM_1_ONLY" | "TERM_2_ONLY"> = {};
+      for (const id of selectedSubjectIds) {
+        perSubjectMax[id] = Math.min(100, Math.max(1, subjectMaxMarksMap[id] ?? 100));
+        perSubjectTerms[id] = subjectTermsScopeMap[id] ?? assignTermsScope;
+      }
       await api(`/api/v1/sections/${sectionId}/subjects`, {
         method: "POST",
         body: JSON.stringify({
           subjectIds: selectedSubjectIds,
           termsScope: assignTermsScope,
+          subjectMaxMarks: perSubjectMax,
+          subjectTermsScope: perSubjectTerms,
         }),
       });
       setSelectedSubjectIds([]);
+      setSubjectMaxMarksMap({});
+      setSubjectTermsScopeMap({});
       setShowSubjectAssign(false);
       await loadSection();
     } catch (caught) {
@@ -1960,6 +1974,24 @@ export function SectionPage() {
       setError(caught instanceof Error ? caught.message : "Could not update subject term assignment.");
     } finally {
       setUpdatingSubjectTermId(null);
+    }
+  }
+
+  async function updateSubjectMaxMarks(subjectId: string, maxMarks: number) {
+    if (!sectionId) return;
+    const bounded = Math.min(100, Math.max(1, Math.round(maxMarks)));
+    setUpdatingSubjectMaxId(subjectId);
+    setError("");
+    try {
+      await api(`/api/v1/sections/${sectionId}/subjects/${subjectId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ maxMarks: bounded }),
+      });
+      await loadSection();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not update subject max marks.");
+    } finally {
+      setUpdatingSubjectMaxId(null);
     }
   }
 
@@ -2712,29 +2744,93 @@ export function SectionPage() {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {data.availableSubjects.map((subject) => {
                   const selected = selectedSubjectIds.includes(subject.id);
+                  const subjMax = subjectMaxMarksMap[subject.id] ?? 100;
+                  const subjPass = Math.round(subjMax / 2);
                   return (
-                    <label
+                    <div
                       key={subject.id}
-                      className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-3 transition ${selected
-                          ? "border-blue-500 bg-blue-50/50 shadow-sm ring-1 ring-blue-500"
+                      className={`rounded-2xl border p-3 transition ${selected
+                          ? "border-blue-500 bg-blue-50/40 shadow-sm ring-1 ring-blue-500"
                           : "border-slate-200 bg-white hover:border-slate-300"
                         }`}
                     >
-                      <input
-                        type="checkbox"
-                        className="rounded accent-blue-600"
-                        checked={selected}
-                        onChange={() =>
-                          setSelectedSubjectIds((curr) =>
-                            selected ? curr.filter((id) => id !== subject.id) : [...curr, subject.id]
-                          )
-                        }
-                      />
-                      <div>
-                        <span className="block text-sm font-bold text-slate-900">{subject.name}</span>
-                        <span className="font-mono text-xs text-slate-400">{subject.code}</span>
-                      </div>
-                    </label>
+                      <label className="flex cursor-pointer items-center gap-3">
+                        <input
+                          type="checkbox"
+                          className="rounded accent-blue-600"
+                          checked={selected}
+                          onChange={() =>
+                            setSelectedSubjectIds((curr) =>
+                              selected ? curr.filter((id) => id !== subject.id) : [...curr, subject.id]
+                            )
+                          }
+                        />
+                        <div className="min-w-0 flex-1">
+                          <span className="block text-sm font-bold text-slate-900 truncate">{subject.name}</span>
+                          <span className="font-mono text-[11px] text-slate-400">{subject.code}</span>
+                        </div>
+                      </label>
+
+                      {selected ? (
+                        <div className="mt-2.5 pt-2 border-t border-blue-200/70 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-semibold text-slate-600">
+                              Max / Pass: <strong className="text-blue-700">{subjMax} / {subjPass}</strong>
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setSubjectMaxMarksMap((m) => ({ ...m, [subject.id]: 100 }))}
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold border cursor-pointer ${subjMax === 100 ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-700 border-slate-200"}`}
+                              >
+                                100
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSubjectMaxMarksMap((m) => ({ ...m, [subject.id]: 50 }))}
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold border cursor-pointer ${subjMax === 50 ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-700 border-slate-200"}`}
+                              >
+                                50
+                              </button>
+                              <input
+                                type="number"
+                                min={1}
+                                max={100}
+                                value={subjMax}
+                                onChange={(e) =>
+                                  setSubjectMaxMarksMap((m) => ({
+                                    ...m,
+                                    [subject.id]: Math.min(100, Math.max(1, Number(e.target.value) || 100)),
+                                  }))
+                                }
+                                className="w-12 rounded border border-slate-200 bg-white px-1 py-0.5 text-[11px] font-bold text-slate-900 text-center outline-none focus:border-blue-500"
+                                title="Custom max marks (1-100)"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="text-[10px] font-semibold text-slate-600">Term:</span>
+                            <div className="flex items-center gap-1">
+                              {(["BOTH_TERMS", "TERM_1_ONLY", "TERM_2_ONLY"] as const).map((sc) => {
+                                const cur = subjectTermsScopeMap[subject.id] ?? assignTermsScope;
+                                const label = sc === "BOTH_TERMS" ? "Both" : sc === "TERM_1_ONLY" ? "Term 1" : "Term 2";
+                                return (
+                                  <button
+                                    key={sc}
+                                    type="button"
+                                    onClick={() => setSubjectTermsScopeMap((m) => ({ ...m, [subject.id]: sc }))}
+                                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold border cursor-pointer ${cur === sc ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-700 border-slate-200"}`}
+                                  >
+                                    {label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
                   );
                 })}
               </div>
@@ -2768,6 +2864,7 @@ export function SectionPage() {
                   <tr className="border-b border-slate-100 bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     <th className="py-2.5 px-4">Code</th>
                     <th className="py-2.5 px-3">Subject Name</th>
+                    <th className="py-2.5 px-3">Max Marks</th>
                     <th className="py-2.5 px-3">Term 1</th>
                     <th className="py-2.5 px-3">Term 2</th>
                     <th className="py-2.5 px-3">Term Assignment</th>
@@ -2778,7 +2875,9 @@ export function SectionPage() {
                 <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
                   {data.subjects.map((subject) => {
                     const currentScope =
-                      subject.inTerm1 && subject.inTerm2
+                      subject.termsScope && subject.termsScope !== "NONE"
+                        ? subject.termsScope
+                        : subject.inTerm1 && subject.inTerm2
                         ? "BOTH_TERMS"
                         : subject.inTerm1
                         ? "TERM_1_ONLY"
@@ -2797,6 +2896,26 @@ export function SectionPage() {
                         </td>
                         <td className="py-2.5 px-3 font-bold text-slate-900">
                           {subject.name}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-1.5">
+                            <select
+                              disabled={data.readOnly || updatingSubjectMaxId === subject.id}
+                              value={subject.maxMarks ?? 100}
+                              onChange={(e) => void updateSubjectMaxMarks(subject.id, Number(e.target.value))}
+                              className="rounded-lg border border-blue-200 bg-blue-50/50 px-2 py-1 text-xs font-bold text-blue-800 hover:border-blue-400 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer disabled:opacity-50"
+                              title="Subject maximum marks (100 default, or 50)"
+                            >
+                              <option value={100}>100</option>
+                              <option value={50}>50</option>
+                              {![100, 50].includes(subject.maxMarks ?? 100) ? (
+                                <option value={subject.maxMarks}>{subject.maxMarks}</option>
+                              ) : null}
+                            </select>
+                            <span className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">
+                              Pass: {Math.round((subject.maxMarks ?? 100) / 2)}
+                            </span>
+                          </div>
                         </td>
                         <td className="py-2.5 px-3">
                           {subject.inTerm1 ? (

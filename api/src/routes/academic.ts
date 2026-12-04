@@ -50,6 +50,9 @@ const sectionSchema = z.object({
 const sectionSubjectsSchema = z.object({
   subjectIds: z.array(z.string().min(1)).min(1),
   termsScope: z.enum(["BOTH_TERMS", "TERM_1_ONLY", "TERM_2_ONLY"]).optional().default("BOTH_TERMS"),
+  maxMarks: z.number().int().min(1).max(100).optional().default(100),
+  subjectMaxMarks: z.record(z.string(), z.number().int().min(1).max(100)).optional(),
+  subjectTermsScope: z.record(z.string(), z.enum(["BOTH_TERMS", "TERM_1_ONLY", "TERM_2_ONLY"])).optional(),
 });
 
 async function nextSubjectCode(schoolId: string, name: string) {
@@ -627,14 +630,22 @@ academicRouter.get("/sections/:id", async (req, res, next) => {
 
     const subjects = section.subjects.map((row) => {
       const assignment = assignments.find((item) => item.subjectId === row.subjectId);
-      const inTerm1 = term1SubIds.has(row.subjectId);
-      const inTerm2 = term2SubIds.has(row.subjectId);
+      const savedScope = (row.termsScope || "BOTH_TERMS") as "BOTH_TERMS" | "TERM_1_ONLY" | "TERM_2_ONLY";
+      const inTerm1 = term1Exam
+        ? term1SubIds.has(row.subjectId)
+        : savedScope === "BOTH_TERMS" || savedScope === "TERM_1_ONLY";
+      const inTerm2 = term2Exam
+        ? term2SubIds.has(row.subjectId)
+        : savedScope === "BOTH_TERMS" || savedScope === "TERM_2_ONLY";
       const termsScope: "BOTH_TERMS" | "TERM_1_ONLY" | "TERM_2_ONLY" | "NONE" =
-        inTerm1 && inTerm2 ? "BOTH_TERMS" : inTerm1 ? "TERM_1_ONLY" : inTerm2 ? "TERM_2_ONLY" : "NONE";
+        term1Exam || term2Exam
+          ? (inTerm1 && inTerm2 ? "BOTH_TERMS" : inTerm1 ? "TERM_1_ONLY" : inTerm2 ? "TERM_2_ONLY" : savedScope)
+          : savedScope;
       return {
         id: row.subject.id,
         name: row.subject.name,
         code: row.subject.code,
+        maxMarks: row.maxMarks ?? 100,
         inTerm1,
         inTerm2,
         termsScope,
@@ -1272,10 +1283,19 @@ academicRouter.post("/sections/:id/subjects", async (req, res, next) => {
     if (subjects.length !== new Set(body.data.subjectIds).size) {
       throw new HttpError(400, "Choose subjects created by this school.");
     }
+    const defaultMaxMarks = body.data.maxMarks ?? 100;
+    const defaultTermsScope = body.data.termsScope || "BOTH_TERMS";
+    const subjectMaxMap = body.data.subjectMaxMarks ?? {};
+    const subjectTermsMap = body.data.subjectTermsScope ?? {};
     await prisma.$transaction([
-      prisma.sectionSubject.createMany({
-        data: subjects.map((subject) => ({ sectionId: section.id, subjectId: subject.id })),
-        skipDuplicates: true,
+      ...subjects.map((subject) => {
+        const subjectMax = Math.min(100, Math.max(1, subjectMaxMap[subject.id] ?? defaultMaxMarks));
+        const subjectScope = subjectTermsMap[subject.id] ?? defaultTermsScope;
+        return prisma.sectionSubject.upsert({
+          where: { sectionId_subjectId: { sectionId: section.id, subjectId: subject.id } },
+          create: { sectionId: section.id, subjectId: subject.id, maxMarks: subjectMax, termsScope: subjectScope },
+          update: { maxMarks: subjectMax, termsScope: subjectScope },
+        });
       }),
       prisma.classSubject.createMany({
         data: subjects.map((subject) => ({ classGroupId: section.classGroupId, subjectId: subject.id })),
@@ -1283,22 +1303,81 @@ academicRouter.post("/sections/:id/subjects", async (req, res, next) => {
       }),
     ]);
 
-    const termsScope = body.data.termsScope || "BOTH_TERMS";
     for (const subject of subjects) {
+      const subjectMax = Math.min(100, Math.max(1, subjectMaxMap[subject.id] ?? defaultMaxMarks));
+      const subjectMin = Math.round(subjectMax / 2);
+      const subjectScope = subjectTermsMap[subject.id] ?? defaultTermsScope;
       await syncSubjectTerms({
         schoolId: school.id,
         academicYearId: section.classGroup.academicYearId,
         classGroupId: section.classGroupId,
         sectionId: section.id,
         subjectId: subject.id,
-        termsScope,
-        maxMarks: 100,
-        minMarks: 50,
+        termsScope: subjectScope,
+        maxMarks: subjectMax,
+        minMarks: subjectMin,
         actorUserId: req.authUser!.id,
       });
     }
 
     res.status(201).json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+academicRouter.patch("/sections/:id/subjects/:subjectId", async (req, res, next) => {
+  try {
+    const school = await schoolOfAdmin(req.authUser!.id);
+    const body = z.object({
+      maxMarks: z.number().int().min(1).max(100),
+    }).safeParse(req.body);
+    if (!body.success) throw new HttpError(400, "Max marks must be between 1 and 100.");
+
+    const section = await prisma.section.findFirst({
+      where: { id: String(req.params.id), classGroup: { schoolId: school.id } },
+      include: { classGroup: true },
+    });
+    if (!section) throw new HttpError(404, "Section was not found.");
+
+    const subjectId = String(req.params.subjectId);
+    const existing = await prisma.sectionSubject.findUnique({
+      where: { sectionId_subjectId: { sectionId: section.id, subjectId } },
+    });
+    if (!existing) throw new HttpError(404, "Subject is not assigned to this section.");
+
+    const maxMarks = body.data.maxMarks;
+    const minMarks = Math.round(maxMarks / 2);
+
+    const highestMark = await prisma.subjectResult.findFirst({
+      where: {
+        examSubject: { classGroupId: section.classGroupId, subjectId, exam: { schoolId: school.id } },
+        enrollment: { sectionId: section.id },
+        isAbsent: false,
+        marks: { gt: maxMarks },
+      },
+      select: { marks: true },
+    });
+    if (highestMark && highestMark.marks !== null) {
+      throw new HttpError(400, `Cannot lower max marks to ${maxMarks} because a student already scored ${highestMark.marks}.`);
+    }
+
+    await prisma.sectionSubject.update({
+      where: { sectionId_subjectId: { sectionId: section.id, subjectId } },
+      data: { maxMarks },
+    });
+
+    await prisma.examSubject.updateMany({
+      where: {
+        classGroupId: section.classGroupId,
+        subjectId,
+        exam: { schoolId: school.id, academicYearId: section.classGroup.academicYearId },
+        status: { not: "REMOVED" },
+      },
+      data: { maxMarks, minMarks },
+    });
+
+    res.json({ ok: true, maxMarks, minMarks });
   } catch (error) {
     next(error);
   }
@@ -1318,15 +1397,29 @@ academicRouter.put("/sections/:id/subjects/:subjectId/terms", async (req, res, n
     });
     if (!section) throw new HttpError(404, "Section was not found.");
 
+    const subjectId = String(req.params.subjectId);
+    const existing = await prisma.sectionSubject.findUnique({
+      where: { sectionId_subjectId: { sectionId: section.id, subjectId } },
+    });
+    if (!existing) throw new HttpError(404, "Subject is not assigned to this section.");
+
+    await prisma.sectionSubject.update({
+      where: { sectionId_subjectId: { sectionId: section.id, subjectId } },
+      data: { termsScope: body.data.termsScope },
+    });
+
+    const maxMarks = existing.maxMarks ?? 100;
+    const minMarks = Math.round(maxMarks / 2);
+
     await syncSubjectTerms({
       schoolId: school.id,
       academicYearId: section.classGroup.academicYearId,
       classGroupId: section.classGroupId,
       sectionId: section.id,
-      subjectId: String(req.params.subjectId),
+      subjectId,
       termsScope: body.data.termsScope,
-      maxMarks: 100,
-      minMarks: 50,
+      maxMarks,
+      minMarks,
       actorUserId: req.authUser!.id,
     });
 
