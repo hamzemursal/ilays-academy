@@ -8,6 +8,7 @@ import { attendanceRouter } from "./routes/attendance.js";
 import { parentsRouter } from "./routes/parents.js";
 import { promotionRouter } from "./routes/promotion.js";
 import { authRouter } from "./routes/auth.js";
+import { superadminRecoveryRouter } from "./routes/superadminRecovery.js";
 import { dashboardRouter } from "./routes/dashboard.js";
 import { studentsRouter } from "./routes/students.js";
 import { resultsRouter } from "./routes/results.js";
@@ -65,6 +66,7 @@ export function createApp() {
   });
   app.use("/api/v1/auth/login", authIpLimiter);
   app.use("/api/v1/auth/set-password", authIpLimiter);
+  app.use("/api/v1/auth/superadmin/recovery", authIpLimiter);
 
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
@@ -85,10 +87,17 @@ export function createApp() {
     authWindowMs: 15 * 60 * 1000,
     authMax: 10,
   });
+  const superAdminRecoveryLimiter = createAccountAuthLimiter({
+    endpointName: "superadmin-recovery",
+    authWindowMs: 15 * 60 * 1000,
+    authMax: 10,
+  });
   app.use("/api/v1/auth/login", loginAccountLimiter);
   app.use("/api/v1/auth/set-password", setPasswordAccountLimiter);
+  app.use("/api/v1/auth/superadmin/recovery", superAdminRecoveryLimiter);
 
   app.use("/api/v1/auth", authRouter);
+  app.use("/api/v1/auth", superadminRecoveryRouter);
   app.use("/api/v1/dashboard", dashboardRouter);
   app.use("/api/v1", attendanceRouter);
   app.use("/api/v1", parentsRouter);

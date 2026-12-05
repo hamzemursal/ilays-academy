@@ -11,6 +11,7 @@ import { hashRefreshToken, newRefreshToken, signAccessToken } from "../lib/token
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import { issueSetPasswordLink } from "../lib/accountLink.js";
+import { writeAudit } from "../lib/audit.js";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -387,6 +388,9 @@ authRouter.patch("/profile", requireAuth, async (req, res, next) => {
 
     let newPasswordHash: string | undefined;
     if (newPassword) {
+      if (user.passwordHash && (await verifyPassword(user.passwordHash, newPassword))) {
+        throw new HttpError(400, "Please choose a new password that is different from your previous password.");
+      }
       newPasswordHash = await hashPassword(newPassword);
     }
 
@@ -420,17 +424,41 @@ authRouter.patch("/profile", requireAuth, async (req, res, next) => {
 // SUPER ADMIN: DIRECT PASSWORD RESET & INVITE LINK GENERATION
 authRouter.post("/superadmin/reset-password", requireAuth, requireRole("SUPER_ADMIN"), async (req, res, next) => {
   try {
+    if (req.authUser!.actingFromSuperAdmin) {
+      throw new HttpError(403, "Exit branch view to perform Super Admin account security actions.");
+    }
     const { newPassword, targetUserId } = req.body || {};
     const targetId = targetUserId || req.authUser!.id;
+    const targetUser = await prisma.user.findUnique({ where: { id: targetId } });
+    if (!targetUser || targetUser.role !== "SUPER_ADMIN") {
+      throw new HttpError(404, "Target Super Admin account was not found.");
+    }
 
     if (newPassword) {
       if (typeof newPassword !== "string" || newPassword.length < 8) {
         throw new HttpError(400, "Password must be at least 8 characters.");
       }
+      if (targetUser.passwordHash && (await verifyPassword(targetUser.passwordHash, newPassword))) {
+        throw new HttpError(400, "Please choose a new password that is different from your previous password.");
+      }
       const passwordHash = await hashPassword(newPassword);
-      await prisma.user.update({
-        where: { id: targetId },
-        data: { passwordHash, status: "ACTIVE" },
+      const now = new Date();
+      await prisma.$transaction([
+        prisma.user.update({
+          where: { id: targetId },
+          data: { passwordHash, status: "ACTIVE" },
+        }),
+        prisma.refreshToken.updateMany({
+          where: { userId: targetId, revokedAt: null },
+          data: { revokedAt: now },
+        }),
+      ]);
+      await writeAudit({
+        actorUserId: req.authUser!.id,
+        action: "SUPERADMIN_RECOVERY_DIRECT_RESET",
+        entityType: "User",
+        entityId: targetId,
+        summary: `Super Admin direct password reset completed for ${targetUser.email}; active sessions revoked.`,
       });
       res.json({ ok: true, message: "Super Admin password reset successfully." });
       return;
@@ -438,6 +466,13 @@ authRouter.post("/superadmin/reset-password", requireAuth, requireRole("SUPER_AD
 
     // If no password provided, generate a one-time set-password link
     const setPasswordPath = await issueSetPasswordLink(targetId);
+    await writeAudit({
+      actorUserId: req.authUser!.id,
+      action: "SUPERADMIN_RECOVERY_DIRECT_LINK_ISSUED",
+      entityType: "User",
+      entityId: targetId,
+      summary: `Super Admin one-time password setup link issued for ${targetUser.email}.`,
+    });
     res.json({ ok: true, setPasswordPath });
   } catch (err) {
     next(err);

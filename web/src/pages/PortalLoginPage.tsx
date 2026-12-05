@@ -1,5 +1,5 @@
 import { useState, type ComponentType } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Eye, EyeOff, GraduationCap, Lock, Mail, Presentation, School, Shield, Users } from "lucide-react";
 import { api, homeByRole, type SessionUser } from "../lib/api";
 
@@ -207,6 +207,13 @@ export function PortalLoginCard({ portal, onSuccess }: { portal: PortalLoginKey;
               </button>
             </span>
           </label>
+          {portal === "super" && (
+            <div className="mt-2.5 text-right">
+              <Link to="/superadmin/recover" className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                Forgot Password?
+              </Link>
+            </div>
+          )}
           {error ? <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p> : null}
           <button
             className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-60 ${config.buttonClass}`}

@@ -29,6 +29,7 @@ import { StudentAttendancePage } from "./pages/StudentAttendancePage";
 import { TeacherAssignmentsPage, TeacherDashboard, TeacherExamsPage, TeacherMarksPage, TeacherProfilePage as MyTeacherProfile, TeacherSchoolsPage } from "./pages/TeacherPortalPages";
 import { ResultsBoardPage } from "./pages/MarksPages";
 import { AnnouncementsInboxPage, SchoolAnnouncementsPage, SuperAdminAnnouncementsPage } from "./pages/AnnouncementPages";
+import { SuperAdminRecoveryConsolePage, SuperAdminRecoveryPage } from "./pages/SuperAdminRecoveryPage";
 import { StaffPage, StaffProfilePage } from "./pages/StaffPage";
 import { SchoolAccountantsPage } from "./pages/SchoolAccountantsPage";
 import { StaffDashboardPage, StaffMyProfilePage } from "./pages/StaffPortalPages";
@@ -59,6 +60,7 @@ export function App() {
     <Routes>
       <Route path="/login" element={<LoginPage onSuccess={setUser} />} />
       <Route path="/super-admin/login" element={<PortalLoginPage portal="super" onSuccess={setUser} />} />
+      <Route path="/superadmin/recover" element={<SuperAdminRecoveryPage />} />
       <Route path="/parent/login" element={<PortalLoginPage portal="parent" onSuccess={setUser} />} />
       <Route path="/student/login" element={<PortalLoginPage portal="student" onSuccess={setUser} />} />
       <Route path="/teacher/login" element={<PortalLoginPage portal="teacher" onSuccess={setUser} />} />
@@ -131,6 +133,7 @@ export function App() {
       <Route path="/school/fees" element={<Protected user={user} role="SCHOOL_ADMIN" title="Fees"><FeesPage /></Protected>} />
       <Route path="/school/settings" element={<Protected user={user} role="SCHOOL_ADMIN" title="Settings"><SchoolSettingsPage /></Protected>} />
       <Route path="/superadmin/announcements" element={<Protected user={user} role="SUPER_ADMIN" title="Announcements"><SuperAdminAnnouncementsPage /></Protected>} />
+      <Route path="/superadmin/recovery-admin" element={<Protected user={user} role="SUPER_ADMIN" title="Account Recovery"><SuperAdminRecoveryConsolePage /></Protected>} />
       <Route path="/school/announcements" element={<Protected user={user} role="SCHOOL_ADMIN" title="Announcements"><SchoolAnnouncementsPage /></Protected>} />
       <Route path="/teacher/announcements" element={<Protected user={user} role="TEACHER" title="Announcements"><AnnouncementsInboxPage /></Protected>} />
       <Route path="/parent/announcements" element={<Protected user={user} role="PARENT" title="Announcements"><AnnouncementsInboxPage /></Protected>} />

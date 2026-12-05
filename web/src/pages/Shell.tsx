@@ -440,6 +440,7 @@ export function Shell({
                     { to: "/superadmin/dashboard?tab=alumni", label: "Alumni & Graduates", icon: "alumni", group: "Overview" },
                     { to: "/superadmin/parents", label: "Parents", icon: "parents", group: "Overview" },
                     { to: "/superadmin/announcements", label: "Announcements", icon: "announcements", group: "Overview" },
+                    { to: "/superadmin/recovery-admin", label: "Account Recovery", icon: "settings", group: "Institution" },
                     { to: "/superadmin/dashboard?tab=admins", label: "School Admins", icon: "admins", group: "Staff & Management" },
                     { to: "/superadmin/dashboard?tab=teachers", label: "Teachers", icon: "teachers", group: "Staff & Management" },
                     { to: "/superadmin/dashboard?tab=staff", label: "Staff Members", icon: "staff", group: "Staff & Management" },

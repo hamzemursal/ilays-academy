@@ -185,6 +185,7 @@ export function ProfileModal({
         setNewPassword("");
         setConfirmPassword("");
       }
+      onClose();
     } catch (err: any) {
       setError(err?.message || "Failed to update profile.");
     } finally {

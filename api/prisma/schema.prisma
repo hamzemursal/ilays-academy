@@ -851,6 +851,10 @@ model User {
   initiatedExternalTransfers ExternalTransfer[] @relation("ExternalTransferInitiator")
   confirmedExternalTransfers ExternalTransfer[] @relation("ExternalTransferConfirmer")
   reversedExternalTransfers  ExternalTransfer[] @relation("ExternalTransferReverser")
+  recoveryChallenges         SuperAdminRecoveryChallenge[]
+  alternativeRecoveryTargets SuperAdminAlternativeRecoveryRequest[] @relation("AltRecoveryTarget")
+  alternativeRecoveryRequests SuperAdminAlternativeRecoveryRequest[] @relation("AltRecoveryRequester")
+  alternativeRecoveryApprovals SuperAdminAlternativeRecoveryRequest[] @relation("AltRecoveryApprover")
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 }
@@ -1686,6 +1690,64 @@ model EmployeeEvaluation {
   @@index([employeeId])
   @@index([schoolId])
   @@index([status])
+}
+
+enum RecoveryMethod {
+  EMAIL_OTP
+  ALTERNATIVE_ADMIN
+}
+
+enum AlternativeRecoveryStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+  EXPIRED
+}
+
+model SuperAdminRecoveryChallenge {
+  id             String         @id @default(cuid())
+  userId         String
+  method         RecoveryMethod @default(EMAIL_OTP)
+  otpHash        String?
+  otpSalt        String?
+  resetTokenHash String?        @unique
+  attempts       Int            @default(0)
+  maxAttempts    Int            @default(5)
+  expiresAt      DateTime
+  resetExpiresAt DateTime?
+  consumedAt     DateTime?
+  invalidatedAt  DateTime?
+  requestIp      String?
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime       @default(now())
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+}
+
+model SuperAdminAlternativeRecoveryRequest {
+  id                     String                    @id @default(cuid())
+  targetUserId           String
+  requestedByUserId      String
+  approvedByUserId       String?
+  reason                 String
+  verificationSummary    String
+  verifiedContactChannel String?
+  status                 AlternativeRecoveryStatus @default(PENDING)
+  challengeId            String?
+  rejectionReason        String?
+  expiresAt              DateTime?
+  decidedAt              DateTime?
+  completedAt            DateTime?
+  targetUser             User                      @relation("AltRecoveryTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  requestedBy            User                      @relation("AltRecoveryRequester", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  approvedBy             User?                     @relation("AltRecoveryApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+  createdAt              DateTime                  @default(now())
+  updatedAt              DateTime                  @updatedAt
+
+  @@index([targetUserId, status])
+  @@index([status, createdAt])
 }
 
 
