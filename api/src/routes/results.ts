@@ -2591,7 +2591,7 @@ async function publishApprovedMarks(schoolId: string, examId: string, actorUserI
         subjectCount,
       },
     });
-    const body = `${scopeBefore.year} · ${scopeBefore.term}: ${updated.count} approved result${updated.count === 1 ? "" : "s"} are now published.`;
+    const body = `<p><strong>${scopeBefore.year} · ${scopeBefore.term}</strong></p><hr/><p>${updated.count} approved exam result${updated.count === 1 ? "" : "s"} have been published and are now visible in your Results portal.</p>`;
     await tx.announcement.createMany({
       data: (["PARENTS", "STUDENTS"] as const).map((audience) => ({
         schoolId,
