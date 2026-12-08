@@ -34,6 +34,10 @@ export type TermAverage = {
   possible: number;
   average: number | null;
   status: AverageStatus;
+  source?: "SCHOOL" | "EXTERNAL";
+  originSchool?: string | null;
+  gradeOrClass?: string | null;
+  notProvided?: boolean;
   subjects: SubjectLine[];
 };
 
@@ -45,6 +49,21 @@ export type YearAverage = {
   subjectCount: number;
   publishedCount: number;
   pendingCount: number;
+  evaluationBasis?: "FULL_YEAR" | "TERM_2_ONLY";
+};
+
+export type ExternalTermRecord = {
+  id: string;
+  enrollmentId?: string | null;
+  academicYearId?: string | null;
+  term?: string | null;
+  subject: string;
+  marksObtained: number;
+  maxMarks: number | null;
+  originSchool?: string | null;
+  gradeOrClass?: string | null;
+  examYear?: string | null;
+  isVerified?: boolean;
 };
 
 export type EnrollmentScope = {
@@ -243,6 +262,102 @@ type ExamReader = {
     }) => Promise<Array<{ id: string; name: string }>>;
   };
 };
+
+export function summarizeExternalTerm1(records: ExternalTermRecord[]): TermAverage | null {
+  const valid = records.filter((r) => (r.term ?? "TERM_1") === "TERM_1" && r.isVerified !== false);
+  if (valid.length === 0) return null;
+  let obtained = 0;
+  let possible = 0;
+  const subjects: SubjectLine[] = valid.map((rec) => {
+    const maxMarks = rec.maxMarks && rec.maxMarks > 0 ? rec.maxMarks : 100;
+    obtained += rec.marksObtained;
+    possible += maxMarks;
+    return {
+      subjectId: `ext:${rec.id}`,
+      name: rec.subject,
+      maxMarks,
+      marks: rec.marksObtained,
+      percentage: subjectPercentage(rec.marksObtained, maxMarks),
+      published: true,
+      absent: false,
+      pending: false,
+    };
+  });
+  return {
+    term: "TERM_1",
+    label: "Term 1 (Previous School)",
+    examDate: null,
+    subjectCount: subjects.length,
+    publishedCount: subjects.length,
+    pendingCount: 0,
+    absentCount: 0,
+    obtained,
+    possible,
+    average: roundPercent(obtained, possible),
+    status: "final",
+    source: "EXTERNAL",
+    originSchool: valid[0]?.originSchool ?? null,
+    gradeOrClass: valid[0]?.gradeOrClass ?? null,
+    notProvided: false,
+    subjects,
+  };
+}
+
+export function applyExternalTerm1ToExamination(
+  exam: { term1: TermAverage; term2: TermAverage; overall: YearAverage },
+  externalRecords: ExternalTermRecord[],
+  isExternalTransferStudent: boolean,
+): { term1: TermAverage; term2: TermAverage; overall: YearAverage } {
+  const extTerm1 = summarizeExternalTerm1(externalRecords);
+  if (extTerm1) {
+    const overall = summarizeYear(extTerm1, exam.term2);
+    // Keep annualAverage as null until Term 2 also has published results (avoid showing Term 1 alone as Annual Average if Term 2 isn't published yet)
+    if (exam.term2.publishedCount === 0) {
+      overall.average = null;
+    }
+    return {
+      term1: extTerm1,
+      term2: exam.term2,
+      overall: { ...overall, evaluationBasis: "FULL_YEAR" },
+    };
+  }
+
+  // External student arrived mid-year without Term 1 marks: do not show 0% or calculate a fake Annual Average
+  if (isExternalTransferStudent && exam.term1.publishedCount === 0) {
+    const notProvidedTerm1: TermAverage = {
+      term: "TERM_1",
+      label: "Term 1",
+      examDate: null,
+      subjectCount: 0,
+      publishedCount: 0,
+      pendingCount: 0,
+      absentCount: 0,
+      obtained: 0,
+      possible: 0,
+      average: null,
+      status: "unavailable",
+      source: "SCHOOL",
+      notProvided: true,
+      subjects: [],
+    };
+    return {
+      term1: notProvidedTerm1,
+      term2: exam.term2,
+      overall: {
+        obtained: exam.term2.obtained,
+        possible: exam.term2.possible,
+        average: null,
+        status: exam.term2.subjectCount === 0 ? "unavailable" : "provisional",
+        subjectCount: exam.term2.subjectCount,
+        publishedCount: exam.term2.publishedCount,
+        pendingCount: exam.term2.pendingCount,
+        evaluationBasis: "TERM_2_ONLY",
+      },
+    };
+  }
+
+  return exam;
+}
 
 export async function loadExaminations(
   db: ExamReader,

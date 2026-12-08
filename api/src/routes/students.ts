@@ -7,7 +7,7 @@ import { z } from "zod";
 import { issueSetPasswordLink, syncLoginEmail } from "../lib/accountLink.js";
 import { writeAudit } from "../lib/audit.js";
 import { absoluteStoragePath } from "../lib/files.js";
-import { loadExaminations, type PublishedMark } from "../lib/examAverages.js";
+import { applyExternalTerm1ToExamination, loadExaminations, type PublishedMark, type TermAverage, type YearAverage } from "../lib/examAverages.js";
 import { importStudentRows } from "../lib/studentImport.js";
 import { readStudentSheet, writeStudentWorkbook } from "../lib/studentSheet.js";
 import { levelLabel } from "../lib/levels.js";
@@ -505,14 +505,18 @@ function yearOutcome(status: string) {
   return { code: "ACTIVE", label: "Active", detail: "This is the year the student is in now." };
 }
 
-function publicExamination(exam: { term1: { average: number | null; status: string; obtained: number; possible: number; subjects: Array<{ name: string; marks: number | null; maxMarks: number; pending: boolean; absent: boolean }> }; term2: { average: number | null; status: string; obtained: number; possible: number; subjects: Array<{ name: string; marks: number | null; maxMarks: number; pending: boolean; absent: boolean }> }; overall: { average: number | null; status: string; obtained: number; possible: number } } | undefined) {
+function publicExamination(exam: { term1: TermAverage; term2: TermAverage; overall: YearAverage } | undefined) {
   if (!exam) return null;
-  const term = (row: typeof exam.term1) => ({
+  const term = (row: TermAverage) => ({
     average: row.average,
     status: row.status,
     obtained: row.obtained,
     possible: row.possible,
     subjectCount: row.subjects.length,
+    source: row.source ?? "SCHOOL",
+    originSchool: row.originSchool ?? null,
+    gradeOrClass: row.gradeOrClass ?? null,
+    notProvided: Boolean(row.notProvided),
     subjects: row.subjects.map((subject) => ({
       name: subject.name,
       marks: subject.marks,
@@ -529,6 +533,7 @@ function publicExamination(exam: { term1: { average: number | null; status: stri
       status: exam.overall.status,
       obtained: exam.overall.obtained,
       possible: exam.overall.possible,
+      evaluationBasis: exam.overall.evaluationBasis ?? "FULL_YEAR",
     },
   };
 }
@@ -610,7 +615,7 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
     });
     if (!student) throw new HttpError(404, "Student was not found.");
     const enrollmentIds = student.enrollments.map((item) => item.id);
-    const [published, assignments, transfers, sectionMoves] = await Promise.all([
+    const [published, assignments, transfers, sectionMoves, promotionDecisions] = await Promise.all([
       prisma.subjectResult.findMany({
         where: { enrollmentId: { in: enrollmentIds }, state: "PUBLISHED", examSubject: { status: { not: "REMOVED" } } },
         include: { examSubject: { include: { exam: true } } },
@@ -627,7 +632,11 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
         where: { enrollmentId: { in: enrollmentIds } },
         orderBy: { createdAt: "desc" },
       }),
+      enrollmentIds.length
+        ? prisma.promotionDecision.findMany({ where: { enrollmentId: { in: enrollmentIds } } })
+        : Promise.resolve([]),
     ]);
+    const decisionByEnrollmentId = new Map(promotionDecisions.map((d) => [d.enrollmentId, d]));
     const historySchoolIds = [
       ...new Set([
         ...student.alumniRecords.map((row) => row.schoolId),
@@ -689,13 +698,32 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
         marks: item.isAbsent ? null : item.marks,
         isAbsent: item.isAbsent,
       }));
-    const examinations = await loadExaminations(prisma, student.enrollments.map((enrollment) => ({
+    const rawExaminations = await loadExaminations(prisma, student.enrollments.map((enrollment) => ({
       id: enrollment.id,
       academicYearId: enrollment.academicYearId,
       classGroupId: enrollment.classGroupId,
       sectionId: enrollment.sectionId,
       sectionSubjectIds: enrollment.section.subjects.map((row) => row.subjectId),
     })), publishedMarks, names);
+    const isExternalTransferStudent = Boolean(
+      student.previousSchoolName || (student.externalExamRecords?.length ?? 0) > 0,
+    );
+    const primaryEnrollmentId = active?.id ?? student.enrollments[0]?.id ?? null;
+    const examinations = new Map(
+      student.enrollments.map((enrollment) => {
+        const baseExam = rawExaminations.get(enrollment.id)!;
+        const matchingExt = (student.externalExamRecords ?? []).filter(
+          (rec) =>
+            rec.enrollmentId === enrollment.id ||
+            rec.academicYearId === enrollment.academicYearId ||
+            (!rec.enrollmentId && !rec.academicYearId && enrollment.id === primaryEnrollmentId),
+        );
+        return [
+          enrollment.id,
+          applyExternalTerm1ToExamination(baseExam, matchingExt, isExternalTransferStudent),
+        ];
+      }),
+    );
     const examination = scored ? examinations.get(scored.id) : undefined;
     const scoredOutcome = scored ? yearOutcome(scored.status) : null;
     const placementSections = active
@@ -760,6 +788,7 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
           isCurrentSchool: enrollment.school.id === school.id,
           status: enrollment.status,
           outcome: yearOutcome(enrollment.status),
+          promotionDecision: decisionByEnrollmentId.get(enrollment.id) ?? null,
           examination: publicExamination(examinations.get(enrollment.id)),
           studentNumber: enrollment.studentNumber,
           rollNumber: enrollment.rollNumber,

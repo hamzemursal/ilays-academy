@@ -6,7 +6,7 @@ import multer from "multer";
 import { z } from "zod";
 import { absoluteStoragePath } from "../lib/files.js";
 import { assertPhotoSize, detectImage, guardianPhotoPath, storeGuardianPhoto, studentPhotoPath } from "../lib/photos.js";
-import { loadExaminations, type PublishedMark } from "../lib/examAverages.js";
+import { applyExternalTerm1ToExamination, loadExaminations, type PublishedMark } from "../lib/examAverages.js";
 import { levelLabel } from "../lib/levels.js";
 import { prisma } from "../lib/prisma.js";
 import { issueSetPasswordLink, syncLoginEmail } from "../lib/accountLink.js";
@@ -1472,6 +1472,9 @@ parentsRouter.get("/parent/children/:studentId", requireAuth, requireRole("PAREN
           orderBy: { confirmedAt: "desc" },
           take: 1,
         },
+        externalExamRecords: {
+          orderBy: { createdAt: "asc" },
+        },
         enrollments: {
           orderBy: { createdAt: "desc" },
           include: {
@@ -1522,13 +1525,37 @@ parentsRouter.get("/parent/children/:studentId", requireAuth, requireRole("PAREN
           isAbsent: result.isAbsent,
         }));
     });
-    const examinations = await loadExaminations(prisma, student.enrollments.map((enrollment) => ({
+    const rawExaminations = await loadExaminations(prisma, student.enrollments.map((enrollment) => ({
       id: enrollment.id,
       academicYearId: enrollment.academicYearId,
       classGroupId: enrollment.classGroupId,
       sectionId: enrollment.sectionId,
       sectionSubjectIds: enrollment.section.subjects.map((row) => row.subjectId),
     })), published, names);
+    const enrollmentIds = student.enrollments.map((e) => e.id);
+    const promotionDecisions = enrollmentIds.length
+      ? await prisma.promotionDecision.findMany({ where: { enrollmentId: { in: enrollmentIds } } })
+      : [];
+    const decisionByEnrollmentId = new Map(promotionDecisions.map((d) => [d.enrollmentId, d]));
+    const isExternalTransferStudent = Boolean(
+      student.previousSchoolName || (student.externalExamRecords?.length ?? 0) > 0,
+    );
+    const primaryEnrollmentId = student.enrollments.find((item) => item.status === "ACTIVE")?.id ?? student.enrollments[0]?.id ?? null;
+    const examinations = new Map(
+      student.enrollments.map((enrollment) => {
+        const baseExam = rawExaminations.get(enrollment.id)!;
+        const matchingExt = (student.externalExamRecords ?? []).filter(
+          (rec) =>
+            rec.enrollmentId === enrollment.id ||
+            rec.academicYearId === enrollment.academicYearId ||
+            (!rec.enrollmentId && !rec.academicYearId && enrollment.id === primaryEnrollmentId),
+        );
+        return [
+          enrollment.id,
+          applyExternalTerm1ToExamination(baseExam, matchingExt, isExternalTransferStudent),
+        ];
+      }),
+    );
 
     const activeEnrollment = student.enrollments.find((item) => item.status === "ACTIVE");
     const hasActiveEnrollment = Boolean(activeEnrollment);
@@ -1560,6 +1587,17 @@ parentsRouter.get("/parent/children/:studentId", requireAuth, requireRole("PAREN
       isReenrolled,
       reenrollmentMessage,
       branchContact: contactEnrollment ? serializeBranchContact(contactEnrollment.school) : null,
+      externalAcademicRecords: (student.externalExamRecords ?? []).map((rec) => ({
+        id: rec.id,
+        originSchool: rec.originSchool ?? student.previousSchoolName ?? "Previous School",
+        gradeOrClass: rec.gradeOrClass ?? student.previousClass ?? "",
+        examYear: rec.examYear ?? student.leavingYear ?? "",
+        term: rec.term ?? "TERM_1",
+        subject: rec.subject,
+        marksObtained: rec.marksObtained,
+        maxMarks: rec.maxMarks ?? 100,
+        isVerified: rec.isVerified,
+      })),
       transferDetails: latestTransfer
         ? {
             destinationSchool: latestTransfer.destinationSchoolName ?? null,
@@ -1582,6 +1620,7 @@ parentsRouter.get("/parent/children/:studentId", requireAuth, requireRole("PAREN
           level: levelLabel(enrollment.classGroup.level),
           section: enrollment.section.name,
           rollNumber: enrollment.rollNumber,
+          promotionDecision: decisionByEnrollmentId.get(enrollment.id) ?? null,
           examination: examinations.get(enrollment.id) ?? null,
           attendance: enrollment.attendance.map((row) => ({
             date: row.date,

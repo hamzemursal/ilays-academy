@@ -1936,6 +1936,10 @@ type StudentTerm = {
   published: boolean;
   publishedAt: string | null;
   examLabel: string | null;
+  source?: "SCHOOL" | "EXTERNAL";
+  originSchool?: string | null;
+  gradeOrClass?: string | null;
+  notProvided?: boolean;
   average: number | null;
   status?: "final" | "provisional" | "unavailable";
   subjectCount: number;
@@ -2013,6 +2017,15 @@ type StudentDashboard = {
   yearSubjectCount: number;
   yearPublishedCount?: number;
   yearPendingCount?: number;
+  evaluationBasis?: "FULL_YEAR" | "TERM_2_ONLY";
+  promotionDecision?: {
+    outcome: string;
+    isSpecialDecision?: boolean;
+    evaluationBasis?: string | null;
+    decisionReason?: string | null;
+    authorizedByName?: string | null;
+    decidedAt?: string | null;
+  } | null;
   externalAcademicRecords?: Array<{
     id: string;
     originSchool: string | null;
@@ -2673,16 +2686,21 @@ export function StudentResultsPage() {
                     </span>
                     <div className="min-w-0">
                       <h3 className="text-xs font-bold text-slate-900 truncate">{term.label} Results</h3>
-                      <p className="text-[10px] text-slate-500 truncate">{term.examLabel ?? "No exam configured"}</p>
+                      <p className="text-[10px] text-slate-500 truncate">
+                        {term.notProvided ? "No Term 1 Marks Recorded" : (term.examLabel ?? "No exam configured")}
+                      </p>
                     </div>
                   </div>
                   <span
-                    className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${term.examConfigured
-                      ? "bg-amber-50 text-amber-700 ring-amber-600/20"
-                      : "bg-slate-100 text-slate-500 ring-slate-200/70"
-                      }`}
+                    className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${
+                      term.notProvided
+                        ? "bg-slate-100 text-slate-600 ring-slate-200/80"
+                        : term.examConfigured
+                        ? "bg-amber-50 text-amber-700 ring-amber-600/20"
+                        : "bg-slate-100 text-slate-500 ring-slate-200/70"
+                    }`}
                   >
-                    {term.examConfigured ? "Not Yet Published" : "Not available"}
+                    {term.notProvided ? "Not Provided" : term.examConfigured ? "Not Yet Published" : "Not available"}
                   </span>
                 </div>
               );
@@ -2780,8 +2798,28 @@ export function StudentResultsPage() {
             {data.terms.map((term) => (
               <SummaryMetric key={`summary-${term.term}`} term={term} tone={term.term === "TERM_1" ? "sky" : "amber"} />
             ))}
-            <SummaryMetric term={yearAverageTerm} tone="emerald" />
+            <SummaryMetric
+              term={yearAverageTerm}
+              tone="emerald"
+              detail={data.evaluationBasis === "TERM_2_ONLY" ? "Term 2 Only (No Term 1 recorded)" : undefined}
+            />
           </div>
+          {data.promotionDecision ? (
+            <div className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs ${
+              data.promotionDecision.isSpecialDecision
+                ? "border-indigo-200 bg-indigo-50/70 text-indigo-950"
+                : "border-emerald-200 bg-emerald-50/70 text-emerald-950"
+            }`}>
+              <p className="font-bold">
+                {data.promotionDecision.isSpecialDecision
+                  ? "Promotion Result: Promoted — Special Approval (Term 2 Only)"
+                  : `Promotion Result: ${data.promotionDecision.outcome}`}
+              </p>
+              {data.promotionDecision.decisionReason ? (
+                <p className="mt-0.5 text-[11px] opacity-90">Reason: {data.promotionDecision.decisionReason}</p>
+              ) : null}
+            </div>
+          ) : null}
         </section>
       ) : null}
 

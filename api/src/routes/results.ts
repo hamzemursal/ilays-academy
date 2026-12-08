@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { writeAudit } from "../lib/audit.js";
-import { loadExaminations, type PublishedMark } from "../lib/examAverages.js";
+import { applyExternalTerm1ToExamination, loadExaminations, type PublishedMark } from "../lib/examAverages.js";
 import { levelLabel } from "../lib/levels.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
@@ -1912,7 +1912,7 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
         marks: row.isAbsent ? null : row.marks,
         isAbsent: row.isAbsent,
       }));
-    const [assignments, examinations] = await Promise.all([
+    const [assignments, examinations, promotionDecision] = await Promise.all([
       prisma.teacherAssignment.findMany({
         where: {
           schoolId: enrollment.schoolId,
@@ -1928,8 +1928,21 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
         sectionId: enrollment.sectionId,
         sectionSubjectIds: enrollment.section.subjects.map((row) => row.subjectId),
       }], publishedMarks, names),
+      prisma.promotionDecision.findUnique({ where: { enrollmentId: enrollment.id } }),
     ]);
-    const examination = examinations.get(enrollment.id);
+    const isExternalTransferStudent = Boolean(
+      student.previousSchoolName || (student.externalExamRecords?.length ?? 0) > 0,
+    );
+    const matchingExtForEnrollment = (student.externalExamRecords ?? []).filter(
+      (rec) =>
+        rec.enrollmentId === enrollment.id ||
+        rec.academicYearId === enrollment.academicYearId ||
+        (!rec.enrollmentId && !rec.academicYearId),
+    );
+    const rawExam = examinations.get(enrollment.id);
+    const examination = rawExam
+      ? applyExternalTerm1ToExamination(rawExam, matchingExtForEnrollment, isExternalTransferStudent)
+      : undefined;
     const teachers = [...new Set(assignments.map((row) => `${row.teacher.user.firstName} ${row.teacher.user.lastName}`.trim()).filter(Boolean))];
     const terms = (["TERM_1", "TERM_2"] as const).map((term) => {
       const summary = term === "TERM_1" ? examination?.term1 : examination?.term2;
@@ -1950,7 +1963,13 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
         examConfigured: (summary?.subjectCount ?? 0) > 0,
         published: (summary?.publishedCount ?? 0) > 0,
         publishedAt: publishedAt ? publishedAt.toISOString() : null,
-        examLabel: (summary?.subjectCount ?? 0) > 0 ? "Term exam" : null,
+        examLabel: summary?.source === "EXTERNAL"
+          ? `Previous School · ${summary.originSchool ?? student.previousSchoolName ?? "External"}`
+          : (summary?.subjectCount ?? 0) > 0 ? "Term exam" : null,
+        source: summary?.source ?? "SCHOOL",
+        originSchool: summary?.originSchool ?? null,
+        gradeOrClass: summary?.gradeOrClass ?? null,
+        notProvided: Boolean(summary?.notProvided),
         average: summary?.average ?? null,
         status: summary?.status ?? "unavailable",
         subjectCount: summary?.subjectCount ?? 0,
@@ -2130,6 +2149,17 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
       currentBranchContact: contactEnrollment ? serializeBranchContact(contactEnrollment.school) : null,
       yearAverage: overall?.average ?? null,
       yearStatus: overall?.status ?? "unavailable",
+      evaluationBasis: overall?.evaluationBasis ?? "FULL_YEAR",
+      promotionDecision: promotionDecision
+        ? {
+            outcome: promotionDecision.outcome,
+            isSpecialDecision: promotionDecision.isSpecialDecision,
+            evaluationBasis: promotionDecision.evaluationBasis ?? "FULL_YEAR",
+            decisionReason: promotionDecision.decisionReason,
+            authorizedByName: promotionDecision.authorizedByName,
+            decidedAt: promotionDecision.decidedAt,
+          }
+        : null,
       yearObtained: overall?.obtained ?? 0,
       yearPossible: overall?.possible ?? 0,
       yearSubjectCount: overall?.subjectCount ?? 0,

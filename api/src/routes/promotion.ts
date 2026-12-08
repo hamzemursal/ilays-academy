@@ -1,4 +1,5 @@
 import { Prisma, type LevelCode } from "@prisma/client";
+import { summarizeExternalTerm1, type ExternalTermRecord } from "../lib/examAverages.js";
 import { Router } from "express";
 import { z } from "zod";
 import { writeAudit } from "../lib/audit.js";
@@ -121,16 +122,48 @@ function judgeStudentPerformance(params: {
   t2Subjects: Array<{ id: string; maxMarks: number; minMarks: number }>;
   results: Array<{ examSubjectId: string; marks: number | null; isAbsent: boolean; state: string; examSubject: { exam: { term: string }; maxMarks: number; minMarks: number } }>;
   terminal: boolean;
+  externalTerm1Records?: ExternalTermRecord[];
+  isExternalTransferStudent?: boolean;
 }) {
-  const { t1Subjects, t2Subjects, results, terminal } = params;
+  const { t1Subjects, t2Subjects, results, terminal, externalTerm1Records = [], isExternalTransferStudent = false } = params;
 
   const validResults = results.filter((r) => r.state === "PUBLISHED" || r.state === "VERIFIED");
 
   const t1Marks = validResults.filter((r) => r.examSubject.exam.term === "TERM_1");
   const t2Marks = validResults.filter((r) => r.examSubject.exam.term === "TERM_2");
 
-  const t1Average = averageOf(t1Marks.map((r) => ({ marks: r.marks, isAbsent: r.isAbsent, maxMarks: r.examSubject.maxMarks })));
+  const extTerm1 = summarizeExternalTerm1(externalTerm1Records);
+  const t1Source: "EXTERNAL" | "SCHOOL" = extTerm1 ? "EXTERNAL" : "SCHOOL";
+  const t1Average = extTerm1
+    ? extTerm1.average
+    : averageOf(t1Marks.map((r) => ({ marks: r.marks, isAbsent: r.isAbsent, maxMarks: r.examSubject.maxMarks })));
   const t2Average = averageOf(t2Marks.map((r) => ({ marks: r.marks, isAbsent: r.isAbsent, maxMarks: r.examSubject.maxMarks })));
+
+  // External transfer student without Term 1 marks: do NOT create a fake Annual Average
+  if (isExternalTransferStudent && t1Average == null && t1Marks.length === 0) {
+    if (t2Average == null) {
+      return {
+        status: "PENDING" as const,
+        reason: "External transfer student has no Term 1 marks and Term 2 marks are not yet published.",
+        term1Average: null,
+        term2Average: null,
+        annualAverage: null,
+        term1Source: "SCHOOL" as const,
+        evaluationBasis: "TERM_2_ONLY" as const,
+        requiresSpecialDecision: true,
+      };
+    }
+    return {
+      status: "REVIEW" as const,
+      reason: `No Term 1 marks recorded (External Transfer). Term 2 Average is ${t2Average}%. Choose Special Promotion Decision (Term 2 Only) with a reason.`,
+      term1Average: null,
+      term2Average: t2Average,
+      annualAverage: null,
+      term1Source: "SCHOOL" as const,
+      evaluationBasis: "TERM_2_ONLY" as const,
+      requiresSpecialDecision: true,
+    };
+  }
 
   let annualAverage: number | null = null;
   if (t1Average != null && t2Average != null) {
@@ -141,23 +174,31 @@ function judgeStudentPerformance(params: {
     annualAverage = t1Average;
   }
 
-  if (t1Subjects.length === 0 && t2Subjects.length === 0) {
+  if (t1Subjects.length === 0 && t2Subjects.length === 0 && !extTerm1) {
     return {
       status: "PENDING" as const,
       reason: "Examinations have not been set up for this class.",
       term1Average: null,
       term2Average: null,
       annualAverage: null,
+      term1Source: t1Source,
+      evaluationBasis: "FULL_YEAR" as const,
+      requiresSpecialDecision: false,
     };
   }
 
-  if (annualAverage == null) {
+  if (annualAverage == null || (extTerm1 && t2Average == null)) {
     return {
       status: "PENDING" as const,
-      reason: "Marks have not been submitted for every subject.",
-      term1Average: null,
-      term2Average: null,
+      reason: extTerm1
+        ? "External Term 1 marks are recorded, but Term 2 marks have not been submitted yet."
+        : "Marks have not been submitted for every subject.",
+      term1Average: t1Average,
+      term2Average: t2Average,
       annualAverage: null,
+      term1Source: t1Source,
+      evaluationBasis: "FULL_YEAR" as const,
+      requiresSpecialDecision: false,
     };
   }
 
@@ -168,6 +209,9 @@ function judgeStudentPerformance(params: {
       term1Average: t1Average,
       term2Average: t2Average,
       annualAverage,
+      term1Source: t1Source,
+      evaluationBasis: "FULL_YEAR" as const,
+      requiresSpecialDecision: false,
     };
   }
 
@@ -178,6 +222,9 @@ function judgeStudentPerformance(params: {
       term1Average: t1Average,
       term2Average: t2Average,
       annualAverage,
+      term1Source: t1Source,
+      evaluationBasis: "FULL_YEAR" as const,
+      requiresSpecialDecision: false,
     };
   }
 
@@ -188,15 +235,23 @@ function judgeStudentPerformance(params: {
       term1Average: t1Average,
       term2Average: t2Average,
       annualAverage,
+      term1Source: t1Source,
+      evaluationBasis: "FULL_YEAR" as const,
+      requiresSpecialDecision: false,
     };
   }
 
   return {
     status: "PASS" as const,
-    reason: `Annual average (${annualAverage}%) is 50% or higher. Eligible for promotion.`,
+    reason: extTerm1
+      ? `Annual average (${annualAverage}%) from Previous School Term 1 (${t1Average}%) + Term 2 (${t2Average}%) meets pass mark.`
+      : `Annual average (${annualAverage}%) is 50% or higher. Eligible for promotion.`,
     term1Average: t1Average,
     term2Average: t2Average,
     annualAverage,
+    term1Source: t1Source,
+    evaluationBasis: "FULL_YEAR" as const,
+    requiresSpecialDecision: false,
   };
 }
 
@@ -289,7 +344,13 @@ promotionRouter.get("/promotion/section", async (req, res, next) => {
         status: { in: ["ACTIVE", "PROMOTED", "RETAINED", "ALUMNI"] },
       },
       include: {
-        student: true,
+        student: {
+          include: {
+            externalExamRecords: {
+              where: { term: "TERM_1" },
+            },
+          },
+        },
         results: {
           where: { examSubject: { exam: { academicYearId: fromYearId, schoolId: school.id }, status: "ACTIVE" } },
           include: { examSubject: { include: { exam: true } } },
@@ -300,11 +361,17 @@ promotionRouter.get("/promotion/section", async (req, res, next) => {
 
     const activeEnrollments = enrollments.filter((e) => e.status === "ACTIVE");
     const activeFailing = activeEnrollments.filter((e) => {
+      const extRecs = (e.student.externalExamRecords ?? []).filter(
+        (r) => r.enrollmentId === e.id || r.academicYearId === e.academicYearId || (!r.enrollmentId && !r.academicYearId),
+      );
+      const isExt = Boolean(e.student.previousSchoolName || extRecs.length > 0);
       const j = judgeStudentPerformance({
         t1Subjects: examContext.t1Subjects,
         t2Subjects: examContext.t2Subjects,
         results: e.results,
         terminal: isTerminalLevel(section.classGroup.level),
+        externalTerm1Records: extRecs,
+        isExternalTransferStudent: isExt,
       });
       return j.status === "FAIL";
     });
@@ -321,11 +388,17 @@ promotionRouter.get("/promotion/section", async (req, res, next) => {
       }
     }
     const rows = enrollments.map((enrollment) => {
+      const extRecs = (enrollment.student.externalExamRecords ?? []).filter(
+        (r) => r.enrollmentId === enrollment.id || r.academicYearId === enrollment.academicYearId || (!r.enrollmentId && !r.academicYearId),
+      );
+      const isExt = Boolean(enrollment.student.previousSchoolName || extRecs.length > 0);
       const judgement = judgeStudentPerformance({
         t1Subjects: examContext.t1Subjects,
         t2Subjects: examContext.t2Subjects,
         results: enrollment.results,
         terminal: isTerminalLevel(section.classGroup.level),
+        externalTerm1Records: extRecs,
+        isExternalTransferStudent: isExt,
       });
       const terminal = isTerminalLevel(section.classGroup.level);
       let recommended: "PROMOTE" | "RETAIN" | "ALUMNI" | null = null;
@@ -391,6 +464,9 @@ promotionRouter.get("/promotion/section", async (req, res, next) => {
         term1Average: judgement.term1Average,
         term2Average: judgement.term2Average,
         annualAverage: judgement.annualAverage,
+        term1Source: judgement.term1Source,
+        evaluationBasis: judgement.evaluationBasis,
+        requiresSpecialDecision: judgement.requiresSpecialDecision,
         status: judgement.status,
         enrollmentStatus: enrollment.status,
         recommended,
@@ -439,6 +515,8 @@ const runSchema = z.object({
     enrollmentId: z.string().min(1),
     action: z.enum(["PROMOTE", "RETAIN", "ALUMNI"]),
     targetSectionId: z.string().optional(),
+    isSpecialDecision: z.boolean().optional(),
+    decisionReason: z.string().trim().max(500).optional(),
   })).min(1),
 });
 
@@ -483,11 +561,17 @@ promotionRouter.post("/promotions", async (req, res, next) => {
           alumni: 0,
         },
       });
+      const actor = await tx.user.findUnique({ where: { id: req.authUser!.id }, select: { firstName: true, lastName: true } });
+      const actorName = actor ? `${actor.firstName} ${actor.lastName}`.trim() : "School Admin";
       for (const decision of body.data.decisions) {
         const enrollment = await tx.enrollment.findFirst({
           where: { id: decision.enrollmentId, schoolId: school.id, academicYearId: fromYear.id, sectionId: sourceSection.id },
           include: {
-            student: true,
+            student: {
+              include: {
+                externalExamRecords: { where: { term: "TERM_1" } },
+              },
+            },
             results: {
               where: { examSubject: { exam: { academicYearId: fromYear.id, schoolId: school.id }, status: "ACTIVE" } },
               include: { examSubject: { include: { exam: true } } },
@@ -504,12 +588,24 @@ promotionRouter.post("/promotions", async (req, res, next) => {
           else if (pastOutcome === "ALUMNI") alumni += 1;
           continue;
         }
+        const extRecs = (enrollment.student.externalExamRecords ?? []).filter(
+          (r) => r.enrollmentId === enrollment.id || r.academicYearId === enrollment.academicYearId || (!r.enrollmentId && !r.academicYearId),
+        );
+        const isExt = Boolean(enrollment.student.previousSchoolName || extRecs.length > 0);
         const judgement = judgeStudentPerformance({
           t1Subjects: examContext.t1Subjects,
           t2Subjects: examContext.t2Subjects,
           results: enrollment.results,
           terminal: isTerminalLevel(sourceSection.classGroup.level),
+          externalTerm1Records: extRecs,
+          isExternalTransferStudent: isExt,
         });
+        const isTerm2OnlySpecial = judgement.evaluationBasis === "TERM_2_ONLY";
+        if (isTerm2OnlySpecial && (decision.action === "PROMOTE" || decision.action === "ALUMNI")) {
+          if (!decision.decisionReason || decision.decisionReason.trim().length < 3) {
+            throw new HttpError(400, `${enrollment.student.permanentId}: A Special Promotion Decision reason is required when promoting with Term 2 Only.`);
+          }
+        }
         if (judgement.status === "PENDING") throw new HttpError(400, `${enrollment.student.permanentId}: ${judgement.reason}`);
         if (decision.action === "PROMOTE" && (judgement.status === "FAIL" || judgement.status === "GRADUATION" || isTerminalLevel(sourceSection.classGroup.level))) {
           throw new HttpError(400, `${enrollment.student.permanentId} cannot be promoted to the next class from this result.`);
@@ -544,8 +640,18 @@ promotionRouter.post("/promotions", async (req, res, next) => {
             outcome: "ALUMNI",
             fromLevel: sourceSection.classGroup.level,
             fromSectionName: sourceSection.name,
-            term2Average: (judgement as any).annualAverage ?? (judgement as any).term2Average ?? (judgement as any).term1Average,
-            remarks: judgement.reason,
+            term2Average: judgement.term2Average ?? judgement.term1Average,
+            term1Average: judgement.term1Average,
+            annualAverage: judgement.annualAverage,
+            evaluationBasis: judgement.evaluationBasis,
+            isSpecialDecision: isTerm2OnlySpecial,
+            decisionReason: isTerm2OnlySpecial ? decision.decisionReason?.trim() ?? null : null,
+            authorizedByUserId: req.authUser!.id,
+            authorizedByName: actorName,
+            decidedAt: new Date(),
+            remarks: isTerm2OnlySpecial
+              ? `Special Approval (Term 2 Only): ${decision.decisionReason?.trim() ?? ""}`
+              : judgement.reason,
           });
           alumni += 1;
           continue;
@@ -593,8 +699,18 @@ promotionRouter.post("/promotions", async (req, res, next) => {
           toLevel: targetLevel,
           toSectionId: target.id,
           toSectionName: target.name,
-          term2Average: (judgement as any).annualAverage ?? (judgement as any).term2Average ?? (judgement as any).term1Average,
-          remarks: judgement.reason,
+          term2Average: judgement.term2Average ?? judgement.term1Average,
+          term1Average: judgement.term1Average,
+          annualAverage: judgement.annualAverage,
+          evaluationBasis: judgement.evaluationBasis,
+          isSpecialDecision: isTerm2OnlySpecial,
+          decisionReason: isTerm2OnlySpecial ? decision.decisionReason?.trim() ?? null : null,
+          authorizedByUserId: req.authUser!.id,
+          authorizedByName: actorName,
+          decidedAt: new Date(),
+          remarks: isTerm2OnlySpecial
+            ? `Special Approval (Term 2 Only): ${decision.decisionReason?.trim() ?? ""}`
+            : judgement.reason,
         });
         if (decision.action === "PROMOTE") promoted += 1;
         else repeated += 1;

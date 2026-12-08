@@ -2888,6 +2888,10 @@ type TermAverage = {
   possible: number;
   average: number | null;
   status: AverageStatus;
+  source?: "SCHOOL" | "EXTERNAL";
+  originSchool?: string | null;
+  gradeOrClass?: string | null;
+  notProvided?: boolean;
   subjects: ExamSubjectLine[];
 };
 
@@ -2899,6 +2903,7 @@ type YearAverage = {
   subjectCount: number;
   publishedCount: number;
   pendingCount: number;
+  evaluationBasis?: "FULL_YEAR" | "TERM_2_ONLY";
 };
 
 type ChildProfile = {
@@ -2927,6 +2932,14 @@ type ChildProfile = {
     section: string;
     rollNumber: number;
     status: string;
+    promotionDecision?: {
+      outcome: string;
+      isSpecialDecision?: boolean;
+      evaluationBasis?: string | null;
+      decisionReason?: string | null;
+      authorizedByName?: string | null;
+      decidedAt?: string | null;
+    } | null;
     examination: { term1: TermAverage; term2: TermAverage; overall: YearAverage } | null;
     attendance: Array<{ date: string; session: string; status: string }>;
   }>;
@@ -2966,12 +2979,29 @@ function TermResultCard({ term, tone }: { term: TermAverage; tone: "blue" | "vio
           <span className={`grid h-8 w-8 place-items-center rounded-lg text-white ${icon}`}><BarChart3 className="h-4 w-4" /></span>
           <div>
             <p className="font-semibold text-slate-900">{term.label}</p>
-            <p className="text-xs text-slate-500">Exam date: {term.examDate ? term.examDate.slice(0, 10) : "—"}</p>
+            <p className="text-xs text-slate-500">
+              {term.source === "EXTERNAL"
+                ? `Previous School: ${term.originSchool ?? "External"}${term.gradeOrClass ? ` (${term.gradeOrClass})` : ""}`
+                : `Exam date: ${term.examDate ? term.examDate.slice(0, 10) : "—"}`}
+            </p>
           </div>
         </div>
-        {averageBadge(term.status)}
+        {term.source === "EXTERNAL" ? (
+          <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200">
+            Previous School
+          </span>
+        ) : term.notProvided ? (
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+            Not Provided
+          </span>
+        ) : averageBadge(term.status)}
       </div>
-      {term.subjectCount ? (
+      {term.notProvided ? (
+        <div className="px-4 py-8 text-center">
+          <p className="text-sm font-semibold text-slate-700">No Term 1 Marks Recorded</p>
+          <p className="mt-1 text-xs text-slate-500">Not Provided — student transferred without Term 1 marks.</p>
+        </div>
+      ) : term.subjectCount ? (
         <>
           <p className="px-4 pt-3 text-xs text-slate-500">Published {term.publishedCount}/{term.subjectCount} · Pending {term.pendingCount}</p>
           <table className="mt-1 w-full text-left text-sm">
@@ -3020,15 +3050,35 @@ function TermResultCard({ term, tone }: { term: TermAverage; tone: "blue" | "vio
   );
 }
 
-function OverallResultCard({ year, term1, term2, overall }: { year: string; term1: TermAverage; term2: TermAverage; overall: YearAverage }) {
+function OverallResultCard({
+  year,
+  term1,
+  term2,
+  overall,
+  promotionDecision,
+}: {
+  year: string;
+  term1: TermAverage;
+  term2: TermAverage;
+  overall: YearAverage;
+  promotionDecision?: ChildProfile["enrollments"][number]["promotionDecision"];
+}) {
+  const isTerm2Only = overall.evaluationBasis === "TERM_2_ONLY" || Boolean(term1.notProvided);
   const line = (label: string, term: TermAverage) => (
     <div className="flex items-center justify-between border-b border-slate-100 py-2.5 text-sm text-slate-600">
       <span className="font-medium text-slate-700">{label} Average</span>
       <strong className="font-bold text-slate-900 bg-slate-50 px-2.5 py-0.5 rounded-md border border-slate-200/60">
-        {formatPercent(term.average)}
+        {term.notProvided ? "Not Provided" : formatPercent(term.average)}
       </strong>
     </div>
   );
+  const computedAnnual = isTerm2Only
+    ? null
+    : (overall.average ?? (
+        term1.average !== null && term2.average !== null && term1.status !== "unavailable"
+          ? Math.round(((term1.average + term2.average) / 2) * 100) / 100
+          : null
+      ));
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
@@ -3036,28 +3086,32 @@ function OverallResultCard({ year, term1, term2, overall }: { year: string; term
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-600 text-white shadow-xs"><BarChart3 className="h-4 w-4" /></span>
           <div>
             <p className="font-semibold text-slate-900">Overall academic year average</p>
-            <p className="text-xs text-slate-500">Term 1 + Term 2 ({year})</p>
+            <p className="text-xs text-slate-500">{isTerm2Only ? `Term 2 Only (${year})` : `Term 1 + Term 2 (${year})`}</p>
           </div>
         </div>
-        {averageBadge(overall.status)}
+        {isTerm2Only ? (
+          <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">Term 2 Only</span>
+        ) : averageBadge(overall.status)}
       </div>
       <div className="flex flex-1 flex-col px-4 py-3 text-sm">
-        {line("Term 1", term1)}
+        {line(term1.source === "EXTERNAL" ? "Term 1 (Previous School)" : "Term 1", term1)}
         {line("Term 2", term2)}
         <p className="mt-3 text-xs text-slate-500">Published {overall.publishedCount}/{overall.subjectCount} · Pending {overall.pendingCount}</p>
+        {promotionDecision?.isSpecialDecision ? (
+          <div className="mt-2 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs text-indigo-900">
+            <p className="font-bold">Promoted — Special Approval (Term 2 Only)</p>
+            {promotionDecision.decisionReason ? <p className="mt-0.5 text-[11px]">{promotionDecision.decisionReason}</p> : null}
+          </div>
+        ) : null}
         <div className="mt-auto rounded-xl bg-blue-50/80 px-4 py-3 border border-blue-100">
           <div className="flex items-center justify-between text-slate-700">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-              {overall.status === "final" ? "Final Annual Average" : overall.status === "provisional" ? "Provisional Annual Average" : "Annual Average"}
+              {isTerm2Only
+                ? "Evaluation Basis"
+                : overall.status === "final" ? "Final Annual Average" : overall.status === "provisional" ? "Provisional Annual Average" : "Annual Average"}
             </span>
             <strong className="text-xl font-black text-blue-700 bg-white px-2.5 py-0.5 rounded-lg border border-blue-200 shadow-2xs">
-              {formatPercent(
-                overall.average ?? (
-                  term1.average !== null && term2.average !== null
-                    ? Math.round(((term1.average + term2.average) / 2) * 100) / 100
-                    : null
-                )
-              )}
+              {isTerm2Only ? "Term 2 Only" : formatPercent(computedAnnual)}
             </strong>
           </div>
         </div>
@@ -4080,7 +4134,13 @@ export function ParentChildPage() {
                 <div className="grid gap-4 p-4 xl:grid-cols-3">
                   <TermResultCard term={enrollment.examination.term1} tone="blue" />
                   <TermResultCard term={enrollment.examination.term2} tone="violet" />
-                  <OverallResultCard year={enrollment.year} term1={enrollment.examination.term1} term2={enrollment.examination.term2} overall={enrollment.examination.overall} />
+                  <OverallResultCard
+                    year={enrollment.year}
+                    term1={enrollment.examination.term1}
+                    term2={enrollment.examination.term2}
+                    overall={enrollment.examination.overall}
+                    promotionDecision={enrollment.promotionDecision}
+                  />
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4">

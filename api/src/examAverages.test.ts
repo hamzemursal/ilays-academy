@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { examinationFor, summarizeSubjects, summarizeYear, type ExamAverageInput, type EnrollmentScope } from "./lib/examAverages.js";
+import { applyExternalTerm1ToExamination, examinationFor, summarizeSubjects, summarizeYear, type ExamAverageInput, type EnrollmentScope } from "./lib/examAverages.js";
 
 function subject(id: string, name: string, maxMarks: number, published: Partial<ExamAverageInput> = {}): ExamAverageInput {
   return {
@@ -232,4 +232,48 @@ test("soft-removed exam subject (status: REMOVED) is excluded from term subjects
   assert.equal(result.term1.obtained, 90);
   assert.equal(result.term1.possible, 100);
   assert.equal(result.term1.average, 90);
+});
+
+test("external Term 1 marks combine with Ilays Term 2 for Annual Average even with different subjects", () => {
+  const term1School = summarizeSubjects("TERM_1", [
+    subject("suugaan", "Suugaan", 100),
+    subject("it", "IT", 100),
+  ]);
+  const term2School = summarizeSubjects("TERM_2", [
+    subject("suugaan", "Suugaan", 100, { published: true, marks: 75 }),
+    subject("it", "IT", 100, { published: true, marks: 85 }),
+    subject("bio", "Biology", 100, { published: true, marks: 80 }),
+    subject("hist", "History", 100, { published: true, marks: 80 }),
+  ]);
+  const base = { term1: term1School, term2: term2School, overall: summarizeYear(term1School, term2School) };
+  const combined = applyExternalTerm1ToExamination(base, [
+    { id: "e1", subject: "Somali", marksObtained: 70, maxMarks: 100, originSchool: "Previous School A", term: "TERM_1", isVerified: true },
+    { id: "e2", subject: "Mathematics", marksObtained: 80, maxMarks: 100, originSchool: "Previous School A", term: "TERM_1", isVerified: true },
+    { id: "e3", subject: "English", marksObtained: 90, maxMarks: 100, originSchool: "Previous School A", term: "TERM_1", isVerified: true },
+  ], true);
+
+  assert.equal(combined.term1.average, 80);
+  assert.equal(combined.term1.source, "EXTERNAL");
+  assert.equal(combined.term2.average, 80);
+  assert.equal(combined.overall.average, 80);
+  assert.equal(combined.overall.evaluationBasis, "FULL_YEAR");
+});
+
+test("external student without Term 1 marks does not get 0% or a fake Annual Average", () => {
+  const term1School = summarizeSubjects("TERM_1", [
+    subject("taariikh", "taariikh", 100),
+    subject("xisaab", "xisaab", 100),
+  ]);
+  const term2School = summarizeSubjects("TERM_2", [
+    subject("taariikh", "taariikh", 100, { published: true, marks: 56 }),
+    subject("xisaab", "xisaab", 100, { published: true, marks: 98 }),
+  ]);
+  const base = { term1: term1School, term2: term2School, overall: summarizeYear(term1School, term2School) };
+  const resolved = applyExternalTerm1ToExamination(base, [], true);
+
+  assert.equal(resolved.term1.notProvided, true);
+  assert.equal(resolved.term1.average, null);
+  assert.equal(resolved.term2.average, 77);
+  assert.equal(resolved.overall.average, null);
+  assert.equal(resolved.overall.evaluationBasis, "TERM_2_ONLY");
 });

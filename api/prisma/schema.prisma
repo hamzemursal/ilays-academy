@@ -416,8 +416,16 @@ model PromotionDecision {
   toLevel         LevelCode?
   toSectionId     String?
   toSectionName   String?
-  term2Average    Float?
-  remarks         String?
+  term2Average       Float?
+  term1Average       Float?
+  annualAverage      Float?
+  evaluationBasis    String?          @default("FULL_YEAR")
+  isSpecialDecision  Boolean          @default(false)
+  decisionReason     String?
+  authorizedByUserId String?
+  authorizedByName   String?
+  decidedAt          DateTime?
+  remarks            String?
   batch           PromotionBatch   @relation(fields: [batchId], references: [id], onDelete: Cascade)
 
   @@index([studentId])

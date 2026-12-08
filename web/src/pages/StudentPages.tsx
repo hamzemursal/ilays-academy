@@ -69,6 +69,10 @@ type TermSnapshot = {
   status: string;
   obtained: number;
   possible: number;
+  source?: "SCHOOL" | "EXTERNAL";
+  originSchool?: string | null;
+  gradeOrClass?: string | null;
+  notProvided?: boolean;
   subjects: Array<{ name: string; marks: number | null; maxMarks: number; pending: boolean; absent: boolean }>;
 };
 
@@ -1367,10 +1371,18 @@ type Profile = {
       confirmedAt: string | null;
     } | null;
     outcome?: { code: string; label: string; detail: string };
+    promotionDecision?: {
+      outcome: string;
+      isSpecialDecision?: boolean;
+      evaluationBasis?: string | null;
+      decisionReason?: string | null;
+      authorizedByName?: string | null;
+      decidedAt?: string | null;
+    } | null;
     examination?: {
       term1: TermSnapshot;
       term2: TermSnapshot;
-      overall: { average: number | null; status: string; obtained: number; possible: number };
+      overall: { average: number | null; status: string; obtained: number; possible: number; evaluationBasis?: "FULL_YEAR" | "TERM_2_ONLY" };
     } | null;
     level: string;
     rollNumber: number;
@@ -3062,14 +3074,14 @@ export function StudentProfilePage() {
                     ))}
                   </div>
                 ) : (profile.previousSchool || profile.previousSchoolName) ? (
-                <div className="text-xs text-slate-700">
-                  <p className="font-bold">{profile.previousSchool?.name || profile.previousSchoolName}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {profile.previousClass || "Previous class"} {profile.leavingYear ? `· ${profile.leavingYear}` : ""}
-                  </p>
-                </div>
+                  <div className="text-xs text-slate-700">
+                    <p className="font-bold">{profile.previousSchool?.name || profile.previousSchoolName}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {profile.previousClass || "Previous class"} {profile.leavingYear ? `· ${profile.leavingYear}` : ""}
+                    </p>
+                  </div>
                 ) : (
-                <p className="text-xs text-slate-400">No previous school or historical transfer records.</p>
+                  <p className="text-xs text-slate-400">No previous school or historical transfer records.</p>
                 )}
               </div>
             </div>
@@ -3175,25 +3187,25 @@ export function StudentProfilePage() {
                   </p>
                 </div>
               </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => openAddExternalModal("excel")}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 shadow-2xs transition hover:bg-indigo-50 cursor-pointer"
-                      >
-                        <FileSpreadsheet className="h-3.5 w-3.5" />
-                        Excel Import
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openAddExternalModal("manual")}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-500 cursor-pointer"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        Add External Term 1 Marks
-                      </button>
-                    </div>
-                  </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openAddExternalModal("excel")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 shadow-2xs transition hover:bg-indigo-50 cursor-pointer"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  Excel Import
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAddExternalModal("manual")}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-500 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add External Term 1 Marks
+                </button>
+              </div>
+            </div>
 
             {profile.externalExamRecords && profile.externalExamRecords.length > 0 ? (
               <div className="overflow-x-auto bg-white">
@@ -3218,100 +3230,100 @@ export function StudentProfilePage() {
                       const revCount = rec.revisions?.length ?? 0;
                       return (
                         <tr key={rec.id} className="transition hover:bg-indigo-50/25">
-                                          <td className="px-5 py-3">
-                                            <div className="font-bold text-slate-900">{rec.subject}</div>
-                                            {rec.notes && <p className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">{rec.notes}</p>}
-                                          </td>
-                                          <td className="px-3 py-3">
-                                            <div className="font-mono font-bold text-indigo-700">
-                                              {rec.marksObtained} <span className="font-normal text-slate-400">/ {max}</span>
-                                            </div>
-                                            {wasEdited && (
-                                              <div className="text-[10px] font-medium text-amber-700">
-                                                Original: {rec.originalMarks}
-                                              </div>
-                                            )}
-                                          </td>
-                                          <td className="px-3 py-3">
-                                            <span className="inline-flex rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-                                              {pct !== null ? `${pct}%` : "—"}
-                                            </span>
-                                          </td>
-                                          <td className="px-4 py-3">
-                                            <div className="font-medium text-slate-800">{rec.originSchool || "External School"}</div>
-                                            {rec.gradeOrClass && <div className="text-[11px] text-slate-500">{rec.gradeOrClass}</div>}
-                                          </td>
-                                          <td className="px-3 py-3">
-                                            <span className="inline-flex rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
-                                              {rec.term === "TERM_2" ? "Term 2" : "Term 1"}
-                                            </span>
-                                            {rec.examYear && <div className="mt-0.5 text-[11px] text-slate-500">{rec.examYear}</div>}
-                                          </td>
-                                          <td className="px-3 py-3">
-                                            <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                                              {rec.source === "EXCEL_IMPORT" ? "Excel" : rec.source === "TRANSFER_RECORD" ? "Transfer" : "Manual"}
-                                            </span>
-                                          </td>
-                                          <td className="px-3 py-3">
-                                            <button
-                                              type="button"
-                                              disabled={extVerifyBusyId === rec.id}
-                                              onClick={() => toggleExternalMarkVerify(rec)}
-                                              title="Click to toggle verification status"
-                                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase transition cursor-pointer ${rec.isVerified
-                                                ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                                                : "bg-amber-100 text-amber-800 hover:bg-amber-200"
-                                                }`}
-                                            >
-                                              {rec.isVerified ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
-                                              {rec.isVerified ? "Verified" : "Unverified"}
-                                            </button>
-                                      </td>
-                                      <td className="px-5 py-3 text-right">
-                                        <div className="inline-flex items-center justify-end gap-1.5">
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setExtEditTarget(rec);
-                                              setExtEditMarks(String(rec.marksObtained));
-                                              setExtEditMaxMarks(String(rec.maxMarks ?? 100));
-                                              setExtEditReason("");
-                                              setExtEditNotes(rec.notes ?? "");
-                                              setExtError("");
-                                            }}
-                                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer"
-                                          >
-                                            <Pencil className="h-3 w-3" />
-                                            Edit
-                                          </button>
-                                          {revCount > 0 && (
-                                            <button
-                                              type="button"
-                                              onClick={() => setExtHistoryTarget(rec)}
-                                              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
-                                              title="View edit revision history"
-                                            >
-                                              <History className="h-3 w-3" />
-                                              {revCount}
-                                            </button>
-                                          )}
-                                        </div>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          </div>
-                        ) : (
-                        <div className="flex flex-col items-center justify-center bg-white/80 px-6 py-8 text-center">
-                          <p className="text-sm font-semibold text-slate-700">No external previous-school Term 1 records yet</p>
-                          <p className="mt-1 max-w-md text-xs text-slate-500">
-                            If this student transferred from a school outside EMP with Term 1 subjects and marks, add them manually or import via Excel without affecting class subjects.
-                          </p>
-                        </div>
+                          <td className="px-5 py-3">
+                            <div className="font-bold text-slate-900">{rec.subject}</div>
+                            {rec.notes && <p className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">{rec.notes}</p>}
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="font-mono font-bold text-indigo-700">
+                              {rec.marksObtained} <span className="font-normal text-slate-400">/ {max}</span>
+                            </div>
+                            {wasEdited && (
+                              <div className="text-[10px] font-medium text-amber-700">
+                                Original: {rec.originalMarks}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-3">
+                            <span className="inline-flex rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                              {pct !== null ? `${pct}%` : "—"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-slate-800">{rec.originSchool || "External School"}</div>
+                            {rec.gradeOrClass && <div className="text-[11px] text-slate-500">{rec.gradeOrClass}</div>}
+                          </td>
+                          <td className="px-3 py-3">
+                            <span className="inline-flex rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                              {rec.term === "TERM_2" ? "Term 2" : "Term 1"}
+                            </span>
+                            {rec.examYear && <div className="mt-0.5 text-[11px] text-slate-500">{rec.examYear}</div>}
+                          </td>
+                          <td className="px-3 py-3">
+                            <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                              {rec.source === "EXCEL_IMPORT" ? "Excel" : rec.source === "TRANSFER_RECORD" ? "Transfer" : "Manual"}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3">
+                            <button
+                              type="button"
+                              disabled={extVerifyBusyId === rec.id}
+                              onClick={() => toggleExternalMarkVerify(rec)}
+                              title="Click to toggle verification status"
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase transition cursor-pointer ${rec.isVerified
+                                ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                : "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                                }`}
+                            >
+                              {rec.isVerified ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                              {rec.isVerified ? "Verified" : "Unverified"}
+                            </button>
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setExtEditTarget(rec);
+                                  setExtEditMarks(String(rec.marksObtained));
+                                  setExtEditMaxMarks(String(rec.maxMarks ?? 100));
+                                  setExtEditReason("");
+                                  setExtEditNotes(rec.notes ?? "");
+                                  setExtError("");
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 cursor-pointer"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Edit
+                              </button>
+                              {revCount > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setExtHistoryTarget(rec)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+                                  title="View edit revision history"
+                                >
+                                  <History className="h-3 w-3" />
+                                  {revCount}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center bg-white/80 px-6 py-8 text-center">
+                <p className="text-sm font-semibold text-slate-700">No external previous-school Term 1 records yet</p>
+                <p className="mt-1 max-w-md text-xs text-slate-500">
+                  If this student transferred from a school outside EMP with Term 1 subjects and marks, add them manually or import via Excel without affecting class subjects.
+                </p>
+              </div>
             )}
-                      </section>
+          </section>
           {profile.enrollments.map((enrollment) => {
                         const exam = enrollment.examination;
                         const markNames = [...new Set([...(exam?.term1.subjects ?? []), ...(exam?.term2.subjects ?? [])].map((subject) => subject.name))].sort((left, right) => left.localeCompare(right));
@@ -3329,9 +3341,24 @@ export function StudentProfilePage() {
                               {outcome.detail ? <p className="mt-3 text-sm text-slate-600">{outcome.detail}</p> : null}
                               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                                 <article className="rounded-xl border border-blue-100 bg-blue-50 px-3 py-3">
-                                  <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Term 1 average</p>
-                                  <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">{averageText(exam?.term1.average ?? null)}</p>
-                                  <p className="mt-1 text-xs text-slate-500">{exam && exam.term1.possible > 0 ? `${exam.term1.obtained} / ${exam.term1.possible} · ${statusCaption(exam.term1.status)}` : statusCaption(exam?.term1.status)}</p>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                                      {exam?.term1.source === "EXTERNAL" ? "Term 1 (Previous School)" : "Term 1 average"}
+                                    </p>
+                                    {exam?.term1.source === "EXTERNAL" ? (
+                                      <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold text-indigo-800">External</span>
+                                    ) : null}
+                                  </div>
+                                  <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">
+                                    {exam?.term1.notProvided ? "Not Provided" : averageText(exam?.term1.average ?? null)}
+                                  </p>
+                                  <p className="mt-1 text-xs text-slate-500">
+                                    {exam?.term1.notProvided
+                                      ? "No Term 1 marks recorded"
+                                      : exam && exam.term1.possible > 0
+                                      ? `${exam.term1.obtained} / ${exam.term1.possible} · ${exam.term1.source === "EXTERNAL" ? (exam.term1.originSchool ?? "Previous School") : statusCaption(exam.term1.status)}`
+                                      : statusCaption(exam?.term1.status)}
+                                  </p>
                                 </article>
                                 <article className="rounded-xl border border-violet-100 bg-violet-50 px-3 py-3">
                                   <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">Term 2 average</p>
@@ -3339,19 +3366,37 @@ export function StudentProfilePage() {
                                   <p className="mt-1 text-xs text-slate-500">{exam && exam.term2.possible > 0 ? `${exam.term2.obtained} / ${exam.term2.possible} · ${statusCaption(exam.term2.status)}` : statusCaption(exam?.term2.status)}</p>
                                 </article>
                                 <article className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-3">
-                                  <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Year average</p>
-                                  <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">
-                                    {averageText(
-                                      exam?.overall.average ?? (
-                                        exam?.term1.average != null && exam?.term2.average != null
-                                          ? Math.round(((exam.term1.average + exam.term2.average) / 2) * 100) / 100
-                                          : null
-                                      )
-                                    )}
+                                  <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                                    {exam?.overall.evaluationBasis === "TERM_2_ONLY" ? "Evaluation basis" : "Year average"}
                                   </p>
-                                  <p className="mt-1 text-xs text-slate-500">{exam && exam.overall.possible > 0 ? `${exam.overall.obtained} / ${exam.overall.possible} · ${statusCaption(exam.overall.status)}` : statusCaption(exam?.overall.status)}</p>
+                                  <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">
+                                    {exam?.overall.evaluationBasis === "TERM_2_ONLY"
+                                      ? "Term 2 Only"
+                                      : averageText(
+                                          exam?.overall.average ?? (
+                                            exam?.term1.average != null && exam?.term2.average != null && !exam?.term1.notProvided
+                                              ? Math.round(((exam.term1.average + exam.term2.average) / 2) * 100) / 100
+                                              : null
+                                          )
+                                        )}
+                                  </p>
+                                  <p className="mt-1 text-xs text-slate-500">
+                                    {exam?.overall.evaluationBasis === "TERM_2_ONLY"
+                                      ? "No Term 1 marks recorded"
+                                      : exam && exam.overall.possible > 0
+                                      ? `${exam.overall.obtained} / ${exam.overall.possible} · ${statusCaption(exam.overall.status)}`
+                                      : statusCaption(exam?.overall.status)}
+                                  </p>
                                 </article>
                               </div>
+                              {enrollment.promotionDecision?.isSpecialDecision ? (
+                                <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-950">
+                                  <p className="font-bold">Promoted — Special Approval (Term 2 Only)</p>
+                                  {enrollment.promotionDecision.decisionReason ? (
+                                    <p className="mt-0.5 text-[11px]">Reason: {enrollment.promotionDecision.decisionReason}{enrollment.promotionDecision.authorizedByName ? ` · Approved by ${enrollment.promotionDecision.authorizedByName}` : ""}</p>
+                                  ) : null}
+                                </div>
+                              ) : null}
                             </section>
                             <div className="grid gap-4 xl:grid-cols-2">
                               <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -3450,1144 +3495,1144 @@ export function StudentProfilePage() {
                           </div>
                         );
                       })}
-                  </div>
+        </div>
       ) : null}
 
-                  {tab === "Attendance" ? (
-                    <div className="space-y-6">
-                      {/* 4 Soft UI Metric Stat Badges */}
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-                        {/* Present */}
-                        <div className="flex items-center gap-3.5 rounded-2xl border-2 border-emerald-100 bg-gradient-to-br from-emerald-50/70 to-white p-4 shadow-2xs">
-                          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-500 text-white shadow-sm shadow-emerald-500/20">
-                            <CheckCircle2 className="h-6 w-6" />
-                          </div>
-                          <div className="min-w-0">
-                            <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-800">Present</span>
-                            <span className="block text-2xl font-black text-emerald-950 mt-0.5">{profile.attendanceStats.present}</span>
-                            <span className="block text-[11px] font-medium text-emerald-700">Attended sessions</span>
-                          </div>
-                        </div>
+      {tab === "Attendance" ? (
+        <div className="space-y-6">
+          {/* 4 Soft UI Metric Stat Badges */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+            {/* Present */}
+            <div className="flex items-center gap-3.5 rounded-2xl border-2 border-emerald-100 bg-gradient-to-br from-emerald-50/70 to-white p-4 shadow-2xs">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-500 text-white shadow-sm shadow-emerald-500/20">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-800">Present</span>
+                <span className="block text-2xl font-black text-emerald-950 mt-0.5">{profile.attendanceStats.present}</span>
+                <span className="block text-[11px] font-medium text-emerald-700">Attended sessions</span>
+              </div>
+            </div>
 
-                        {/* Absent */}
-                        <div className="flex items-center gap-3.5 rounded-2xl border-2 border-rose-100 bg-gradient-to-br from-rose-50/70 to-white p-4 shadow-2xs">
-                          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-rose-500 text-white shadow-sm shadow-rose-500/20">
-                            <XCircle className="h-6 w-6" />
-                          </div>
-                          <div className="min-w-0">
-                            <span className="block text-[11px] font-bold uppercase tracking-wider text-rose-800">Absent</span>
-                            <span className="block text-2xl font-black text-rose-950 mt-0.5">{profile.attendanceStats.absent}</span>
-                            <span className="block text-[11px] font-medium text-rose-700">Missed sessions</span>
-                          </div>
-                        </div>
+            {/* Absent */}
+            <div className="flex items-center gap-3.5 rounded-2xl border-2 border-rose-100 bg-gradient-to-br from-rose-50/70 to-white p-4 shadow-2xs">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-rose-500 text-white shadow-sm shadow-rose-500/20">
+                <XCircle className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-rose-800">Absent</span>
+                <span className="block text-2xl font-black text-rose-950 mt-0.5">{profile.attendanceStats.absent}</span>
+                <span className="block text-[11px] font-medium text-rose-700">Missed sessions</span>
+              </div>
+            </div>
 
-                        {/* Late */}
-                        <div className="flex items-center gap-3.5 rounded-2xl border-2 border-amber-100 bg-gradient-to-br from-amber-50/70 to-white p-4 shadow-2xs">
-                          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500 text-white shadow-sm shadow-amber-500/20">
-                            <Clock className="h-6 w-6" />
-                          </div>
-                          <div className="min-w-0">
-                            <span className="block text-[11px] font-bold uppercase tracking-wider text-amber-800">Late</span>
-                            <span className="block text-2xl font-black text-amber-950 mt-0.5">{profile.attendanceStats.late}</span>
-                            <span className="block text-[11px] font-medium text-amber-700">Tardy arrivals</span>
-                          </div>
-                        </div>
+            {/* Late */}
+            <div className="flex items-center gap-3.5 rounded-2xl border-2 border-amber-100 bg-gradient-to-br from-amber-50/70 to-white p-4 shadow-2xs">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500 text-white shadow-sm shadow-amber-500/20">
+                <Clock className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-amber-800">Late</span>
+                <span className="block text-2xl font-black text-amber-950 mt-0.5">{profile.attendanceStats.late}</span>
+                <span className="block text-[11px] font-medium text-amber-700">Tardy arrivals</span>
+              </div>
+            </div>
 
-                        {/* Excused */}
-                        <div className="flex items-center gap-3.5 rounded-2xl border-2 border-sky-100 bg-gradient-to-br from-sky-50/70 to-white p-4 shadow-2xs">
-                          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-500 text-white shadow-sm shadow-sky-500/20">
-                            <ShieldCheck className="h-6 w-6" />
-                          </div>
-                          <div className="min-w-0">
-                            <span className="block text-[11px] font-bold uppercase tracking-wider text-sky-800">Excused</span>
-                            <span className="block text-2xl font-black text-sky-950 mt-0.5">{profile.attendanceStats.excused}</span>
-                            <span className="block text-[11px] font-medium text-sky-700">Approved leaves</span>
-                          </div>
-                        </div>
+            {/* Excused */}
+            <div className="flex items-center gap-3.5 rounded-2xl border-2 border-sky-100 bg-gradient-to-br from-sky-50/70 to-white p-4 shadow-2xs">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-500 text-white shadow-sm shadow-sky-500/20">
+                <ShieldCheck className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-sky-800">Excused</span>
+                <span className="block text-2xl font-black text-sky-950 mt-0.5">{profile.attendanceStats.excused}</span>
+                <span className="block text-[11px] font-medium text-sky-700">Approved leaves</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Attendance History By Academic Enrollment */}
+          <div className="space-y-4">
+            {profile.enrollments.map((enrollment) => {
+              const hasRecords = enrollment.attendance && enrollment.attendance.length > 0;
+              return (
+                <div key={enrollment.id} className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs overflow-hidden">
+                  {/* Enrollment Banner Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
+                    <div className="flex items-center gap-2.5">
+                      <div className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
+                        <Building2 className="h-4.5 w-4.5" />
                       </div>
-
-                      {/* Attendance History By Academic Enrollment */}
-                      <div className="space-y-4">
-                        {profile.enrollments.map((enrollment) => {
-                          const hasRecords = enrollment.attendance && enrollment.attendance.length > 0;
-                          return (
-                            <div key={enrollment.id} className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs overflow-hidden">
-                              {/* Enrollment Banner Header */}
-                              <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
-                                <div className="flex items-center gap-2.5">
-                                  <div className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
-                                    <Building2 className="h-4.5 w-4.5" />
-                                  </div>
-                                  <div>
-                                    <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
-                                      {enrollment.schoolName}
-                                    </h4>
-                                    <p className="text-xs text-slate-500 mt-0.5">
-                                      Academic Year <span className="font-semibold text-slate-700">{enrollment.academicYear.name}</span> · Level: <span className="font-semibold text-blue-600">{enrollment.level}</span>
-                                    </p>
-                                  </div>
-                                </div>
-                                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 border border-slate-200">
-                                  {enrollment.attendance.length} {enrollment.attendance.length === 1 ? "Session Record" : "Session Records"}
-                                </span>
-                              </div>
-
-                              {/* Attendance Log Items */}
-                              {hasRecords ? (
-                                <div className="mt-3.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                                  {enrollment.attendance.map((row, idx) => {
-                                    const isPresent = row.status === "PRESENT";
-                                    const isAbsent = row.status === "ABSENT";
-                                    const isLate = row.status === "LATE";
-                                    const isExcused = row.status === "EXCUSED";
-
-                                    const statusConfig = isPresent
-                                      ? { badge: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: CheckCircle2, text: "Present" }
-                                      : isAbsent
-                                        ? { badge: "bg-rose-50 text-rose-700 border-rose-200", icon: XCircle, text: "Absent" }
-                                        : isLate
-                                          ? { badge: "bg-amber-50 text-amber-700 border-amber-200", icon: Clock, text: "Late" }
-                                          : { badge: "bg-sky-50 text-sky-700 border-sky-200", icon: ShieldCheck, text: isExcused ? "Excused" : row.status };
-
-                                    const StatusIcon = statusConfig.icon;
-                                    const isMorning = row.session?.toUpperCase().includes("MORNING");
-
-                                    return (
-                                      <div
-                                        key={`${row.date}-${row.session}-${idx}`}
-                                        className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3 hover:bg-white hover:border-slate-200 hover:shadow-2xs transition"
-                                      >
-                                        <div className="flex items-center gap-2.5 min-w-0">
-                                          <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${isMorning ? "bg-amber-50 text-amber-600" : "bg-indigo-50 text-indigo-600"}`} title={row.session}>
-                                            {isMorning ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                                          </div>
-                                          <div className="min-w-0">
-                                            <p className="text-xs font-bold text-slate-900 truncate">
-                                              {row.date.slice(0, 10)}
-                                            </p>
-                                            <p className="text-[11px] font-medium text-slate-500 capitalize">
-                                              {row.session.toLowerCase()} session
-                                            </p>
-                                          </div>
-                                        </div>
-
-                                        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusConfig.badge}`}>
-                                          <StatusIcon className="h-3 w-3" />
-                                          <span>{statusConfig.text}</span>
-                                        </span>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              ) : (
-                                <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center">
-                                  <CalendarCheck className="mx-auto h-7 w-7 text-slate-300" />
-                                  <p className="mt-1.5 text-xs font-semibold text-slate-600">No attendance records logged</p>
-                                  <p className="text-[11px] text-slate-400">Attendance sessions will appear here once marked by teachers or school admins.</p>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {tab === "Fees" ? (
-                    <div className="space-y-4">
-                      {profile.fees.length ? (
-                        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                          {profile.fees.map((fee) => {
-                            const isPaid = fee.status === "PAID";
-                            const isPartial = fee.status === "PARTIAL";
-                            return (
-                              <div key={fee.id} className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 hover:shadow-2xs transition">
-                                <div>
-                                  <div className="flex items-start justify-between gap-2">
-                                    <div>
-                                      <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
-                                        {fee.type || "Tuition Fee"}
-                                      </span>
-                                      <h4 className="mt-1 text-sm sm:text-base font-bold text-slate-900">{fee.title}</h4>
-                                      <p className="text-xs text-slate-500">Academic Year {fee.year}</p>
-                                    </div>
-                                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold border ${isPaid
-                                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                      : isPartial
-                                        ? "bg-amber-50 text-amber-700 border-amber-200"
-                                        : "bg-rose-50 text-rose-700 border-rose-200"
-                                      }`}>
-                                      {fee.status}
-                                    </span>
-                                  </div>
-
-                                  <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-center border border-slate-100">
-                                    <div>
-                                      <p className="text-[10px] text-slate-400 font-medium">Billed</p>
-                                      <p className="text-xs sm:text-sm font-bold text-slate-800">${fee.amount}</p>
-                                    </div>
-                                    <div>
-                                      <p className="text-[10px] text-emerald-600 font-medium">Paid</p>
-                                      <p className="text-xs sm:text-sm font-bold text-emerald-700">${fee.paidAmount}</p>
-                                    </div>
-                                    <div>
-                                      <p className="text-[10px] text-rose-600 font-medium">Balance</p>
-                                      <p className="text-xs sm:text-sm font-bold text-rose-700">${fee.balance}</p>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {fee.payments.length > 0 ? (
-                                  <div className="mt-3.5 pt-3 border-t border-slate-100 space-y-1.5">
-                                    <p className="text-[11px] font-bold text-slate-600">Payment Receipts ({fee.payments.length}):</p>
-                                    {fee.payments.map((payment) => (
-                                      <div key={payment.receiptNumber} className="flex items-center justify-between text-xs text-slate-600 bg-slate-50/80 px-2.5 py-1 rounded-lg">
-                                        <span className="font-mono text-[11px] font-medium text-slate-500">#{payment.receiptNumber}</span>
-                                        <span className="font-bold text-emerald-700">+${payment.amount}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                ) : null}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-slate-400">
-                          <Wallet className="mx-auto h-8 w-8 text-slate-300" />
-                          <p className="mt-2 text-sm font-semibold text-slate-600">No fee records found</p>
-                          <p className="text-xs text-slate-400">All tuition and school fees for this student will be listed here.</p>
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
-
-                  {tab === "Documents" ? (
-                    <div className="space-y-4">
-                      <form
-                        className="grid gap-3 rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-sm md:grid-cols-3"
-                        onSubmit={async (event) => {
-                          event.preventDefault();
-                          if (!docFile || !studentId) return;
-                          setError("");
-                          try {
-                            const body = new FormData();
-                            body.append("file", docFile);
-                            body.append("kind", docKind);
-                            body.append("title", docTitle || docFile.name);
-                            const response = await fetch(`/api/v1/students/${studentId}/documents`, {
-                              method: "POST",
-                              credentials: "include",
-                              body,
-                            });
-                            if (!response.ok) {
-                              const payload = (await response.json().catch(() => null)) as { message?: string } | null;
-                              throw new Error(payload?.message ?? "Upload failed.");
-                            }
-                            setDocTitle("");
-                            setDocFile(null);
-                            setMessage("Document uploaded.");
-                            await loadDocs();
-                          } catch (caught) {
-                            setError(caught instanceof Error ? caught.message : "Upload failed.");
-                          }
-                        }}
-                      >
-                        <select className="rounded-xl border border-slate-200 bg-[#f9fafb] px-3 py-2 text-slate-800" value={docKind} onChange={(event) => setDocKind(event.target.value)}>
-                          {["BIRTH_CERTIFICATE", "NATIONAL_ID", "TRANSFER_CERTIFICATE", "PREVIOUS_SCHOOL", "EDUCATION_CERTIFICATE", "PASSPORT", "OTHER"].map((item) => (
-                            <option key={item} value={item}>{item}</option>
-                          ))}
-                        </select>
-                        <input className="rounded-xl border border-slate-200 bg-[#f9fafb] px-3 py-2 text-slate-800" placeholder="Title" value={docTitle} onChange={(event) => setDocTitle(event.target.value)} />
-                        <input className="rounded-xl border border-slate-200 bg-[#f9fafb] px-3 py-2 text-slate-800" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(event) => setDocFile(event.target.files?.[0] ?? null)} required />
-                        <button className="rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 md:col-span-3">Upload document</button>
-                      </form>
-                      {docs.map((doc) => (
-                        <article key={doc.id} className="rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-sm">
-                          <p className="font-semibold">{doc.title} · {doc.kind}</p>
-                          <p className="text-sm text-slate-500">{doc.originalName} · {doc.mimeType} · {Math.round(doc.sizeBytes / 1024)} KB · {doc.status}</p>
-                          {doc.rejectReason ? <p className="text-sm">Rejected: {doc.rejectReason}</p> : null}
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            <a className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" href={`/api/v1/documents/${doc.id}/download`}>Download</a>
-                            {doc.status !== "VERIFIED" ? (
-                              <button type="button" className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" onClick={() => api(`/api/v1/documents/${doc.id}/verify`, { method: "POST" }).then(loadDocs).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Verify failed."))}>Verify</button>
-                            ) : null}
-                            {doc.status !== "REJECTED" ? (
-                              <button type="button" className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" onClick={() => {
-                                const reason = window.prompt("Rejection reason", "Unclear scan") ?? "";
-                                if (!reason) return;
-                                api(`/api/v1/documents/${doc.id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }).then(loadDocs).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Reject failed."));
-                              }}>Reject</button>
-                            ) : null}
-                            <button type="button" className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" onClick={() => {
-                              const reason = window.prompt("Archive reason", "Superseded") ?? "";
-                              if (!reason) return;
-                              api(`/api/v1/documents/${doc.id}/archive`, { method: "POST", body: JSON.stringify({ reason }) }).then(loadDocs).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Archive failed."));
-                            }}>Archive</button>
-                          </div>
-                        </article>
-                      ))}
-                      {!docs.length ? <p className="text-slate-500">No documents yet.</p> : null}
-                      {message ? <p className="text-blue-600">{message}</p> : null}
-                    </div>
-                  ) : null}
-
-                  {tab === "Timeline" ? (
-                    <div className="space-y-3">
-                      {profile.timeline.map((event, index) => (
-                        <article key={`${event.type}-${event.at}-${index}`} className="rounded-xl border border-slate-200 bg-white p-4 text-slate-800 shadow-sm">
-                          <p className="text-sm text-slate-500">{new Date(event.at).toLocaleString()} · {event.type}</p>
-                          <p className="mt-1">{event.label}</p>
-                        </article>
-                      ))}
-                      {profile.transfers.map((transfer) => (
-                        <article key={transfer.id} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-slate-800 shadow-sm">
-                          <ArrowLeftRight className="mt-0.5 h-4 w-4 text-blue-600" />
-                          <div>
-                            <p className="font-medium">Transfer · {transfer.status}</p>
-                            {transfer.note ? <p className="text-sm text-slate-500">{transfer.note}</p> : null}
-                          </div>
-                        </article>
-                      ))}
-                      {!profile.timeline.length ? <p className="text-slate-500">No timeline events yet.</p> : null}
-                    </div>
-                  ) : null}
-
-                  {assignTarget ? (
-                    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4">
-                      <form onSubmit={assignTeacher} className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-semibold text-slate-950">Assign Teacher</h3>
-                        <p className="mt-1 text-sm text-slate-500">Choose a teacher for {assignTarget.subjectName}.</p>
-                        <label className="mt-5 block text-sm font-medium text-slate-700">
-                          Teacher
-                          <select className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5" value={assignTeacherId} onChange={(event) => setAssignTeacherId(event.target.value)}>
-                            {assignableTeachers.filter((teacher) => teacher.isActive).map((teacher) => (
-                              <option key={teacher.id} value={teacher.id}>{teacher.publicId} · {teacher.name}</option>
-                            ))}
-                          </select>
-                        </label>
-                        {!assignableTeachers.some((teacher) => teacher.isActive) ? (
-                          <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-700">No active teachers are available.</p>
-                        ) : null}
-                        <div className="mt-6 flex justify-end gap-2">
-                          <button type="button" className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700" onClick={() => setAssignTarget(null)}>Cancel</button>
-                          <button disabled={!assignTeacherId || assigningTeacher} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-                            {assigningTeacher ? "Assigning..." : "Assign Teacher"}
-                          </button>
-                        </div>
-                      </form>
-                    </div>
-                  ) : null}
-                  {/* Edit Student Profile Modal */}
-                  {editing ? (
-                    <div
-                      className="fixed inset-0 z-50 grid place-items-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto"
-                      onClick={() => setEditing(false)}
-                    >
-                      <form
-                        className="w-full max-w-2xl rounded-3xl bg-white p-7 shadow-2xl border border-slate-100"
-                        onClick={(event) => event.stopPropagation()}
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          setError("");
-                          setMessage("");
-                          api(`/api/v1/students/${studentId}`, { method: "PATCH", body: JSON.stringify(editForm) })
-                            .then(() => {
-                              setEditing(false);
-                              setMessage("Student details updated.");
-                              return loadProfile();
-                            })
-                            .catch((caught: unknown) =>
-                              setError(caught instanceof Error ? caught.message : "Could not update the student.")
-                            );
-                        }}
-                      >
-                        <div className="flex items-start justify-between gap-4">
-                          <div>
-                            <h3 className="text-xl font-bold text-slate-900">Edit Student Profile</h3>
-                            <p className="mt-1 text-xs text-slate-500">
-                              Update personal details, contact info, and student portal login email.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setEditing(false)}
-                            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                          >
-                            <X className="h-5 w-5" />
-                          </button>
-                        </div>
-
-                        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-                          <label className="text-xs font-semibold text-slate-700">
-                            First Name *
-                            <input
-                              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                              value={editForm.firstName}
-                              onChange={(event) => setEditForm({ ...editForm, firstName: event.target.value })}
-                              required
-                            />
-                          </label>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Father Name *
-                            <input
-                              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                              value={editForm.fatherName}
-                              onChange={(event) => setEditForm({ ...editForm, fatherName: event.target.value })}
-                              required
-                            />
-                          </label>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Grandfather Name *
-                            <input
-                              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                              value={editForm.grandfatherName}
-                              onChange={(event) => setEditForm({ ...editForm, grandfatherName: event.target.value })}
-                              required
-                            />
-                          </label>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Portal Login Email
-                            <input
-                              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                              type="email"
-                              placeholder="student@example.com"
-                              value={editForm.email}
-                              onChange={(event) => setEditForm({ ...editForm, email: event.target.value })}
-                            />
-                          </label>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Phone Number (optional)
-                            <input
-                              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                              value={editForm.phone}
-                              onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })}
-                              placeholder="+252..."
-                            />
-                          </label>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Gender *
-                            <select
-                              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                              value={editForm.gender}
-                              onChange={(event) => setEditForm({ ...editForm, gender: event.target.value })}
-                            >
-                              <option value="MALE">Male</option>
-                              <option value="FEMALE">Female</option>
-                            </select>
-                          </label>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Date of Birth *
-                            <input
-                              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                              type="date"
-                              value={editForm.dateOfBirth}
-                              onChange={(event) => setEditForm({ ...editForm, dateOfBirth: event.target.value })}
-                              required
-                            />
-                          </label>
-                          <label className="text-xs font-semibold text-slate-700">
-                            NIRA National ID (optional)
-                            <input
-                              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                              value={editForm.nationalId}
-                              onChange={(event) => setEditForm({ ...editForm, nationalId: event.target.value })}
-                            />
-                          </label>
-                          <label className="text-xs font-semibold text-slate-700 md:col-span-2">
-                            External Previous School Name (outside EMP, optional)
-                            <input
-                              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                              placeholder="e.g. Al-Noor Academy"
-                              value={editForm.previousSchoolName}
-                              onChange={(event) => setEditForm({ ...editForm, previousSchoolName: event.target.value })}
-                            />
-                          </label>
-                        </div>
-
-                        <div className="mt-7 flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-5">
-                          <button
-                            type="button"
-                            className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                            onClick={() => setEditing(false)}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            disabled={inviteBusy}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
-                            onClick={() => {
-                              const nextEmail = editForm.email.trim();
-                              if (!nextEmail) {
-                                setError("Enter a student login email first to generate a portal link.");
-                                return;
-                              }
-                              setError("");
-                              setMessage("");
-                              api(`/api/v1/students/${studentId}`, { method: "PATCH", body: JSON.stringify(editForm) })
-                                .then(async () => {
-                                  setEditing(false);
-                                  await issueStudentLink(nextEmail);
-                                })
-                                .catch((caught: unknown) =>
-                                  setError(caught instanceof Error ? caught.message : "Could not update the student.")
-                                );
-                            }}
-                          >
-                            <KeyRound className="h-3.5 w-3.5" />
-                            {inviteBusy ? "Generating..." : "Save & Get Portal Link"}
-                          </button>
-                          <button
-                            type="submit"
-                            className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-500"
-                          >
-                            Save Changes
-                          </button>
-                        </div>
-                      </form>
-                    </div>
-                  ) : null}
-
-                  {/* Invite / Enter Student Email Modal */}
-                  {inviteOpen ? (
-                    <div
-                      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 p-4"
-                      onClick={() => {
-                        if (!inviteBusy) setInviteOpen(false);
-                      }}
-                    >
-                      <form
-                        className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"
-                        onClick={(event) => event.stopPropagation()}
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          void issueStudentLink(inviteEmail.trim());
-                        }}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-3">
-                            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue-50 text-blue-600">
-                              <Mail className="h-5 w-5" />
-                            </div>
-                            <div>
-                              <p className="text-xs font-bold uppercase tracking-wide text-blue-600">Student Portal</p>
-                              <h3 className="mt-0.5 text-xl font-bold text-slate-950">Grant Student Portal Access</h3>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            className="rounded-full p-1 text-slate-400 hover:bg-slate-100"
-                            onClick={() => setInviteOpen(false)}
-                            aria-label="Close"
-                          >
-                            <X className="h-5 w-5" />
-                          </button>
-                        </div>
-                        <p className="mt-4 text-sm leading-6 text-slate-600">
-                          Enter an email address for this student so they can sign in to the Student Portal. A one-time password setup link will be generated next.
+                      <div>
+                        <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
+                          {enrollment.schoolName}
+                        </h4>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Academic Year <span className="font-semibold text-slate-700">{enrollment.academicYear.name}</span> · Level: <span className="font-semibold text-blue-600">{enrollment.level}</span>
                         </p>
-                        <label className="mt-4 block text-sm font-medium text-slate-700">
-                          Student Login Email
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 border border-slate-200">
+                      {enrollment.attendance.length} {enrollment.attendance.length === 1 ? "Session Record" : "Session Records"}
+                    </span>
+                  </div>
+
+                  {/* Attendance Log Items */}
+                  {hasRecords ? (
+                    <div className="mt-3.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {enrollment.attendance.map((row, idx) => {
+                        const isPresent = row.status === "PRESENT";
+                        const isAbsent = row.status === "ABSENT";
+                        const isLate = row.status === "LATE";
+                        const isExcused = row.status === "EXCUSED";
+
+                        const statusConfig = isPresent
+                          ? { badge: "bg-emerald-50 text-emerald-700 border-emerald-200", icon: CheckCircle2, text: "Present" }
+                          : isAbsent
+                            ? { badge: "bg-rose-50 text-rose-700 border-rose-200", icon: XCircle, text: "Absent" }
+                            : isLate
+                              ? { badge: "bg-amber-50 text-amber-700 border-amber-200", icon: Clock, text: "Late" }
+                              : { badge: "bg-sky-50 text-sky-700 border-sky-200", icon: ShieldCheck, text: isExcused ? "Excused" : row.status };
+
+                        const StatusIcon = statusConfig.icon;
+                        const isMorning = row.session?.toUpperCase().includes("MORNING");
+
+                        return (
+                          <div
+                            key={`${row.date}-${row.session}-${idx}`}
+                            className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3 hover:bg-white hover:border-slate-200 hover:shadow-2xs transition"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${isMorning ? "bg-amber-50 text-amber-600" : "bg-indigo-50 text-indigo-600"}`} title={row.session}>
+                                {isMorning ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-slate-900 truncate">
+                                  {row.date.slice(0, 10)}
+                                </p>
+                                <p className="text-[11px] font-medium text-slate-500 capitalize">
+                                  {row.session.toLowerCase()} session
+                                </p>
+                              </div>
+                            </div>
+
+                            <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusConfig.badge}`}>
+                              <StatusIcon className="h-3 w-3" />
+                              <span>{statusConfig.text}</span>
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center">
+                      <CalendarCheck className="mx-auto h-7 w-7 text-slate-300" />
+                      <p className="mt-1.5 text-xs font-semibold text-slate-600">No attendance records logged</p>
+                      <p className="text-[11px] text-slate-400">Attendance sessions will appear here once marked by teachers or school admins.</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {tab === "Fees" ? (
+        <div className="space-y-4">
+          {profile.fees.length ? (
+            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              {profile.fees.map((fee) => {
+                const isPaid = fee.status === "PAID";
+                const isPartial = fee.status === "PARTIAL";
+                return (
+                  <div key={fee.id} className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs flex flex-col justify-between hover:border-slate-300 hover:shadow-2xs transition">
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                            {fee.type || "Tuition Fee"}
+                          </span>
+                          <h4 className="mt-1 text-sm sm:text-base font-bold text-slate-900">{fee.title}</h4>
+                          <p className="text-xs text-slate-500">Academic Year {fee.year}</p>
+                        </div>
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold border ${isPaid
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : isPartial
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : "bg-rose-50 text-rose-700 border-rose-200"
+                          }`}>
+                          {fee.status}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-center border border-slate-100">
+                        <div>
+                          <p className="text-[10px] text-slate-400 font-medium">Billed</p>
+                          <p className="text-xs sm:text-sm font-bold text-slate-800">${fee.amount}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-emerald-600 font-medium">Paid</p>
+                          <p className="text-xs sm:text-sm font-bold text-emerald-700">${fee.paidAmount}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-rose-600 font-medium">Balance</p>
+                          <p className="text-xs sm:text-sm font-bold text-rose-700">${fee.balance}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {fee.payments.length > 0 ? (
+                      <div className="mt-3.5 pt-3 border-t border-slate-100 space-y-1.5">
+                        <p className="text-[11px] font-bold text-slate-600">Payment Receipts ({fee.payments.length}):</p>
+                        {fee.payments.map((payment) => (
+                          <div key={payment.receiptNumber} className="flex items-center justify-between text-xs text-slate-600 bg-slate-50/80 px-2.5 py-1 rounded-lg">
+                            <span className="font-mono text-[11px] font-medium text-slate-500">#{payment.receiptNumber}</span>
+                            <span className="font-bold text-emerald-700">+${payment.amount}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-slate-400">
+              <Wallet className="mx-auto h-8 w-8 text-slate-300" />
+              <p className="mt-2 text-sm font-semibold text-slate-600">No fee records found</p>
+              <p className="text-xs text-slate-400">All tuition and school fees for this student will be listed here.</p>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {tab === "Documents" ? (
+        <div className="space-y-4">
+          <form
+            className="grid gap-3 rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-sm md:grid-cols-3"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (!docFile || !studentId) return;
+              setError("");
+              try {
+                const body = new FormData();
+                body.append("file", docFile);
+                body.append("kind", docKind);
+                body.append("title", docTitle || docFile.name);
+                const response = await fetch(`/api/v1/students/${studentId}/documents`, {
+                  method: "POST",
+                  credentials: "include",
+                  body,
+                });
+                if (!response.ok) {
+                  const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+                  throw new Error(payload?.message ?? "Upload failed.");
+                }
+                setDocTitle("");
+                setDocFile(null);
+                setMessage("Document uploaded.");
+                await loadDocs();
+              } catch (caught) {
+                setError(caught instanceof Error ? caught.message : "Upload failed.");
+              }
+            }}
+          >
+            <select className="rounded-xl border border-slate-200 bg-[#f9fafb] px-3 py-2 text-slate-800" value={docKind} onChange={(event) => setDocKind(event.target.value)}>
+              {["BIRTH_CERTIFICATE", "NATIONAL_ID", "TRANSFER_CERTIFICATE", "PREVIOUS_SCHOOL", "EDUCATION_CERTIFICATE", "PASSPORT", "OTHER"].map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+            <input className="rounded-xl border border-slate-200 bg-[#f9fafb] px-3 py-2 text-slate-800" placeholder="Title" value={docTitle} onChange={(event) => setDocTitle(event.target.value)} />
+            <input className="rounded-xl border border-slate-200 bg-[#f9fafb] px-3 py-2 text-slate-800" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(event) => setDocFile(event.target.files?.[0] ?? null)} required />
+            <button className="rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 md:col-span-3">Upload document</button>
+          </form>
+          {docs.map((doc) => (
+            <article key={doc.id} className="rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-sm">
+              <p className="font-semibold">{doc.title} · {doc.kind}</p>
+              <p className="text-sm text-slate-500">{doc.originalName} · {doc.mimeType} · {Math.round(doc.sizeBytes / 1024)} KB · {doc.status}</p>
+              {doc.rejectReason ? <p className="text-sm">Rejected: {doc.rejectReason}</p> : null}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" href={`/api/v1/documents/${doc.id}/download`}>Download</a>
+                {doc.status !== "VERIFIED" ? (
+                  <button type="button" className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" onClick={() => api(`/api/v1/documents/${doc.id}/verify`, { method: "POST" }).then(loadDocs).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Verify failed."))}>Verify</button>
+                ) : null}
+                {doc.status !== "REJECTED" ? (
+                  <button type="button" className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" onClick={() => {
+                    const reason = window.prompt("Rejection reason", "Unclear scan") ?? "";
+                    if (!reason) return;
+                    api(`/api/v1/documents/${doc.id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }).then(loadDocs).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Reject failed."));
+                  }}>Reject</button>
+                ) : null}
+                <button type="button" className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" onClick={() => {
+                  const reason = window.prompt("Archive reason", "Superseded") ?? "";
+                  if (!reason) return;
+                  api(`/api/v1/documents/${doc.id}/archive`, { method: "POST", body: JSON.stringify({ reason }) }).then(loadDocs).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Archive failed."));
+                }}>Archive</button>
+              </div>
+            </article>
+          ))}
+          {!docs.length ? <p className="text-slate-500">No documents yet.</p> : null}
+          {message ? <p className="text-blue-600">{message}</p> : null}
+        </div>
+      ) : null}
+
+      {tab === "Timeline" ? (
+        <div className="space-y-3">
+          {profile.timeline.map((event, index) => (
+            <article key={`${event.type}-${event.at}-${index}`} className="rounded-xl border border-slate-200 bg-white p-4 text-slate-800 shadow-sm">
+              <p className="text-sm text-slate-500">{new Date(event.at).toLocaleString()} · {event.type}</p>
+              <p className="mt-1">{event.label}</p>
+            </article>
+          ))}
+          {profile.transfers.map((transfer) => (
+            <article key={transfer.id} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-slate-800 shadow-sm">
+              <ArrowLeftRight className="mt-0.5 h-4 w-4 text-blue-600" />
+              <div>
+                <p className="font-medium">Transfer · {transfer.status}</p>
+                {transfer.note ? <p className="text-sm text-slate-500">{transfer.note}</p> : null}
+              </div>
+            </article>
+          ))}
+          {!profile.timeline.length ? <p className="text-slate-500">No timeline events yet.</p> : null}
+        </div>
+      ) : null}
+
+      {assignTarget ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4">
+          <form onSubmit={assignTeacher} className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-semibold text-slate-950">Assign Teacher</h3>
+            <p className="mt-1 text-sm text-slate-500">Choose a teacher for {assignTarget.subjectName}.</p>
+            <label className="mt-5 block text-sm font-medium text-slate-700">
+              Teacher
+              <select className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5" value={assignTeacherId} onChange={(event) => setAssignTeacherId(event.target.value)}>
+                {assignableTeachers.filter((teacher) => teacher.isActive).map((teacher) => (
+                  <option key={teacher.id} value={teacher.id}>{teacher.publicId} · {teacher.name}</option>
+                ))}
+              </select>
+            </label>
+            {!assignableTeachers.some((teacher) => teacher.isActive) ? (
+              <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-700">No active teachers are available.</p>
+            ) : null}
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700" onClick={() => setAssignTarget(null)}>Cancel</button>
+              <button disabled={!assignTeacherId || assigningTeacher} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                {assigningTeacher ? "Assigning..." : "Assign Teacher"}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+      {/* Edit Student Profile Modal */}
+      {editing ? (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto"
+          onClick={() => setEditing(false)}
+        >
+          <form
+            className="w-full max-w-2xl rounded-3xl bg-white p-7 shadow-2xl border border-slate-100"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={(event) => {
+              event.preventDefault();
+              setError("");
+              setMessage("");
+              api(`/api/v1/students/${studentId}`, { method: "PATCH", body: JSON.stringify(editForm) })
+                .then(() => {
+                  setEditing(false);
+                  setMessage("Student details updated.");
+                  return loadProfile();
+                })
+                .catch((caught: unknown) =>
+                  setError(caught instanceof Error ? caught.message : "Could not update the student.")
+                );
+            }}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-xl font-bold text-slate-900">Edit Student Profile</h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Update personal details, contact info, and student portal login email.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-700">
+                First Name *
+                <input
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  value={editForm.firstName}
+                  onChange={(event) => setEditForm({ ...editForm, firstName: event.target.value })}
+                  required
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Father Name *
+                <input
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  value={editForm.fatherName}
+                  onChange={(event) => setEditForm({ ...editForm, fatherName: event.target.value })}
+                  required
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Grandfather Name *
+                <input
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  value={editForm.grandfatherName}
+                  onChange={(event) => setEditForm({ ...editForm, grandfatherName: event.target.value })}
+                  required
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Portal Login Email
+                <input
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  type="email"
+                  placeholder="student@example.com"
+                  value={editForm.email}
+                  onChange={(event) => setEditForm({ ...editForm, email: event.target.value })}
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Phone Number (optional)
+                <input
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  value={editForm.phone}
+                  onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })}
+                  placeholder="+252..."
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Gender *
+                <select
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  value={editForm.gender}
+                  onChange={(event) => setEditForm({ ...editForm, gender: event.target.value })}
+                >
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                </select>
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Date of Birth *
+                <input
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  type="date"
+                  value={editForm.dateOfBirth}
+                  onChange={(event) => setEditForm({ ...editForm, dateOfBirth: event.target.value })}
+                  required
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                NIRA National ID (optional)
+                <input
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  value={editForm.nationalId}
+                  onChange={(event) => setEditForm({ ...editForm, nationalId: event.target.value })}
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-700 md:col-span-2">
+                External Previous School Name (outside EMP, optional)
+                <input
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  placeholder="e.g. Al-Noor Academy"
+                  value={editForm.previousSchoolName}
+                  onChange={(event) => setEditForm({ ...editForm, previousSchoolName: event.target.value })}
+                />
+              </label>
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-5">
+              <button
+                type="button"
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                onClick={() => setEditing(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={inviteBusy}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
+                onClick={() => {
+                  const nextEmail = editForm.email.trim();
+                  if (!nextEmail) {
+                    setError("Enter a student login email first to generate a portal link.");
+                    return;
+                  }
+                  setError("");
+                  setMessage("");
+                  api(`/api/v1/students/${studentId}`, { method: "PATCH", body: JSON.stringify(editForm) })
+                    .then(async () => {
+                      setEditing(false);
+                      await issueStudentLink(nextEmail);
+                    })
+                    .catch((caught: unknown) =>
+                      setError(caught instanceof Error ? caught.message : "Could not update the student.")
+                    );
+                }}
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                {inviteBusy ? "Generating..." : "Save & Get Portal Link"}
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-500"
+              >
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {/* Invite / Enter Student Email Modal */}
+      {inviteOpen ? (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 p-4"
+          onClick={() => {
+            if (!inviteBusy) setInviteOpen(false);
+          }}
+        >
+          <form
+            className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void issueStudentLink(inviteEmail.trim());
+            }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue-50 text-blue-600">
+                  <Mail className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wide text-blue-600">Student Portal</p>
+                  <h3 className="mt-0.5 text-xl font-bold text-slate-950">Grant Student Portal Access</h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="rounded-full p-1 text-slate-400 hover:bg-slate-100"
+                onClick={() => setInviteOpen(false)}
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="mt-4 text-sm leading-6 text-slate-600">
+              Enter an email address for this student so they can sign in to the Student Portal. A one-time password setup link will be generated next.
+            </p>
+            <label className="mt-4 block text-sm font-medium text-slate-700">
+              Student Login Email
+              <input
+                className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none focus:border-blue-500"
+                type="email"
+                required
+                placeholder="student@example.com"
+                value={inviteEmail}
+                onChange={(event) => setInviteEmail(event.target.value)}
+              />
+            </label>
+            {inviteError ? <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{inviteError}</p> : null}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700"
+                onClick={() => setInviteOpen(false)}
+                disabled={inviteBusy}
+              >
+                Cancel
+              </button>
+              <button
+                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                disabled={inviteBusy}
+              >
+                {inviteBusy ? "Saving..." : "Save email and create link"}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {/* One-time Password Link Dialog */}
+      {passwordLink ? (
+        <PasswordLinkDialog
+          url={passwordLink.url}
+          email={passwordLink.email}
+          onClose={() => setPasswordLink(null)}
+        />
+      ) : null}
+
+      {/* Move Student Confirmation Modal */}
+      {moveOpen && profile.placement ? (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 p-4"
+          onClick={() => {
+            if (!movingStudent) setMoveOpen(false);
+          }}
+        >
+          <section
+            className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 className="text-lg font-bold text-slate-950">Confirm section move</h3>
+            <p className="mt-2 text-sm text-slate-600">
+              Move <span className="font-semibold text-slate-900">{fullName}</span> to{" "}
+              <span className="font-semibold text-slate-900">
+                {profile.placement.sections.find((s) => s.id === placementSection)?.label ?? "the selected section"}
+              </span>
+              ?
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+                disabled={movingStudent}
+                onClick={() => setMoveOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                disabled={movingStudent}
+                onClick={() => {
+                  setMovingStudent(true);
+                  setError("");
+                  api(`/api/v1/students/${studentId}/placement`, {
+                    method: "POST",
+                    body: JSON.stringify({ sectionId: placementSection }),
+                  })
+                    .then(() => {
+                      setMoveOpen(false);
+                      setPlacementSection("");
+                      setMessage("Student moved.");
+                      return loadProfile();
+                    })
+                    .catch((caught: unknown) =>
+                      setError(caught instanceof Error ? caught.message : "Could not move the student.")
+                    )
+                    .finally(() => setMovingStudent(false));
+                }}
+              >
+                {movingStudent ? "Moving…" : "Move student"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {/* Toggle Student Status ConfirmModal */}
+      <ConfirmModal
+        isOpen={toggleOpen}
+        onClose={() => setToggleOpen(false)}
+        onConfirm={handleConfirmToggleProfile}
+        title={profile.status === "ACTIVE" ? "Deactivate Student" : "Activate Student"}
+        targetName={`${profile.firstName} ${profile.fatherName}`}
+        targetType="Student"
+        description={
+          profile.status === "ACTIVE"
+            ? `Are you sure you want to deactivate student ${profile.firstName} ${profile.fatherName}?`
+            : `Are you sure you want to activate student ${profile.firstName} ${profile.fatherName}?`
+        }
+        confirmText={profile.status === "ACTIVE" ? "Deactivate Student" : "Activate"}
+        cancelText="Cancel"
+        isDestructive={profile.status === "ACTIVE"}
+      />
+
+      {/* Delete Student ConfirmModal */}
+      <ConfirmModal
+        isOpen={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={handleConfirmDeleteProfile}
+        title="Delete Student"
+        targetName={`${profile.firstName} ${profile.fatherName}`}
+        targetType="Student"
+        description={`Are you sure you want to permanently delete student (${profile.firstName} ${profile.fatherName})? All enrollment history, attendance records, and exam results will be permanently removed. This action cannot be undone.`}
+        confirmText="Yes, Delete Student"
+        cancelText="Cancel"
+        isDestructive={true}
+        requireKeyword="DELETE"
+      />
+
+      {/* ADD EXTERNAL TERM 1 MARKS MODAL (MANUAL + EXCEL IMPORT) */}
+      {extModalOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/55 p-4 backdrop-blur-xs"
+          onClick={() => !extBusy && setExtModalOpen(false)}
+        >
+          <div
+            className="my-8 w-full max-w-3xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-indigo-50/80 to-white px-6 py-5">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Add External Term 1 Marks</h3>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  For <strong>{fullName}</strong> ({profile.permanentId}). Saved strictly to this student&apos;s external record.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={extBusy}
+                onClick={() => setExtModalOpen(false)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-5 p-6">
+              {/* MODE TABS */}
+              <div className="inline-flex rounded-xl bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => { setExtMode("manual"); setExtError(""); }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-bold transition cursor-pointer ${extMode === "manual" ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Manual Entry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setExtMode("excel"); setExtError(""); }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-bold transition cursor-pointer ${extMode === "excel" ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  Excel Import
+                </button>
+              </div>
+
+              {/* SHARED PREVIOUS SCHOOL METADATA */}
+              <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 sm:grid-cols-2 md:grid-cols-4">
+                <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
+                  Previous School Name *
+                  <input
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    placeholder="e.g. Al-Noor Secondary School"
+                    value={extOriginSchool}
+                    onChange={(e) => setExtOriginSchool(e.target.value)}
+                    required
+                  />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Previous Class
+                  <input
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    placeholder="e.g. Class 5"
+                    value={extGradeOrClass}
+                    onChange={(e) => setExtGradeOrClass(e.target.value)}
+                  />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Academic Year
+                  <input
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    placeholder="e.g. 2025-2026"
+                    value={extExamYear}
+                    onChange={(e) => setExtExamYear(e.target.value)}
+                  />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Term
+                  <select
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    value={extTerm}
+                    onChange={(e) => setExtTerm(e.target.value as "TERM_1" | "TERM_2")}
+                  >
+                    <option value="TERM_1">Term 1</option>
+                    <option value="TERM_2">Term 2</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 self-end pb-2 text-xs font-semibold text-slate-700 sm:col-span-3">
+                  <input
+                    type="checkbox"
+                    checked={extVerified}
+                    onChange={(e) => setExtVerified(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  Mark official transcript as Verified
+                </label>
+              </div>
+
+              {extMode === "manual" ? (
+                <form onSubmit={submitManualExternalMarks} className="space-y-4">
+                  {(profile.externalExamRecords?.length ?? 0) > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                      <span className="font-semibold">Existing external subjects:</span>
+                      {profile.externalExamRecords?.map((r) => (
+                        <span key={r.id} className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
+                          {r.subject} ({r.marksObtained}/{r.maxMarks ?? 100})
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                    {extRows.map((row, idx) => (
+                      <div key={idx} className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-12 sm:items-end">
+                        <label className="text-[11px] font-semibold text-slate-600 sm:col-span-4">
+                          Subject Name *
                           <input
-                            className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none focus:border-blue-500"
-                            type="email"
+                            className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                            placeholder="e.g. Somali"
+                            value={row.subject}
+                            onChange={(e) => {
+                              const next = [...extRows];
+                              next[idx] = { ...next[idx], subject: e.target.value };
+                              setExtRows(next);
+                            }}
                             required
-                            placeholder="student@example.com"
-                            value={inviteEmail}
-                            onChange={(event) => setInviteEmail(event.target.value)}
                           />
                         </label>
-                        {inviteError ? <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{inviteError}</p> : null}
-                        <div className="mt-5 flex justify-end gap-2">
-                          <button
-                            type="button"
-                            className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700"
-                            onClick={() => setInviteOpen(false)}
-                            disabled={inviteBusy}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-                            disabled={inviteBusy}
-                          >
-                            {inviteBusy ? "Saving..." : "Save email and create link"}
-                          </button>
-                        </div>
-                      </form>
-                    </div>
-                  ) : null}
-
-                  {/* One-time Password Link Dialog */}
-                  {passwordLink ? (
-                    <PasswordLinkDialog
-                      url={passwordLink.url}
-                      email={passwordLink.email}
-                      onClose={() => setPasswordLink(null)}
-                    />
-                  ) : null}
-
-                  {/* Move Student Confirmation Modal */}
-                  {moveOpen && profile.placement ? (
-                    <div
-                      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 p-4"
-                      onClick={() => {
-                        if (!movingStudent) setMoveOpen(false);
-                      }}
-                    >
-                      <section
-                        className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        <h3 className="text-lg font-bold text-slate-950">Confirm section move</h3>
-                        <p className="mt-2 text-sm text-slate-600">
-                          Move <span className="font-semibold text-slate-900">{fullName}</span> to{" "}
-                          <span className="font-semibold text-slate-900">
-                            {profile.placement.sections.find((s) => s.id === placementSection)?.label ?? "the selected section"}
-                          </span>
-                          ?
-                        </p>
-                        <div className="mt-5 flex justify-end gap-2">
-                          <button
-                            type="button"
-                            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
-                            disabled={movingStudent}
-                            onClick={() => setMoveOpen(false)}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-                            disabled={movingStudent}
-                            onClick={() => {
-                              setMovingStudent(true);
-                              setError("");
-                              api(`/api/v1/students/${studentId}/placement`, {
-                                method: "POST",
-                                body: JSON.stringify({ sectionId: placementSection }),
-                              })
-                                .then(() => {
-                                  setMoveOpen(false);
-                                  setPlacementSection("");
-                                  setMessage("Student moved.");
-                                  return loadProfile();
-                                })
-                                .catch((caught: unknown) =>
-                                  setError(caught instanceof Error ? caught.message : "Could not move the student.")
-                                )
-                                .finally(() => setMovingStudent(false));
+                        <label className="text-[11px] font-semibold text-slate-600 sm:col-span-2">
+                          Marks *
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-mono text-slate-900 focus:border-indigo-500 focus:outline-none"
+                            placeholder="75"
+                            value={row.marksObtained}
+                            onChange={(e) => {
+                              const next = [...extRows];
+                              next[idx] = { ...next[idx], marksObtained: e.target.value };
+                              setExtRows(next);
                             }}
-                          >
-                            {movingStudent ? "Moving…" : "Move student"}
-                          </button>
-                        </div>
-                      </section>
-                    </div>
-                  ) : null}
-
-                  {/* Toggle Student Status ConfirmModal */}
-                  <ConfirmModal
-                    isOpen={toggleOpen}
-                    onClose={() => setToggleOpen(false)}
-                    onConfirm={handleConfirmToggleProfile}
-                    title={profile.status === "ACTIVE" ? "Deactivate Student" : "Activate Student"}
-                    targetName={`${profile.firstName} ${profile.fatherName}`}
-                    targetType="Student"
-                    description={
-                      profile.status === "ACTIVE"
-                        ? `Are you sure you want to deactivate student ${profile.firstName} ${profile.fatherName}?`
-                        : `Are you sure you want to activate student ${profile.firstName} ${profile.fatherName}?`
-                    }
-                    confirmText={profile.status === "ACTIVE" ? "Deactivate Student" : "Activate"}
-                    cancelText="Cancel"
-                    isDestructive={profile.status === "ACTIVE"}
-                  />
-
-                  {/* Delete Student ConfirmModal */}
-                  <ConfirmModal
-                    isOpen={deleteOpen}
-                    onClose={() => setDeleteOpen(false)}
-                    onConfirm={handleConfirmDeleteProfile}
-                    title="Delete Student"
-                    targetName={`${profile.firstName} ${profile.fatherName}`}
-                    targetType="Student"
-                    description={`Are you sure you want to permanently delete student (${profile.firstName} ${profile.fatherName})? All enrollment history, attendance records, and exam results will be permanently removed. This action cannot be undone.`}
-                    confirmText="Yes, Delete Student"
-                    cancelText="Cancel"
-                    isDestructive={true}
-                    requireKeyword="DELETE"
-                  />
-
-                  {/* ADD EXTERNAL TERM 1 MARKS MODAL (MANUAL + EXCEL IMPORT) */}
-                  {extModalOpen ? (
-                    <div
-                      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/55 p-4 backdrop-blur-xs"
-                      onClick={() => !extBusy && setExtModalOpen(false)}
-                    >
-                      <div
-                        className="my-8 w-full max-w-3xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-indigo-50/80 to-white px-6 py-5">
-                          <div>
-                            <h3 className="text-lg font-bold text-slate-900">Add External Term 1 Marks</h3>
-                            <p className="mt-0.5 text-xs text-slate-600">
-                              For <strong>{fullName}</strong> ({profile.permanentId}). Saved strictly to this student&apos;s external record.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={extBusy}
-                            onClick={() => setExtModalOpen(false)}
-                            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                          >
-                            <X className="h-5 w-5" />
-                          </button>
-                        </div>
-
-                        <div className="space-y-5 p-6">
-                          {/* MODE TABS */}
-                          <div className="inline-flex rounded-xl bg-slate-100 p-1">
+                            required
+                          />
+                        </label>
+                        <label className="text-[11px] font-semibold text-slate-600 sm:col-span-2">
+                          Max Marks
+                          <input
+                            type="number"
+                            step="any"
+                            min="1"
+                            className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-mono text-slate-900 focus:border-indigo-500 focus:outline-none"
+                            value={row.maxMarks}
+                            onChange={(e) => {
+                              const next = [...extRows];
+                              next[idx] = { ...next[idx], maxMarks: e.target.value };
+                              setExtRows(next);
+                            }}
+                          />
+                        </label>
+                        <label className="text-[11px] font-semibold text-slate-600 sm:col-span-3">
+                          Notes (optional)
+                          <input
+                            className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                            placeholder="Optional"
+                            value={row.notes}
+                            onChange={(e) => {
+                              const next = [...extRows];
+                              next[idx] = { ...next[idx], notes: e.target.value };
+                              setExtRows(next);
+                            }}
+                          />
+                        </label>
+                        <div className="flex justify-end sm:col-span-1">
+                          {extRows.length > 1 && (
                             <button
                               type="button"
-                              onClick={() => { setExtMode("manual"); setExtError(""); }}
-                              className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-bold transition cursor-pointer ${extMode === "manual" ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
-                                }`}
+                              onClick={() => setExtRows(extRows.filter((_, i) => i !== idx))}
+                              className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              title="Remove row"
                             >
-                              <Plus className="h-3.5 w-3.5" />
-                              Manual Entry
+                              <Trash2 className="h-4 w-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => { setExtMode("excel"); setExtError(""); }}
-                              className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-bold transition cursor-pointer ${extMode === "excel" ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
-                                }`}
-                            >
-                              <FileSpreadsheet className="h-3.5 w-3.5" />
-                              Excel Import
-                            </button>
-                          </div>
-
-                          {/* SHARED PREVIOUS SCHOOL METADATA */}
-                          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 sm:grid-cols-2 md:grid-cols-4">
-                            <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
-                              Previous School Name *
-                              <input
-                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-                                placeholder="e.g. Al-Noor Secondary School"
-                                value={extOriginSchool}
-                                onChange={(e) => setExtOriginSchool(e.target.value)}
-                                required
-                              />
-                            </label>
-                            <label className="text-xs font-semibold text-slate-700">
-                              Previous Class
-                              <input
-                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-                                placeholder="e.g. Class 5"
-                                value={extGradeOrClass}
-                                onChange={(e) => setExtGradeOrClass(e.target.value)}
-                              />
-                            </label>
-                            <label className="text-xs font-semibold text-slate-700">
-                              Academic Year
-                              <input
-                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-                                placeholder="e.g. 2025-2026"
-                                value={extExamYear}
-                                onChange={(e) => setExtExamYear(e.target.value)}
-                              />
-                            </label>
-                            <label className="text-xs font-semibold text-slate-700">
-                              Term
-                              <select
-                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-                                value={extTerm}
-                                onChange={(e) => setExtTerm(e.target.value as "TERM_1" | "TERM_2")}
-                              >
-                                <option value="TERM_1">Term 1</option>
-                                <option value="TERM_2">Term 2</option>
-                              </select>
-                            </label>
-                            <label className="flex items-center gap-2 self-end pb-2 text-xs font-semibold text-slate-700 sm:col-span-3">
-                              <input
-                                type="checkbox"
-                                checked={extVerified}
-                                onChange={(e) => setExtVerified(e.target.checked)}
-                                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                              />
-                              Mark official transcript as Verified
-                            </label>
-                          </div>
-
-                          {extMode === "manual" ? (
-                            <form onSubmit={submitManualExternalMarks} className="space-y-4">
-                              {(profile.externalExamRecords?.length ?? 0) > 0 && (
-                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-                                  <span className="font-semibold">Existing external subjects:</span>
-                                  {profile.externalExamRecords?.map((r) => (
-                                    <span key={r.id} className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-                                      {r.subject} ({r.marksObtained}/{r.maxMarks ?? 100})
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-
-                              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-                                {extRows.map((row, idx) => (
-                                  <div key={idx} className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-12 sm:items-end">
-                                    <label className="text-[11px] font-semibold text-slate-600 sm:col-span-4">
-                                      Subject Name *
-                                      <input
-                                        className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-                                        placeholder="e.g. Somali"
-                                        value={row.subject}
-                                        onChange={(e) => {
-                                          const next = [...extRows];
-                                          next[idx] = { ...next[idx], subject: e.target.value };
-                                          setExtRows(next);
-                                        }}
-                                        required
-                                      />
-                                    </label>
-                                    <label className="text-[11px] font-semibold text-slate-600 sm:col-span-2">
-                                      Marks *
-                                      <input
-                                        type="number"
-                                        step="any"
-                                        min="0"
-                                        className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-mono text-slate-900 focus:border-indigo-500 focus:outline-none"
-                                        placeholder="75"
-                                        value={row.marksObtained}
-                                        onChange={(e) => {
-                                          const next = [...extRows];
-                                          next[idx] = { ...next[idx], marksObtained: e.target.value };
-                                          setExtRows(next);
-                                        }}
-                                        required
-                                      />
-                                    </label>
-                                    <label className="text-[11px] font-semibold text-slate-600 sm:col-span-2">
-                                      Max Marks
-                                      <input
-                                        type="number"
-                                        step="any"
-                                        min="1"
-                                        className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-mono text-slate-900 focus:border-indigo-500 focus:outline-none"
-                                        value={row.maxMarks}
-                                        onChange={(e) => {
-                                          const next = [...extRows];
-                                          next[idx] = { ...next[idx], maxMarks: e.target.value };
-                                          setExtRows(next);
-                                        }}
-                                      />
-                                    </label>
-                                    <label className="text-[11px] font-semibold text-slate-600 sm:col-span-3">
-                                      Notes (optional)
-                                      <input
-                                        className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-                                        placeholder="Optional"
-                                        value={row.notes}
-                                        onChange={(e) => {
-                                          const next = [...extRows];
-                                          next[idx] = { ...next[idx], notes: e.target.value };
-                                          setExtRows(next);
-                                        }}
-                                      />
-                                    </label>
-                                    <div className="flex justify-end sm:col-span-1">
-                                      {extRows.length > 1 && (
-                                        <button
-                                          type="button"
-                                          onClick={() => setExtRows(extRows.filter((_, i) => i !== idx))}
-                                          className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                                          title="Remove row"
-                                        >
-                                          <Trash2 className="h-4 w-4" />
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() => setExtRows([...extRows, { subject: "", marksObtained: "", maxMarks: "100", notes: "" }])}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/40 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 cursor-pointer"
-                              >
-                                <Plus className="h-3.5 w-3.5" />
-                                Add another subject row
-                              </button>
-
-                              {extError ? <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">{extError}</p> : null}
-
-                              <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-                                <button
-                                  type="button"
-                                  disabled={extBusy}
-                                  onClick={() => setExtModalOpen(false)}
-                                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                >
-                                  Cancel
-                                </button>
-                                <button
-                                  type="submit"
-                                  disabled={extBusy}
-                                  className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-60 cursor-pointer"
-                                >
-                                  {extBusy ? "Saving..." : `Save ${extRows.length} Subject${extRows.length === 1 ? "" : "s"}`}
-                                </button>
-                              </div>
-                            </form>
-                          ) : (
-                            <div className="space-y-4">
-                              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/30 p-4">
-                                <div>
-                                  <p className="text-xs font-bold text-slate-800">Step 1: Download template &amp; upload completed file</p>
-                                  <p className="mt-0.5 text-[11px] text-slate-500">
-                                    Accepts `.xlsx`, `.xls`, or `.csv` with columns: Subject, Marks Obtained, Max Marks, Notes.
-                                  </p>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={downloadExternalTemplate}
-                                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                                  >
-                                    <FileDown className="h-3.5 w-3.5" />
-                                    Download Template
-                                  </button>
-                                  <label className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 cursor-pointer">
-                                    <Upload className="h-3.5 w-3.5" />
-                                    {extFileName ? "Change File" : "Choose Excel / CSV"}
-                                    <input
-                                      type="file"
-                                      accept=".xlsx,.xls,.csv"
-                                      className="hidden"
-                                      onChange={(e) => handleExternalExcelUpload(e.target.files?.[0] ?? null)}
-                                    />
-                                  </label>
-                                </div>
-                              </div>
-
-                              {extPreviewRows.length > 0 && (
-                                <div className="space-y-2">
-                                  <div className="flex items-center justify-between text-xs">
-                                    <span className="font-bold text-slate-800">
-                                      Preview ({extFileName}) — {extPreviewRows.filter((r) => !r.error).length}/{extPreviewRows.length} valid
-                                    </span>
-                                    {extPreviewRows.some((r) => r.error) && (
-                                      <span className="font-semibold text-rose-600">Fix highlighted errors before importing</span>
-                                    )}
-                                  </div>
-                                  <div className="max-h-60 overflow-auto rounded-xl border border-slate-200">
-                                    <table className="w-full text-left text-xs">
-                                      <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
-                                        <tr>
-                                          <th className="px-3 py-2">Row</th>
-                                          <th className="px-3 py-2">Subject</th>
-                                          <th className="px-3 py-2">Marks</th>
-                                          <th className="px-3 py-2">Validation</th>
-                                        </tr>
-                                      </thead>
-                                      <tbody className="divide-y divide-slate-100">
-                                        {extPreviewRows.map((row) => (
-                                          <tr key={row.rowNumber} className={row.error ? "bg-rose-50/60" : "bg-white"}>
-                                            <td className="px-3 py-2 font-mono text-slate-500">#{row.rowNumber}</td>
-                                            <td className="px-3 py-2 font-semibold text-slate-900">{row.subject || "—"}</td>
-                                            <td className="px-3 py-2 font-mono text-slate-700">{row.marksObtained} / {row.maxMarks}</td>
-                                            <td className="px-3 py-2">
-                                              {row.error ? (
-                                                <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
-                                                  <AlertCircle className="h-3.5 w-3.5" />
-                                                  {row.error}
-                                                </span>
-                                              ) : (
-                                                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                                  Ready
-                                                </span>
-                                              )}
-                                            </td>
-                                          </tr>
-                                        ))}
-                                      </tbody>
-                                    </table>
-                                  </div>
-                                </div>
-                              )}
-
-                              {extError ? <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">{extError}</p> : null}
-
-                              <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-                                <button
-                                  type="button"
-                                  disabled={extBusy}
-                                  onClick={() => setExtModalOpen(false)}
-                                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                                >
-                                  Cancel
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={extBusy || extPreviewRows.length === 0 || extPreviewRows.some((r) => Boolean(r.error))}
-                                  onClick={submitExcelExternalMarks}
-                                  className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
-                                >
-                                  {extBusy ? "Importing..." : `Confirm & Import (${extPreviewRows.length})`}
-                                </button>
-                              </div>
-                            </div>
                           )}
                         </div>
                       </div>
-                    </div>
-                  ) : null}
+                    ))}
+                  </div>
 
-                  {/* EDIT EXTERNAL MARK MODAL (PRESERVES ORIGINAL & RECORDS REASON) */}
-                  {extEditTarget ? (
-                    <div
-                      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
-                      onClick={() => !extBusy && setExtEditTarget(null)}
+                  <button
+                    type="button"
+                    onClick={() => setExtRows([...extRows, { subject: "", marksObtained: "", maxMarks: "100", notes: "" }])}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/40 px-3.5 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add another subject row
+                  </button>
+
+                  {extError ? <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">{extError}</p> : null}
+
+                  <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+                    <button
+                      type="button"
+                      disabled={extBusy}
+                      onClick={() => setExtModalOpen(false)}
+                      className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      <form
-                        className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
-                        onClick={(e) => e.stopPropagation()}
-                        onSubmit={submitEditExternalMark}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <h3 className="text-base font-bold text-slate-900">Edit External Mark — {extEditTarget.subject}</h3>
-                            <p className="mt-0.5 text-xs text-slate-500">
-                              Original transferred score ({extEditTarget.originalMarks ?? extEditTarget.marksObtained}/{extEditTarget.maxMarks ?? 100}) is permanently preserved.
-                            </p>
-                          </div>
-                          <button type="button" onClick={() => setExtEditTarget(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
-                            <X className="h-4 w-4" />
-                          </button>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                          <label className="text-xs font-semibold text-slate-700">
-                            New Marks Obtained *
-                            <input
-                              type="number"
-                              step="any"
-                              min="0"
-                              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-mono text-slate-900 focus:border-indigo-500 focus:outline-none"
-                              value={extEditMarks}
-                              onChange={(e) => setExtEditMarks(e.target.value)}
-                              required
-                            />
-                          </label>
-                          <label className="text-xs font-semibold text-slate-700">
-                            Max Marks *
-                            <input
-                              type="number"
-                              step="any"
-                              min="1"
-                              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-mono text-slate-900 focus:border-indigo-500 focus:outline-none"
-                              value={extEditMaxMarks}
-                              onChange={(e) => setExtEditMaxMarks(e.target.value)}
-                              required
-                            />
-                          </label>
-                        </div>
-
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Reason for Change *
-                          <textarea
-                            className="mt-1 min-h-20 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-                            placeholder="Explain why this previous-school mark is being corrected (recorded in audit log)..."
-                            value={extEditReason}
-                            onChange={(e) => setExtEditReason(e.target.value)}
-                            required
-                          />
-                        </label>
-
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Notes (optional)
-                          <input
-                            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-                            value={extEditNotes}
-                            onChange={(e) => setExtEditNotes(e.target.value)}
-                          />
-                        </label>
-
-                        {extError ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{extError}</p> : null}
-
-                        <div className="flex justify-end gap-2 pt-2">
-                          <button
-                            type="button"
-                            disabled={extBusy}
-                            onClick={() => setExtEditTarget(null)}
-                            className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="submit"
-                            disabled={extBusy}
-                            className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60 cursor-pointer"
-                          >
-                            {extBusy ? "Saving..." : "Save Correction"}
-                          </button>
-                        </div>
-                      </form>
-                    </div>
-                  ) : null}
-
-                  {/* EXTERNAL MARK REVISION HISTORY MODAL */}
-                  {extHistoryTarget ? (
-                    <div
-                      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
-                      onClick={() => setExtHistoryTarget(null)}
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={extBusy}
+                      className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-60 cursor-pointer"
                     >
-                      <div
-                        className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
-                        onClick={(e) => e.stopPropagation()}
+                      {extBusy ? "Saving..." : `Save ${extRows.length} Subject${extRows.length === 1 ? "" : "s"}`}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/30 p-4">
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">Step 1: Download template &amp; upload completed file</p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Accepts `.xlsx`, `.xls`, or `.csv` with columns: Subject, Marks Obtained, Max Marks, Notes.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={downloadExternalTemplate}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <h3 className="text-base font-bold text-slate-900">Revision History — {extHistoryTarget.subject}</h3>
-                            <p className="mt-0.5 text-xs text-slate-500">
-                              Original mark: <strong>{extHistoryTarget.originalMarks ?? extHistoryTarget.marksObtained}</strong> / {extHistoryTarget.maxMarks ?? 100}
-                              {extHistoryTarget.createdByName ? ` · Entered by ${extHistoryTarget.createdByName}` : ""}
-                            </p>
-                          </div>
-                          <button type="button" onClick={() => setExtHistoryTarget(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
-                            <X className="h-4 w-4" />
-                          </button>
-                        </div>
-                        <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
-                          {(extHistoryTarget.revisions ?? []).map((rev) => (
-                            <div key={rev.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono font-bold text-slate-900">
-                                  {rev.previousMarks} → <span className="text-indigo-700">{rev.newMarks}</span>
-                                </span>
-                                <span className="text-[11px] text-slate-500">{new Date(rev.createdAt).toLocaleString()}</span>
-                              </div>
-                              <p className="mt-1 text-slate-700">{rev.reason}</p>
-                              <p className="mt-1 text-[11px] font-medium text-slate-500">Edited by {rev.editedByName}</p>
-                            </div>
-                          ))}
-                        </div>
+                        <FileDown className="h-3.5 w-3.5" />
+                        Download Template
+                      </button>
+                      <label className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 cursor-pointer">
+                        <Upload className="h-3.5 w-3.5" />
+                        {extFileName ? "Change File" : "Choose Excel / CSV"}
+                        <input
+                          type="file"
+                          accept=".xlsx,.xls,.csv"
+                          className="hidden"
+                          onChange={(e) => handleExternalExcelUpload(e.target.files?.[0] ?? null)}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {extPreviewRows.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-slate-800">
+                          Preview ({extFileName}) — {extPreviewRows.filter((r) => !r.error).length}/{extPreviewRows.length} valid
+                        </span>
+                        {extPreviewRows.some((r) => r.error) && (
+                          <span className="font-semibold text-rose-600">Fix highlighted errors before importing</span>
+                        )}
+                      </div>
+                      <div className="max-h-60 overflow-auto rounded-xl border border-slate-200">
+                        <table className="w-full text-left text-xs">
+                          <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                            <tr>
+                              <th className="px-3 py-2">Row</th>
+                              <th className="px-3 py-2">Subject</th>
+                              <th className="px-3 py-2">Marks</th>
+                              <th className="px-3 py-2">Validation</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {extPreviewRows.map((row) => (
+                              <tr key={row.rowNumber} className={row.error ? "bg-rose-50/60" : "bg-white"}>
+                                <td className="px-3 py-2 font-mono text-slate-500">#{row.rowNumber}</td>
+                                <td className="px-3 py-2 font-semibold text-slate-900">{row.subject || "—"}</td>
+                                <td className="px-3 py-2 font-mono text-slate-700">{row.marksObtained} / {row.maxMarks}</td>
+                                <td className="px-3 py-2">
+                                  {row.error ? (
+                                    <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
+                                      <AlertCircle className="h-3.5 w-3.5" />
+                                      {row.error}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                                      <CheckCircle2 className="h-3.5 w-3.5" />
+                                      Ready
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
                     </div>
-                  ) : null}
+                  )}
+
+                  {extError ? <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">{extError}</p> : null}
+
+                  <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+                    <button
+                      type="button"
+                      disabled={extBusy}
+                      onClick={() => setExtModalOpen(false)}
+                      className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={extBusy || extPreviewRows.length === 0 || extPreviewRows.some((r) => Boolean(r.error))}
+                      onClick={submitExcelExternalMarks}
+                      className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50 cursor-pointer"
+                    >
+                      {extBusy ? "Importing..." : `Confirm & Import (${extPreviewRows.length})`}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* EDIT EXTERNAL MARK MODAL (PRESERVES ORIGINAL & RECORDS REASON) */}
+      {extEditTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
+          onClick={() => !extBusy && setExtEditTarget(null)}
+        >
+          <form
+            className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={submitEditExternalMark}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Edit External Mark — {extEditTarget.subject}</h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Original transferred score ({extEditTarget.originalMarks ?? extEditTarget.marksObtained}/{extEditTarget.maxMarks ?? 100}) is permanently preserved.
+                </p>
+              </div>
+              <button type="button" onClick={() => setExtEditTarget(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-xs font-semibold text-slate-700">
+                New Marks Obtained *
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-mono text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  value={extEditMarks}
+                  onChange={(e) => setExtEditMarks(e.target.value)}
+                  required
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Max Marks *
+                <input
+                  type="number"
+                  step="any"
+                  min="1"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-mono text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  value={extEditMaxMarks}
+                  onChange={(e) => setExtEditMaxMarks(e.target.value)}
+                  required
+                />
+              </label>
+            </div>
+
+            <label className="block text-xs font-semibold text-slate-700">
+              Reason for Change *
+              <textarea
+                className="mt-1 min-h-20 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                placeholder="Explain why this previous-school mark is being corrected (recorded in audit log)..."
+                value={extEditReason}
+                onChange={(e) => setExtEditReason(e.target.value)}
+                required
+              />
+            </label>
+
+            <label className="block text-xs font-semibold text-slate-700">
+              Notes (optional)
+              <input
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                value={extEditNotes}
+                onChange={(e) => setExtEditNotes(e.target.value)}
+              />
+            </label>
+
+            {extError ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{extError}</p> : null}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={extBusy}
+                onClick={() => setExtEditTarget(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={extBusy}
+                className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60 cursor-pointer"
+              >
+                {extBusy ? "Saving..." : "Save Correction"}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {/* EXTERNAL MARK REVISION HISTORY MODAL */}
+      {extHistoryTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
+          onClick={() => setExtHistoryTarget(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Revision History — {extHistoryTarget.subject}</h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Original mark: <strong>{extHistoryTarget.originalMarks ?? extHistoryTarget.marksObtained}</strong> / {extHistoryTarget.maxMarks ?? 100}
+                  {extHistoryTarget.createdByName ? ` · Entered by ${extHistoryTarget.createdByName}` : ""}
+                </p>
+              </div>
+              <button type="button" onClick={() => setExtHistoryTarget(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
+              {(extHistoryTarget.revisions ?? []).map((rev) => (
+                <div key={rev.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-slate-900">
+                      {rev.previousMarks} → <span className="text-indigo-700">{rev.newMarks}</span>
+                    </span>
+                    <span className="text-[11px] text-slate-500">{new Date(rev.createdAt).toLocaleString()}</span>
+                  </div>
+                  <p className="mt-1 text-slate-700">{rev.reason}</p>
+                  <p className="mt-1 text-[11px] font-medium text-slate-500">Edited by {rev.editedByName}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* FULL PHOTO LIGHTBOX VIEWER */}
-<ImageViewerModal
-  isOpen={Boolean(viewImage)}
-  src={viewImage}
-  title={fullName}
-  subtitle={profile.permanentId}
-  onClose={() => setViewImage(null)}
-/>
+      <ImageViewerModal
+        isOpen={Boolean(viewImage)}
+        src={viewImage}
+        title={fullName}
+        subtitle={profile.permanentId}
+        onClose={() => setViewImage(null)}
+      />
     </div >
   );
 }

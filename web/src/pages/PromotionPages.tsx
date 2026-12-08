@@ -70,6 +70,9 @@ type PromotionRow = {
   term1Average?: number | null;
   term2Average: number | null;
   annualAverage?: number | null;
+  term1Source?: "EXTERNAL" | "SCHOOL";
+  evaluationBasis?: "FULL_YEAR" | "TERM_2_ONLY";
+  requiresSpecialDecision?: boolean;
   status: "PASS" | "FAIL" | "REVIEW" | "GRADUATION" | "PENDING";
   enrollmentStatus?: "ACTIVE" | "PROMOTED" | "RETAINED" | "ALUMNI" | string;
   recommended: "PROMOTE" | "RETAIN" | "ALUMNI" | null;
@@ -84,6 +87,7 @@ type PromotionRow = {
   selected: boolean;
   action: "PROMOTE" | "RETAIN" | "ALUMNI" | "";
   targetSectionId: string;
+  decisionReason?: string;
 };
 
 type SectionPayload = {
@@ -495,6 +499,9 @@ export function PromotionPage() {
             enrollmentId: row.enrollmentId,
             action: row.action,
             targetSectionId: row.action === "ALUMNI" ? undefined : row.targetSectionId,
+            ...(row.evaluationBasis === "TERM_2_ONLY"
+              ? { isSpecialDecision: true, decisionReason: row.decisionReason?.trim() || "" }
+              : {}),
           })),
         }),
       });
@@ -964,13 +971,28 @@ export function PromotionPage() {
                           {row.levelLabel} · Sec {row.section}
                         </td>
                         <td className="px-3 py-3.5 text-center font-bold text-xs text-slate-700">
-                          {row.term1Average != null ? percent(row.term1Average) : <span className="text-slate-400 font-normal italic">—</span>}
+                          {row.term1Average != null ? (
+                            <div className="inline-flex flex-col items-center">
+                              <span>{percent(row.term1Average)}</span>
+                              {row.term1Source === "EXTERNAL" && (
+                                <span className="mt-0.5 rounded bg-indigo-50 px-1.5 py-0.2 text-[9px] font-bold text-indigo-700">External</span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400 font-normal italic">
+                              {row.evaluationBasis === "TERM_2_ONLY" ? "Not Provided" : "—"}
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-3.5 text-center font-bold text-xs text-slate-700">
                           {row.term2Average != null ? percent(row.term2Average) : <span className="text-slate-400 font-normal italic">—</span>}
                         </td>
                         <td className="px-3 py-3.5 text-center">
-                          {(row.annualAverage ?? row.term2Average ?? row.term1Average) != null ? (
+                          {row.evaluationBasis === "TERM_2_ONLY" ? (
+                            <span className="inline-flex rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700 border border-indigo-200">
+                              Term 2 Only
+                            </span>
+                          ) : (row.annualAverage ?? row.term2Average ?? row.term1Average) != null ? (
                             <span className={`inline-block font-extrabold text-sm ${isPassing ? "text-emerald-700" : "text-rose-600"}`}>
                               {percent(row.annualAverage ?? row.term2Average ?? row.term1Average)}
                             </span>
@@ -999,6 +1021,7 @@ export function PromotionPage() {
                               <span>Retained</span>
                             </span>
                           ) : (
+                            <>
                             <select
                               disabled={row.blocked}
                               value={row.action}
@@ -1027,6 +1050,16 @@ export function PromotionPage() {
                                 <option value="ALUMNI">Graduate to Alumni</option>
                               )}
                             </select>
+                            {row.evaluationBasis === "TERM_2_ONLY" && (row.action === "PROMOTE" || row.action === "ALUMNI") ? (
+                              <input
+                                type="text"
+                                placeholder="Special Approval reason (required)..."
+                                value={row.decisionReason ?? ""}
+                                onChange={(e) => updateRow(row.enrollmentId, { decisionReason: e.target.value })}
+                                className="mt-1.5 w-full rounded-lg border border-indigo-200 bg-indigo-50/40 px-2.5 py-1 text-[11px] text-slate-800 placeholder:text-indigo-400 focus:border-indigo-500 focus:outline-none"
+                              />
+                            ) : null}
+                            </>
                           )}
                         </td>
 
