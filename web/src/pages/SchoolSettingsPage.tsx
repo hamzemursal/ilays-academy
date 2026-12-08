@@ -179,28 +179,28 @@ export function SchoolSettingsPage() {
     organization.descriptionFont === "serif"
       ? "font-serif"
       : organization.descriptionFont === "mono"
-      ? "font-mono"
-      : "font-sans";
+        ? "font-mono"
+        : "font-sans";
 
   // Color theme mapping — soft balanced blue palette
   const colorTheme =
     organization.descriptionColor === "emerald"
       ? {
-          bannerBg: "from-emerald-50/90 via-white to-teal-50/80 border-emerald-200/80",
-          accentBadge: "bg-white/90 text-emerald-800 border-emerald-200/80",
-          cardBorder: "border-emerald-200/80 bg-emerald-50/30",
-          textColor: "text-emerald-950",
-          highlightBadge: "bg-emerald-100 text-emerald-800 border-emerald-200",
-        }
+        bannerBg: "from-emerald-50/90 via-white to-teal-50/80 border-emerald-200/80",
+        accentBadge: "bg-white/90 text-emerald-800 border-emerald-200/80",
+        cardBorder: "border-emerald-200/80 bg-emerald-50/30",
+        textColor: "text-emerald-950",
+        highlightBadge: "bg-emerald-100 text-emerald-800 border-emerald-200",
+      }
       : organization.descriptionColor === "indigo"
-      ? {
+        ? {
           bannerBg: "from-indigo-50/90 via-white to-blue-50/80 border-indigo-200/80",
           accentBadge: "bg-white/90 text-indigo-800 border-indigo-200/80",
           cardBorder: "border-indigo-200/80 bg-indigo-50/30",
           textColor: "text-indigo-950",
           highlightBadge: "bg-indigo-100 text-indigo-800 border-indigo-200",
         }
-      : {
+        : {
           bannerBg: "from-blue-50/90 via-white to-sky-50/80 border-blue-200/80",
           accentBadge: "bg-white/90 text-blue-800 border-blue-200/80",
           cardBorder: "border-blue-200/80 bg-blue-50/30",

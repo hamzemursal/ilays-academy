@@ -3433,20 +3433,20 @@ export function ParentDashboard() {
 
       {/* Permanent Academic Records Archive Banner if parent account is archived */}
       {(children[0]?.guardianStatus === "ARCHIVED" || (children.length > 0 && activeCount === 0 && alumniCount > 0)) && (
-        <div className="relative overflow-hidden rounded-3xl border border-blue-200/80 bg-gradient-to-br from-blue-50/90 via-white to-sky-50/80 p-6 shadow-xs">
+        <div className="relative overflow-hidden rounded-3xl border border-blue-500/30 bg-gradient-to-br from-blue-600 via-blue-700 to-sky-600 p-6 text-white shadow-lg shadow-blue-600/15">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-start gap-4">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-blue-600 text-white shadow-sm">
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/20 text-white ring-1 ring-white/25 backdrop-blur-xs">
                 <GraduationCap className="h-6 w-6" />
               </div>
               <div>
-                <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-0.5 text-xs font-bold text-blue-800 ring-1 ring-blue-200 shadow-2xs">
-                  <Archive className="h-3 w-3 text-blue-600" /> Permanent Academic Records Archive
+                <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-0.5 text-xs font-bold text-white ring-1 ring-white/25">
+                  <Archive className="h-3 w-3 text-blue-100" /> Permanent Academic Records Archive
                 </div>
-                <h3 className="mt-1.5 text-lg font-black text-slate-900">
+                <h3 className="mt-1.5 text-lg font-black text-white">
                   Alumni &amp; Historical Student Portal
                 </h3>
-                <p className="mt-1 text-xs text-slate-600 max-w-2xl leading-relaxed">
+                <p className="mt-1 text-xs text-blue-100 max-w-2xl leading-relaxed">
                   All your linked children have graduated or completed their programs. Your parent account remains permanently active with full, secure read-only access to official examination results, graduation transcripts, certificates, and historical attendance.
                 </p>
               </div>

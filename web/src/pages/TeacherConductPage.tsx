@@ -385,20 +385,20 @@ export function TeacherConductPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
-      {/* Top Banner (Refined Soft Balanced Blue UI) */}
-      <div className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/90 via-white to-sky-50/80 p-5 sm:p-6 shadow-xs">
+      {/* Top Banner — Rich Balanced Blue UI */}
+      <div className="relative overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-br from-blue-600 via-blue-700 to-sky-600 p-5 sm:p-6 text-white shadow-lg shadow-blue-600/15">
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-blue-800 border border-blue-200/80 shadow-2xs">
-              <Shield className="h-3 w-3 text-blue-600" />
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold text-white border border-white/25 backdrop-blur-xs">
+              <Shield className="h-3 w-3 text-blue-100" />
               <span>Teacher Welfare &amp; Conduct Portal</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
               Student Conduct &amp; Welfare Reports
             </h1>
-            <p className="text-xs text-slate-600 max-w-2xl leading-relaxed">
+            <p className="text-xs text-blue-100 max-w-2xl leading-relaxed">
               Record behavioral incidents or merit recognitions objectively. Reports are securely routed directly to{" "}
-              <strong className="text-slate-900">School Administration</strong>.
+              <strong className="text-white">School Administration</strong>.
             </p>
           </div>
 
@@ -410,7 +410,7 @@ export function TeacherConductPage() {
                   resetForm();
                   setViewMode("CREATE");
                 }}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-xs font-bold text-white shadow-2xs transition cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-blue-50 px-4 py-2.5 text-xs font-bold text-blue-700 shadow-sm transition cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>New Conduct Report</span>
@@ -419,7 +419,7 @@ export function TeacherConductPage() {
               <button
                 type="button"
                 onClick={() => setViewMode("LIST")}
-                className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-blue-50 border border-blue-200 px-4 py-2 text-xs font-semibold text-blue-700 transition shadow-2xs cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2 text-xs font-semibold text-white transition backdrop-blur-xs cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Back to Reports List</span>

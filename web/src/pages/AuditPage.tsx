@@ -397,26 +397,26 @@ export function AuditPage() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Page Header Banner — Soft Balanced Blue */}
-      <section className="relative overflow-hidden rounded-3xl border border-blue-200/80 bg-gradient-to-br from-blue-50/90 via-white to-sky-50/80 p-6 shadow-xs sm:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-60 w-60 rounded-full bg-blue-200/30 blur-3xl" />
-        <div className="pointer-events-none absolute -left-16 -bottom-16 h-60 w-60 rounded-full bg-sky-200/30 blur-3xl" />
+      {/* Page Header Banner — Rich Balanced Blue */}
+      <section className="relative overflow-hidden rounded-3xl border border-blue-500/30 bg-gradient-to-br from-blue-600 via-blue-700 to-sky-600 p-6 text-white shadow-lg shadow-blue-600/15 sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-60 w-60 rounded-full bg-white/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-16 -bottom-16 h-60 w-60 rounded-full bg-sky-300/20 blur-3xl" />
 
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
-            <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-blue-200/80 bg-white/90 px-3 py-1 text-xs font-semibold text-blue-800 shadow-2xs">
-              <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-xs">
+              <ShieldCheck className="h-3.5 w-3.5 text-blue-100" />
               <span>Immutable Governance &amp; Activity Trail</span>
-              <span className="h-1 w-1 rounded-full bg-blue-300" />
-              <span className="flex items-center gap-1 font-bold text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="h-1 w-1 rounded-full bg-blue-200" />
+              <span className="flex items-center gap-1 font-bold text-emerald-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
                 Live Monitoring
               </span>
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+            <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
               School Audit &amp; Compliance Log
             </h1>
-            <p className="max-w-2xl text-xs sm:text-sm text-slate-600 font-normal leading-relaxed">
+            <p className="max-w-2xl text-xs sm:text-sm text-blue-100 font-normal leading-relaxed">
               Complete, tamper-evident audit record tracking student re-enrollments, internal/external transfers, document downloads, examination adjustments, and administrator actions.
             </p>
           </div>
@@ -427,10 +427,10 @@ export function AuditPage() {
               type="button"
               onClick={() => loadData(true)}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-xs font-semibold text-blue-700 shadow-2xs transition hover:bg-blue-50 active:scale-95 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-white/25 active:scale-95 disabled:opacity-50 cursor-pointer"
               title="Refresh audit events"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-blue-600" : ""}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-white" : ""}`} />
               <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
             </button>
 
@@ -438,7 +438,7 @@ export function AuditPage() {
               type="button"
               onClick={exportCSV}
               disabled={!filteredRows.length}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-blue-500/20 transition hover:bg-blue-500 active:scale-95 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-blue-700 shadow-sm transition hover:bg-blue-50 active:scale-95 disabled:opacity-50 cursor-pointer"
             >
               <FileDown className="h-4 w-4" />
               <span>Export CSV</span>

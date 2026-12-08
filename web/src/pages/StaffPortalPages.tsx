@@ -164,10 +164,10 @@ export function StaffDashboardPage({ user }: { user: SessionUser }) {
 
   return (
     <div className="space-y-4 sm:space-y-5 pb-8">
-      {/* Welcome Hero Banner — Soft Balanced Blue */}
-      <div className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/90 via-white to-sky-50/80 p-4 sm:p-5 shadow-xs">
-        <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-blue-200/30 blur-3xl" />
-        <div className="pointer-events-none absolute -left-20 -bottom-20 h-56 w-56 rounded-full bg-sky-200/30 blur-3xl" />
+      {/* Welcome Hero Banner — Rich Balanced Blue */}
+      <div className="relative overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-br from-blue-600 via-blue-700 to-sky-600 p-4 sm:p-5 text-white shadow-lg shadow-blue-600/15">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+        <div className="pointer-events-none absolute -left-20 -bottom-20 h-56 w-56 rounded-full bg-sky-300/20 blur-3xl" />
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 sm:gap-4">
@@ -175,36 +175,36 @@ export function StaffDashboardPage({ user }: { user: SessionUser }) {
               photoUrl={profile?.photoUrl || user.photoUrl}
               name={`${user.firstName} ${user.lastName}`}
               size="lg"
-              className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl ring-2 ring-blue-200 shadow-sm shrink-0"
+              className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl ring-2 ring-white/25 shadow-sm shrink-0"
             />
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-blue-800 border border-blue-200/80 shadow-2xs">
-                  <Sparkles className="h-3 w-3 text-blue-600" /> Staff Workspace
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white border border-white/25 backdrop-blur-xs">
+                  <Sparkles className="h-3 w-3 text-blue-100" /> Staff Workspace
                 </span>
                 {profile?.publicId && (
-                  <span className="rounded-full bg-blue-100/80 px-2.5 py-0.5 font-mono text-[11px] font-bold text-blue-800 border border-blue-200">
+                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-white border border-white/25">
                     {profile.publicId}
                   </span>
                 )}
                 {attendanceAsgn && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200">
-                    <ClipboardCheck className="h-3 w-3 text-emerald-600" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/25 px-2.5 py-0.5 text-[11px] font-bold text-emerald-100 border border-emerald-300/30">
+                    <ClipboardCheck className="h-3 w-3 text-emerald-200" />
                     Attendance ({attendanceAsgn.allClasses ? "All Classes" : `${attendanceAsgn.assignedClassIds.length} Classes`})
                   </span>
                 )}
                 {activeVisitorAsgn && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 border border-amber-200">
-                    <Shield className="h-3 w-3 text-amber-600" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/25 px-2.5 py-0.5 text-[11px] font-bold text-amber-100 border border-amber-300/30">
+                    <Shield className="h-3 w-3 text-amber-200" />
                     {activeVisitorAsgn.responsibility === "GUARD" ? "Security Guard Post" : "Receptionist Desk"}
                   </span>
                 )}
               </div>
-              <h1 className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+              <h1 className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-white">
                 Welcome back, {user.firstName}!
               </h1>
-              <p className="mt-0.5 text-xs text-slate-600 flex items-center gap-1.5">
-                <Calendar className="h-3 w-3 text-blue-600" />
+              <p className="mt-0.5 text-xs text-blue-100 flex items-center gap-1.5">
+                <Calendar className="h-3 w-3 text-blue-100" />
                 {todayStr}
               </p>
             </div>
@@ -213,16 +213,16 @@ export function StaffDashboardPage({ user }: { user: SessionUser }) {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               to="/staff/profile"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-500 transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-blue-700 shadow-sm hover:bg-blue-50 transition-all active:scale-95"
             >
               <User className="h-3.5 w-3.5" />
               View My Profile
             </Link>
             <Link
               to="/staff/announcements"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-blue-700 shadow-2xs hover:bg-blue-50 transition-all border border-blue-200"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-xs hover:bg-white/25 transition-all border border-white/25"
             >
-              <Megaphone className="h-3.5 w-3.5 text-blue-600" />
+              <Megaphone className="h-3.5 w-3.5 text-blue-100" />
               Notices ({announcements.length})
             </Link>
           </div>

@@ -483,20 +483,20 @@ export function SchoolConductPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Top Banner Header — Soft Balanced Blue */}
-      <div className="relative overflow-hidden rounded-3xl border border-blue-200/80 bg-gradient-to-br from-blue-50/90 via-white to-sky-50/80 p-6 sm:p-8 shadow-xs">
-        <div className="pointer-events-none absolute right-0 top-0 -mr-16 -mt-16 h-64 w-64 rounded-full bg-blue-200/30 blur-3xl" />
+      {/* Top Banner Header — Rich Balanced Blue */}
+      <div className="relative overflow-hidden rounded-3xl border border-blue-500/30 bg-gradient-to-br from-blue-600 via-blue-700 to-sky-600 p-6 sm:p-8 text-white shadow-lg shadow-blue-600/15">
+        <div className="pointer-events-none absolute right-0 top-0 -mr-16 -mt-16 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-blue-800 border border-blue-200/80 shadow-2xs">
-              <Shield className="h-3.5 w-3.5 text-blue-600" />
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white border border-white/25 backdrop-blur-xs">
+              <Shield className="h-3.5 w-3.5 text-blue-100" />
               <span>School Administration · Conduct &amp; Welfare Center</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
               Student Conduct, Welfare &amp; Case Management
             </h1>
-            <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-              Review teacher conduct reports, click <strong className="text-slate-900">Accept / Approve</strong>, and configure
+            <p className="text-sm text-blue-100 max-w-2xl leading-relaxed">
+              Review teacher conduct reports, click <strong className="text-white">Accept / Approve</strong>, and configure
               sharing options with parents or students. Teacher identity is kept strictly confidential.
             </p>
           </div>
@@ -504,14 +504,14 @@ export function SchoolConductPage() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => loadData()}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-white hover:bg-blue-50 border border-blue-200 px-4 py-2.5 text-sm font-semibold text-blue-700 shadow-2xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-xs transition cursor-pointer"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
               <span>Refresh</span>
             </button>
             <button
               onClick={openAdminCreateModal}
-              className="inline-flex items-center gap-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-blue-500/20 transition transform hover:-translate-y-0.5 cursor-pointer"
+              className="inline-flex items-center gap-2.5 rounded-2xl bg-white hover:bg-blue-50 px-5 py-3 text-sm font-bold text-blue-700 shadow-sm transition transform hover:-translate-y-0.5 cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>New Conduct Report</span>
@@ -520,26 +520,26 @@ export function SchoolConductPage() {
         </div>
 
         {/* Stats Metrics */}
-        <div className="mt-6 pt-6 border-t border-blue-100 grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div className="bg-white/90 border border-blue-100 rounded-2xl p-3 shadow-2xs">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Reports</span>
-            <div className="text-xl font-bold text-slate-900 mt-1">{stats.total}</div>
+        <div className="mt-6 pt-6 border-t border-white/20 grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div className="bg-white/15 border border-white/20 rounded-2xl p-3 backdrop-blur-xs">
+            <span className="text-[11px] font-semibold text-blue-100 uppercase tracking-wider">Total Reports</span>
+            <div className="text-xl font-bold text-white mt-1">{stats.total}</div>
           </div>
-          <div className="bg-white/90 border border-blue-100 rounded-2xl p-3 shadow-2xs">
-            <span className="text-[11px] font-semibold text-blue-700 uppercase tracking-wider">Submitted</span>
-            <div className="text-xl font-bold text-blue-600 mt-1">{stats.submitted}</div>
+          <div className="bg-white/15 border border-white/20 rounded-2xl p-3 backdrop-blur-xs">
+            <span className="text-[11px] font-semibold text-sky-100 uppercase tracking-wider">Submitted</span>
+            <div className="text-xl font-bold text-white mt-1">{stats.submitted}</div>
           </div>
-          <div className="bg-white/90 border border-amber-100 rounded-2xl p-3 shadow-2xs">
-            <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wider">Under Review</span>
-            <div className="text-xl font-bold text-amber-600 mt-1">{stats.underReview}</div>
+          <div className="bg-white/15 border border-white/20 rounded-2xl p-3 backdrop-blur-xs">
+            <span className="text-[11px] font-semibold text-amber-200 uppercase tracking-wider">Under Review</span>
+            <div className="text-xl font-bold text-amber-200 mt-1">{stats.underReview}</div>
           </div>
-          <div className="bg-white/90 border border-rose-100 rounded-2xl p-3 shadow-2xs">
-            <span className="text-[11px] font-semibold text-rose-700 uppercase tracking-wider">Action Required</span>
-            <div className="text-xl font-bold text-rose-600 mt-1">{stats.actionRequired}</div>
+          <div className="bg-white/15 border border-white/20 rounded-2xl p-3 backdrop-blur-xs">
+            <span className="text-[11px] font-semibold text-rose-200 uppercase tracking-wider">Action Required</span>
+            <div className="text-xl font-bold text-rose-200 mt-1">{stats.actionRequired}</div>
           </div>
-          <div className="bg-white/90 border border-emerald-100 rounded-2xl p-3 shadow-2xs">
-            <span className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Resolved</span>
-            <div className="text-xl font-bold text-emerald-600 mt-1">{stats.resolved + stats.closed}</div>
+          <div className="bg-white/15 border border-white/20 rounded-2xl p-3 backdrop-blur-xs">
+            <span className="text-[11px] font-semibold text-emerald-200 uppercase tracking-wider">Resolved</span>
+            <div className="text-xl font-bold text-emerald-200 mt-1">{stats.resolved + stats.closed}</div>
           </div>
         </div>
       </div>
