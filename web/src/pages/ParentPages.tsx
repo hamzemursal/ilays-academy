@@ -574,18 +574,20 @@ export function SchoolParentsPage() {
 
         {/* Filter Dropdowns (Branch, Family Size, Portal) */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <select
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition focus:border-blue-500 focus:outline-none"
-            value={branchFilter}
-            onChange={(e) => setBranchFilter(e.target.value)}
-          >
-            <option value="ALL">All Branches ({branches.length || "All"})</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
+          {branches.length > 1 && (
+            <select
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition focus:border-blue-500 focus:outline-none"
+              value={branchFilter}
+              onChange={(e) => setBranchFilter(e.target.value)}
+            >
+              <option value="ALL">All Branches ({branches.length})</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          )}
 
           {/* Children / Family Size Filter Dropdown */}
           <select
@@ -2706,8 +2708,8 @@ export function SchoolParentProfilePage() {
                   value={form.status}
                   onChange={(event) => setForm({ ...form, status: event.target.value })}
                 >
-                  <option value="ACTIVE">ACTIVE — Normal active account</option>
-                  <option value="ARCHIVED">ARCHIVED — Historical read-only mode</option>
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="ARCHIVED">ARCHIVED</option>
                 </select>
               </label>
             </div>

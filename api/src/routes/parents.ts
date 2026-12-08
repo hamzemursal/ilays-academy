@@ -570,25 +570,43 @@ parentsRouter.get("/parents", requireAuth, requireRole("SCHOOL_ADMIN", "SUPER_AD
 
     res.json(
       guardians.map((guardian) => {
+        const branchLink = guardian.schools.find((gs) => gs.schoolId === adminSchool.id);
+        const branchStatus = branchLink?.status ?? "ACTIVE";
+        const scopedStudents = isSuperAdmin
+          ? guardian.students
+          : guardian.students.filter((st) =>
+              st.student.enrollments.some((enr) => enr.schoolId === adminSchool.id),
+            );
+
         const schoolsMap = new Map<string, { id: string; name: string; code: string }>();
-        guardian.schools.forEach((gs) => {
-          if (gs.school) schoolsMap.set(gs.school.id, { id: gs.school.id, name: gs.school.name, code: gs.school.code });
-        });
-        if (guardian.registeredSchool && !schoolsMap.has(guardian.registeredSchool.id)) {
-          schoolsMap.set(guardian.registeredSchool.id, {
-            id: guardian.registeredSchool.id,
-            name: guardian.registeredSchool.name,
-            code: guardian.registeredSchool.code,
+        if (isSuperAdmin) {
+          guardian.schools.forEach((gs) => {
+            if (gs.school) schoolsMap.set(gs.school.id, { id: gs.school.id, name: gs.school.name, code: gs.school.code });
           });
-        }
-        guardian.students.forEach((st) => {
-          const sc = st.student.enrollments[0]?.school;
-          if (sc && !schoolsMap.has(sc.id)) {
-            schoolsMap.set(sc.id, { id: sc.id, name: sc.name, code: sc.code });
+          if (guardian.registeredSchool && !schoolsMap.has(guardian.registeredSchool.id)) {
+            schoolsMap.set(guardian.registeredSchool.id, {
+              id: guardian.registeredSchool.id,
+              name: guardian.registeredSchool.name,
+              code: guardian.registeredSchool.code,
+            });
           }
-        });
-        const activeChildren = guardian.students.filter((s) => s.student.status === "ACTIVE");
-        const alumniChildren = guardian.students.filter((s) => s.student.status === "ALUMNI");
+          guardian.students.forEach((st) => {
+            const sc = st.student.enrollments[0]?.school;
+            if (sc && !schoolsMap.has(sc.id)) {
+              schoolsMap.set(sc.id, { id: sc.id, name: sc.name, code: sc.code });
+            }
+          });
+        } else {
+          schoolsMap.set(adminSchool.id, { id: adminSchool.id, name: adminSchool.name, code: adminSchool.code });
+        }
+
+        const activeChildren = scopedStudents.filter((s) => s.student.status === "ACTIVE");
+        const alumniChildren = scopedStudents.filter((s) => s.student.status === "ALUMNI");
+        const rawPortalStatus = guardian.user?.status ?? "NONE";
+        const effectivePortalStatus =
+          !isSuperAdmin && rawPortalStatus === "ACTIVE" && branchStatus !== "ACTIVE"
+            ? "DISABLED"
+            : rawPortalStatus;
 
         return {
           id: guardian.id,
@@ -601,18 +619,20 @@ parentsRouter.get("/parents", requireAuth, requireRole("SCHOOL_ADMIN", "SUPER_AD
           nationalId: guardian.nationalId || null,
           dateOfBirth: guardian.dateOfBirth?.toISOString() ?? null,
           photoUrl: guardianPhotoPath(guardian.id, guardian.photoUrl, guardian.photoStorageKey),
-          portalStatus: guardian.user?.status ?? "NONE",
-          status: guardian.status,
+          portalStatus: effectivePortalStatus,
+          status: !isSuperAdmin && branchStatus !== "ACTIVE" ? branchStatus : guardian.status,
           globalStatus: guardian.status,
-          schoolStatus: guardian.schools[0]?.status ?? "ACTIVE",
+          schoolStatus: branchStatus,
           archivedAt: guardian.archivedAt?.toISOString() ?? null,
           archiveReason: guardian.archiveReason,
-          childrenCount: guardian.students.length,
+          childrenCount: scopedStudents.length,
           activeChildrenCount: activeChildren.length,
           alumniChildrenCount: alumniChildren.length,
           schools: Array.from(schoolsMap.values()),
-          children: guardian.students.map((link) => {
-            const enrollment = link.student.enrollments[0];
+          children: scopedStudents.map((link) => {
+            const enrollment = isSuperAdmin
+              ? link.student.enrollments[0]
+              : (link.student.enrollments.find((enr) => enr.schoolId === adminSchool.id) ?? link.student.enrollments[0]);
             return {
               id: link.student.id,
               permanentId: link.student.secondaryPermanentId ?? link.student.permanentId,
@@ -672,16 +692,22 @@ parentsRouter.get("/parents/:id", requireAuth, requireRole("SCHOOL_ADMIN", "SUPE
       },
     });
     if (!guardian) throw new HttpError(404, "Parent was not found.");
+    const branchLink = guardian.schools.find((gs) => gs.schoolId === adminSchool.id);
+    const branchStatus = branchLink?.status ?? "ACTIVE";
     const schoolsMap = new Map<string, { id: string; name: string; code: string }>();
-    guardian.schools.forEach((gs) => {
-      if (gs.school) schoolsMap.set(gs.school.id, { id: gs.school.id, name: gs.school.name, code: gs.school.code });
-    });
-    if (guardian.registeredSchool && !schoolsMap.has(guardian.registeredSchool.id)) {
-      schoolsMap.set(guardian.registeredSchool.id, {
-        id: guardian.registeredSchool.id,
-        name: guardian.registeredSchool.name,
-        code: guardian.registeredSchool.code,
+    if (isSuperAdmin) {
+      guardian.schools.forEach((gs) => {
+        if (gs.school) schoolsMap.set(gs.school.id, { id: gs.school.id, name: gs.school.name, code: gs.school.code });
       });
+      if (guardian.registeredSchool && !schoolsMap.has(guardian.registeredSchool.id)) {
+        schoolsMap.set(guardian.registeredSchool.id, {
+          id: guardian.registeredSchool.id,
+          name: guardian.registeredSchool.name,
+          code: guardian.registeredSchool.code,
+        });
+      }
+    } else {
+      schoolsMap.set(adminSchool.id, { id: adminSchool.id, name: adminSchool.name, code: adminSchool.code });
     }
     const allFees: Array<{
       id: string;
@@ -697,10 +723,18 @@ parentsRouter.get("/parents/:id", requireAuth, requireRole("SCHOOL_ADMIN", "SUPE
       school: string;
     }> = [];
 
-    const children = guardian.students
+    const scopedStudentLinks = isSuperAdmin
+      ? guardian.students
+      : guardian.students.filter((link) =>
+          link.student.enrollments.some((enr) => enr.schoolId === adminSchool.id),
+        );
+
+    const children = scopedStudentLinks
       .map((link) => {
-        const enrollment = link.student.enrollments[0];
-        if (enrollment?.school && !schoolsMap.has(enrollment.school.id)) {
+        const enrollment = isSuperAdmin
+          ? link.student.enrollments[0]
+          : link.student.enrollments.find((enr) => enr.schoolId === adminSchool.id);
+        if (isSuperAdmin && enrollment?.school && !schoolsMap.has(enrollment.school.id)) {
           schoolsMap.set(enrollment.school.id, { id: enrollment.school.id, name: enrollment.school.name, code: enrollment.school.code });
         }
         const invoiced = enrollment?.fees.reduce((sum, fee) => sum + fee.amount, 0) ?? 0;
@@ -746,10 +780,17 @@ parentsRouter.get("/parents/:id", requireAuth, requireRole("SCHOOL_ADMIN", "SUPE
           balance: Math.max(0, invoiced - paid),
         };
       });
+    const rawPortalStatus = guardian.user?.status ?? "NONE";
+    const effectivePortalStatus =
+      !isSuperAdmin && rawPortalStatus === "ACTIVE" && branchStatus !== "ACTIVE"
+        ? "DISABLED"
+        : rawPortalStatus;
     res.json({
       id: guardian.id,
       publicId: guardian.publicId,
-      status: guardian.status,
+      status: !isSuperAdmin && branchStatus !== "ACTIVE" ? branchStatus : guardian.status,
+      globalStatus: guardian.status,
+      schoolStatus: branchStatus,
       archivedAt: guardian.archivedAt?.toISOString() ?? null,
       archiveReason: guardian.archiveReason,
       firstName: guardian.firstName,
@@ -760,7 +801,7 @@ parentsRouter.get("/parents/:id", requireAuth, requireRole("SCHOOL_ADMIN", "SUPE
       dateOfBirth: guardian.dateOfBirth,
       nationalId: guardian.nationalId,
       photoUrl: guardianPhotoPath(guardian.id, guardian.photoUrl, guardian.photoStorageKey),
-      portalStatus: guardian.user?.status ?? "NONE",
+      portalStatus: effectivePortalStatus,
       createdAt: guardian.createdAt,
       childrenCount: children.length,
       activeChildrenCount: children.filter((c) => c.status === "ACTIVE").length,
@@ -1108,7 +1149,17 @@ parentsRouter.post("/parents/:id/toggle-status", requireAuth, requireRole("SCHOO
         organizationId: adminSchool.organizationId,
         ...(isSuperAdmin ? {} : parentVisibleAtSchool(adminSchool.id)),
       },
-      include: { user: true },
+      include: {
+        user: true,
+        schools: true,
+        students: {
+          include: {
+            student: {
+              include: { enrollments: { select: { schoolId: true, status: true } } },
+            },
+          },
+        },
+      },
     });
     if (!guardian) throw new HttpError(404, "Parent was not found.");
 
@@ -1116,13 +1167,62 @@ parentsRouter.post("/parents/:id/toggle-status", requireAuth, requireRole("SCHOO
       throw new HttpError(400, "This parent does not have a portal login account yet.");
     }
 
-    const newStatus = guardian.user.status === "ACTIVE" ? "DISABLED" : "ACTIVE";
-    await prisma.user.update({
-      where: { id: guardian.userId },
-      data: { status: newStatus },
+    if (isSuperAdmin) {
+      const newStatus = guardian.user.status === "ACTIVE" ? "DISABLED" : "ACTIVE";
+      await prisma.user.update({
+        where: { id: guardian.userId },
+        data: { status: newStatus },
+      });
+      res.json({ ok: true, status: newStatus });
+      return;
+    }
+
+    // Branch-scoped deactivation/reactivation: only affects adminSchool.id
+    const currentBranchLink = guardian.schools.find((gs) => gs.schoolId === adminSchool.id);
+    const currentBranchStatus = currentBranchLink?.status ?? "ACTIVE";
+    const nextBranchStatus = currentBranchStatus === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+
+    await prisma.guardianSchool.upsert({
+      where: { guardianId_schoolId: { guardianId: guardian.id, schoolId: adminSchool.id } },
+      update: { status: nextBranchStatus },
+      create: { guardianId: guardian.id, schoolId: adminSchool.id, status: nextBranchStatus },
     });
 
-    res.json({ ok: true, status: newStatus });
+    // Determine whether this parent is still active at any OTHER branch
+    const otherSchoolIds = new Set<string>();
+    guardian.schools.forEach((gs) => {
+      if (gs.schoolId !== adminSchool.id && gs.status === "ACTIVE") otherSchoolIds.add(gs.schoolId);
+    });
+    guardian.students.forEach((sg) => {
+      sg.student.enrollments.forEach((enr) => {
+        if (enr.schoolId !== adminSchool.id && enr.status === "ACTIVE") {
+          const link = guardian.schools.find((gs) => gs.schoolId === enr.schoolId);
+          if (!link || link.status === "ACTIVE") otherSchoolIds.add(enr.schoolId);
+        }
+      });
+    });
+
+    // Only disable the global User if NO other branch keeps this parent active
+    if (nextBranchStatus === "ACTIVE" && guardian.user.status !== "ACTIVE") {
+      await prisma.user.update({ where: { id: guardian.userId }, data: { status: "ACTIVE" } });
+    } else if (nextBranchStatus === "INACTIVE" && otherSchoolIds.size === 0) {
+      await prisma.user.update({ where: { id: guardian.userId }, data: { status: "DISABLED" } });
+    }
+
+    await writeAudit({
+      schoolId: adminSchool.id,
+      actorUserId: req.authUser!.id,
+      action: nextBranchStatus === "INACTIVE" ? "GUARDIAN_SCHOOL_DEACTIVATED" : "GUARDIAN_SCHOOL_REACTIVATED",
+      entityType: "Guardian",
+      entityId: guardian.id,
+      summary: `Set parent ${guardian.firstName} ${guardian.lastName} (${guardian.publicId}) status to ${nextBranchStatus} at ${adminSchool.name}. Other branches unaffected.`,
+    });
+
+    res.json({
+      ok: true,
+      status: nextBranchStatus === "ACTIVE" ? "ACTIVE" : "DISABLED",
+      schoolStatus: nextBranchStatus,
+    });
   } catch (error) {
     next(error);
   }
