@@ -182,27 +182,27 @@ export function SchoolSettingsPage() {
         ? "font-mono"
         : "font-sans";
 
-  // Color theme mapping — soft balanced blue palette
+  // Color theme mapping — vibrant balanced blue palette
   const colorTheme =
     organization.descriptionColor === "emerald"
       ? {
-        bannerBg: "from-emerald-50/90 via-white to-teal-50/80 border-emerald-200/80",
-        accentBadge: "bg-white/90 text-emerald-800 border-emerald-200/80",
+        bannerBg: "from-emerald-600 via-teal-600 to-cyan-600 border-emerald-500/30",
+        accentBadge: "bg-white/15 text-white border-white/25",
         cardBorder: "border-emerald-200/80 bg-emerald-50/30",
         textColor: "text-emerald-950",
         highlightBadge: "bg-emerald-100 text-emerald-800 border-emerald-200",
       }
       : organization.descriptionColor === "indigo"
         ? {
-          bannerBg: "from-indigo-50/90 via-white to-blue-50/80 border-indigo-200/80",
-          accentBadge: "bg-white/90 text-indigo-800 border-indigo-200/80",
+          bannerBg: "from-indigo-600 via-blue-700 to-sky-600 border-indigo-500/30",
+          accentBadge: "bg-white/15 text-white border-white/25",
           cardBorder: "border-indigo-200/80 bg-indigo-50/30",
           textColor: "text-indigo-950",
           highlightBadge: "bg-indigo-100 text-indigo-800 border-indigo-200",
         }
         : {
-          bannerBg: "from-blue-50/90 via-white to-sky-50/80 border-blue-200/80",
-          accentBadge: "bg-white/90 text-blue-800 border-blue-200/80",
+          bannerBg: "from-blue-600 via-blue-700 to-sky-600 border-blue-500/30",
+          accentBadge: "bg-white/15 text-white border-white/25",
           cardBorder: "border-blue-200/80 bg-blue-50/30",
           textColor: "text-blue-950",
           highlightBadge: "bg-blue-100 text-blue-800 border-blue-200",
@@ -224,64 +224,64 @@ export function SchoolSettingsPage() {
         </div>
       )}
 
-      {/* 1. BRANCH EXECUTIVE HERO BANNER — Soft Balanced Blue */}
-      <section className={`relative overflow-hidden rounded-3xl border bg-gradient-to-br ${colorTheme.bannerBg} p-6 sm:p-8 shadow-xs`}>
-        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-blue-200/30 blur-3xl" />
-        <div className="pointer-events-none absolute right-1/3 -bottom-20 h-56 w-56 rounded-full bg-sky-200/30 blur-3xl" />
+      {/* 1. BRANCH EXECUTIVE HERO BANNER — Vibrant Balanced Blue */}
+      <section className={`relative overflow-hidden rounded-3xl border bg-gradient-to-br ${colorTheme.bannerBg} p-6 sm:p-8 text-white shadow-lg shadow-blue-600/15`}>
+        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+        <div className="pointer-events-none absolute right-1/3 -bottom-20 h-56 w-56 rounded-full bg-sky-300/20 blur-3xl" />
 
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider shadow-2xs ${colorTheme.accentBadge}`}>
+              <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider backdrop-blur-xs ${colorTheme.accentBadge}`}>
                 <Building2 className="h-3.5 w-3.5" />
                 <span>{organization.name} · Branch Overview</span>
               </span>
               {school.publicId && (
-                <span className="font-mono text-xs font-bold text-blue-800 bg-white/90 px-2.5 py-0.5 rounded-full border border-blue-200/80 shadow-2xs">
+                <span className="font-mono text-xs font-bold text-white bg-white/15 px-2.5 py-0.5 rounded-full border border-white/25">
                   {school.publicId}
                 </span>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
               {school.name}
             </h1>
 
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Official campus of <strong className="text-slate-900">{organization.name}</strong>. Operating under the unified educational standards, ethical guidelines, and institutional policies of the central organization.
+            <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
+              Official campus of <strong className="text-white">{organization.name}</strong>. Operating under the unified educational standards, ethical guidelines, and institutional policies of the central organization.
             </p>
 
             {/* Quick Live Stats */}
             <div className="pt-2 flex flex-wrap gap-2 text-xs">
-              <div className="inline-flex items-center gap-2 rounded-xl bg-white/90 border border-blue-100 px-3 py-1.5 shadow-2xs">
-                <GraduationCap className="h-4 w-4 text-emerald-600" />
-                <span className="font-bold text-slate-900">{school.counts.students}</span>
-                <span className="text-slate-600">Enrolled Students</span>
+              <div className="inline-flex items-center gap-2 rounded-xl bg-white/15 border border-white/20 px-3 py-1.5 backdrop-blur-xs">
+                <GraduationCap className="h-4 w-4 text-emerald-200" />
+                <span className="font-bold text-white">{school.counts.students}</span>
+                <span className="text-blue-100">Enrolled Students</span>
               </div>
-              <div className="inline-flex items-center gap-2 rounded-xl bg-white/90 border border-blue-100 px-3 py-1.5 shadow-2xs">
-                <Users className="h-4 w-4 text-blue-600" />
-                <span className="font-bold text-slate-900">{school.counts.teachers}</span>
-                <span className="text-slate-600">Faculty Members</span>
+              <div className="inline-flex items-center gap-2 rounded-xl bg-white/15 border border-white/20 px-3 py-1.5 backdrop-blur-xs">
+                <Users className="h-4 w-4 text-blue-100" />
+                <span className="font-bold text-white">{school.counts.teachers}</span>
+                <span className="text-blue-100">Faculty Members</span>
               </div>
-              <div className="inline-flex items-center gap-2 rounded-xl bg-white/90 border border-blue-100 px-3 py-1.5 shadow-2xs">
-                <ShieldCheck className="h-4 w-4 text-amber-600" />
-                <span className="font-bold text-slate-900">{school.counts.staff}</span>
-                <span className="text-slate-600">Staff Members</span>
+              <div className="inline-flex items-center gap-2 rounded-xl bg-white/15 border border-white/20 px-3 py-1.5 backdrop-blur-xs">
+                <ShieldCheck className="h-4 w-4 text-amber-200" />
+                <span className="font-bold text-white">{school.counts.staff}</span>
+                <span className="text-blue-100">Staff Members</span>
               </div>
             </div>
           </div>
 
           {/* Operational Tenure Box */}
-          <div className="rounded-2xl border border-blue-200/80 bg-white/90 p-4 sm:p-5 shadow-2xs text-left lg:text-right shrink-0">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
+          <div className="rounded-2xl border border-white/25 bg-white/15 p-4 sm:p-5 backdrop-blur-xs text-left lg:text-right shrink-0">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-100 block mb-1">
               Campus Operating Tenure
             </span>
-            <div className="text-xl sm:text-2xl font-black text-slate-900 flex items-center lg:justify-end gap-2">
-              <Clock className="h-5 w-5 text-blue-600 shrink-0" />
+            <div className="text-xl sm:text-2xl font-black text-white flex items-center lg:justify-end gap-2">
+              <Clock className="h-5 w-5 text-emerald-200 shrink-0" />
               <span>{school.operatingTenure.label}</span>
             </div>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Established on <strong className="text-slate-800">{school.operatingTenure.establishedDateFormatted}</strong>
+            <p className="text-[11px] text-blue-100 mt-1">
+              Established on <strong className="text-white">{school.operatingTenure.establishedDateFormatted}</strong>
             </p>
           </div>
         </div>
