@@ -461,11 +461,11 @@ export async function syncSubjectTerms(params: {
   const targetSections = sectionId
     ? [{ id: sectionId }]
     : await prisma.sectionSubject
-        .findMany({
-          where: { section: { classGroupId }, subjectId },
-          select: { sectionId: true },
-        })
-        .then((rows) => rows.map((r) => ({ id: r.sectionId })));
+      .findMany({
+        where: { section: { classGroupId }, subjectId },
+        select: { sectionId: true },
+      })
+      .then((rows) => rows.map((r) => ({ id: r.sectionId })));
 
   for (const cs of targetSections) {
     await prisma.sectionSubject.upsert({
@@ -812,38 +812,38 @@ resultsRouter.get("/exams", requireAuth, requireRole("SCHOOL_ADMIN"), async (req
     res.json({
       schoolType: school.type,
       exams: exams.map((exam) => {
-      const counts = { draft: 0, submitted: 0, verified: 0, published: 0, rejected: 0 };
-      for (const subject of exam.subjects) {
-        for (const result of subject.results) {
-          if (result.state === "DRAFT") counts.draft += 1;
-          else if (result.state === "SUBMITTED") counts.submitted += 1;
-          else if (result.state === "VERIFIED") counts.verified += 1;
-          else if (result.state === "PUBLISHED") counts.published += 1;
-          else if (result.state === "REJECTED") counts.rejected += 1;
+        const counts = { draft: 0, submitted: 0, verified: 0, published: 0, rejected: 0 };
+        for (const subject of exam.subjects) {
+          for (const result of subject.results) {
+            if (result.state === "DRAFT") counts.draft += 1;
+            else if (result.state === "SUBMITTED") counts.submitted += 1;
+            else if (result.state === "VERIFIED") counts.verified += 1;
+            else if (result.state === "PUBLISHED") counts.published += 1;
+            else if (result.state === "REJECTED") counts.rejected += 1;
+          }
         }
-      }
-      return {
-        id: exam.id,
-        academicYearId: exam.academicYearId,
-        term: exam.term,
-        startDate: exam.examDate,
-        endDate: exam.endDate,
-        generalMax: exam.generalMax,
-        passMark: exam.subjects[0]?.minMarks ?? Math.round(exam.generalMax / 2),
-        classGroupIds: exam.classes.map((row) => row.classGroupId),
-        sectionIds: exam.sections.map((row) => row.sectionId),
-        classes: exam.classes.map((row) => ({ id: row.classGroupId, label: levelLabel(row.classGroup.level) })),
-        subjects: exam.subjects.map((row) => ({
-          id: row.id,
-          classGroupId: row.classGroupId,
-          subjectId: row.subjectId,
-          examDay: row.examDay,
-          status: row.status,
-          removedAt: row.removedAt,
-        })),
-        counts,
-      };
-    }),
+        return {
+          id: exam.id,
+          academicYearId: exam.academicYearId,
+          term: exam.term,
+          startDate: exam.examDate,
+          endDate: exam.endDate,
+          generalMax: exam.generalMax,
+          passMark: exam.subjects[0]?.minMarks ?? Math.round(exam.generalMax / 2),
+          classGroupIds: exam.classes.map((row) => row.classGroupId),
+          sectionIds: exam.sections.map((row) => row.sectionId),
+          classes: exam.classes.map((row) => ({ id: row.classGroupId, label: levelLabel(row.classGroup.level) })),
+          subjects: exam.subjects.map((row) => ({
+            id: row.id,
+            classGroupId: row.classGroupId,
+            subjectId: row.subjectId,
+            examDay: row.examDay,
+            status: row.status,
+            removedAt: row.removedAt,
+          })),
+          counts,
+        };
+      }),
     });
   } catch (error) {
     next(error);
@@ -1134,36 +1134,36 @@ resultsRouter.get("/exams/:id/review", requireAuth, requireRole("SCHOOL_ADMIN"),
               inTerm2,
               termsScope,
               rows: enrollments
-              .filter(
-                (enrollment) =>
-                  enrollment.classGroupId === row.classGroupId &&
-                  sectionSubjectSet.has(`${enrollment.sectionId}:${subject.subjectId}`)
-              )
-              .map((enrollment) => {
-                const result = subject.results.find((item) => item.enrollmentId === enrollment.id);
-                const state = result?.state ?? "WAITING";
-                const isReExam = Boolean(result?.comment?.startsWith("RE_EXAM"));
-                const origRaw = result?.comment?.startsWith("RE_EXAM:") ? result.comment.split(":")[1] : null;
-                const originalMarks = origRaw ? Number(origRaw) : null;
-                return {
-                  id: result?.id ?? null,
-                  enrollmentId: enrollment.id,
-                  student: `${enrollment.student.firstName} ${enrollment.student.fatherName}`,
-                  permanentId: enrollment.student.permanentId,
-                  section: enrollment.section.name,
-                  rollNumber: enrollment.rollNumber,
-                  marks: result?.marks ?? null,
-                  isAbsent: result?.isAbsent ?? false,
-                  comment: result?.comment ?? null,
-                  isReExam,
-                  originalMarks,
-                  state,
-                  rejectReason: result?.rejectReason ?? null,
-                  submittedAt: result?.submittedAt ?? null,
-                  publishedAt: result?.publishedAt ?? null,
-                  issue: markIssue(result, subject.minMarks, subject.maxMarks),
-                };
-              }),
+                .filter(
+                  (enrollment) =>
+                    enrollment.classGroupId === row.classGroupId &&
+                    sectionSubjectSet.has(`${enrollment.sectionId}:${subject.subjectId}`)
+                )
+                .map((enrollment) => {
+                  const result = subject.results.find((item) => item.enrollmentId === enrollment.id);
+                  const state = result?.state ?? "WAITING";
+                  const isReExam = Boolean(result?.comment?.startsWith("RE_EXAM"));
+                  const origRaw = result?.comment?.startsWith("RE_EXAM:") ? result.comment.split(":")[1] : null;
+                  const originalMarks = origRaw ? Number(origRaw) : null;
+                  return {
+                    id: result?.id ?? null,
+                    enrollmentId: enrollment.id,
+                    student: `${enrollment.student.firstName} ${enrollment.student.fatherName}`,
+                    permanentId: enrollment.student.permanentId,
+                    section: enrollment.section.name,
+                    rollNumber: enrollment.rollNumber,
+                    marks: result?.marks ?? null,
+                    isAbsent: result?.isAbsent ?? false,
+                    comment: result?.comment ?? null,
+                    isReExam,
+                    originalMarks,
+                    state,
+                    rejectReason: result?.rejectReason ?? null,
+                    submittedAt: result?.submittedAt ?? null,
+                    publishedAt: result?.publishedAt ?? null,
+                    issue: markIssue(result, subject.minMarks, subject.maxMarks),
+                  };
+                }),
             };
           }),
       })),
@@ -1447,8 +1447,9 @@ resultsRouter.post("/exams/:id/re-exam", requireAuth, requireRole("SCHOOL_ADMIN"
       where: { id: body.data.examSubjectId, examId: exam.id },
     });
     if (!examSubject) throw new HttpError(404, "Subject is not on this exam.");
-    if (body.data.marks > examSubject.maxMarks) {
-      throw new HttpError(400, `Marks cannot exceed ${examSubject.maxMarks}.`);
+    const maxAllowed = Math.min(100, examSubject.maxMarks);
+    if (body.data.marks < 0 || body.data.marks > maxAllowed) {
+      throw new HttpError(400, `Marks cannot exceed ${maxAllowed}.`);
     }
     const current = await prisma.subjectResult.findUnique({
       where: { enrollmentId_examSubjectId: { enrollmentId: body.data.enrollmentId, examSubjectId: examSubject.id } },
@@ -1775,6 +1776,9 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
           orderBy: { createdAt: "desc" },
           take: 1,
         },
+        externalExamRecords: {
+          orderBy: [{ examYear: "desc" }, { createdAt: "desc" }],
+        },
         guardians: {
           include: {
             guardian: {
@@ -1881,6 +1885,17 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
             nationalId: g.guardian.nationalId,
           })),
         },
+        externalAcademicRecords: (student.externalExamRecords ?? []).map((rec) => ({
+          id: rec.id,
+          originSchool: rec.originSchool ?? student.previousSchoolName ?? "Previous School",
+          gradeOrClass: rec.gradeOrClass ?? student.previousClass ?? "",
+          examYear: rec.examYear ?? student.leavingYear ?? "",
+          term: rec.term ?? "TERM_1",
+          subject: rec.subject,
+          marksObtained: rec.marksObtained,
+          maxMarks: rec.maxMarks ?? 100,
+          isVerified: rec.isVerified,
+        })),
       });
       return;
     }
@@ -1991,27 +2006,27 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
 
     const divisionName = isHighSchool ? "High School" : "Primary School";
     const divisionNameSomali = isHighSchool ? "Dugsiga Sare" : "Dugsiga Dhexe / Hoose";
-     const rawSchoolName = (alumniSchool?.name ?? enrollment?.school?.name ?? "").trim();
+    const rawSchoolName = (alumniSchool?.name ?? enrollment?.school?.name ?? "").trim();
     const branchInfo = formatApiBranch(rawSchoolName, institutionName);
     const branchName = branchInfo.branchName;
     const branchNameSomali = branchInfo.branchNameSomali;
 
     const alumniDetails = isAlumni
       ? {
-          graduatedAt: latestAlumniRecord?.createdAt ? latestAlumniRecord.createdAt.toISOString() : null,
-          graduationYear: alumniYearName ?? enrollment?.academicYear?.name ?? "",
-          institutionName,
-          divisionName,
-          divisionNameSomali,
-          branchName,
-          branchNameSomali,
-          schoolName: rawSchoolName,
-          schoolCode: alumniSchool?.code ?? enrollment?.school?.code ?? "",
-          fullGraduationTitle: `${institutionName} — ${divisionName} (${branchName})`,
-          fullGraduationTitleSomali: `${institutionName} — ${divisionNameSomali} (${branchNameSomali})`,
-          level: graduationLevel ? levelLabel(graduationLevel) : (isHighSchool ? "Form 4" : "Class 8"),
-          reason: latestAlumniRecord?.reason ?? (isHighSchool ? "Form 4 completion" : "Class 8 completion"),
-        }
+        graduatedAt: latestAlumniRecord?.createdAt ? latestAlumniRecord.createdAt.toISOString() : null,
+        graduationYear: alumniYearName ?? enrollment?.academicYear?.name ?? "",
+        institutionName,
+        divisionName,
+        divisionNameSomali,
+        branchName,
+        branchNameSomali,
+        schoolName: rawSchoolName,
+        schoolCode: alumniSchool?.code ?? enrollment?.school?.code ?? "",
+        fullGraduationTitle: `${institutionName} — ${divisionName} (${branchName})`,
+        fullGraduationTitleSomali: `${institutionName} — ${divisionNameSomali} (${branchNameSomali})`,
+        level: graduationLevel ? levelLabel(graduationLevel) : (isHighSchool ? "Form 4" : "Class 8"),
+        reason: latestAlumniRecord?.reason ?? (isHighSchool ? "Form 4 completion" : "Class 8 completion"),
+      }
       : null;
     const alumniMessage = isAlumni
       ? `Hambalyo! Waxaad si guul leh waxbarashadaada kaga dhammaysatay ${institutionName} — ${divisionNameSomali} (${branchNameSomali}). Waxaad hadda tahay Alumni (Qalin-jebiye) rasmi ah. Dhammaan diiwaannadaadii hore ee waxbarashada, buundooyinkaaga, imtixaanaadka iyo natiijooyinkaaga halkan ayey si ammaan ah kuugu xafidan yihiin.`
@@ -2058,11 +2073,11 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
         alumniMessage,
         transferDetails: latestTransfer
           ? {
-              destinationSchool: latestTransfer.destinationSchoolName ?? null,
-              certificateNumber: latestTransfer.certificateNumber,
-              transferredAt: latestTransfer.confirmedAt,
-              reason: latestTransfer.reason,
-            }
+            destinationSchool: latestTransfer.destinationSchoolName ?? null,
+            certificateNumber: latestTransfer.certificateNumber,
+            transferredAt: latestTransfer.confirmedAt,
+            reason: latestTransfer.reason,
+          }
           : null,
         rollNumber: enrollment.rollNumber,
         initials: `${student.firstName[0] ?? ""}${student.grandfatherName[0] ?? student.fatherName[0] ?? ""}`.toUpperCase(),
@@ -2101,6 +2116,17 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
         teachers,
       },
       terms,
+      externalAcademicRecords: (student.externalExamRecords ?? []).map((rec) => ({
+        id: rec.id,
+        originSchool: rec.originSchool ?? student.previousSchoolName ?? "Previous School",
+        gradeOrClass: rec.gradeOrClass ?? student.previousClass ?? "",
+        examYear: rec.examYear ?? student.leavingYear ?? "",
+        term: rec.term ?? "TERM_1",
+        subject: rec.subject,
+        marksObtained: rec.marksObtained,
+        maxMarks: rec.maxMarks ?? 100,
+        isVerified: rec.isVerified,
+      })),
       currentBranchContact: contactEnrollment ? serializeBranchContact(contactEnrollment.school) : null,
       yearAverage: overall?.average ?? null,
       yearStatus: overall?.status ?? "unavailable",
@@ -2421,8 +2447,9 @@ resultsRouter.put("/my-marks", requireAuth, requireRole("TEACHER"), async (req, 
       if (!enrollment) continue;
       const editable = current.state === "DRAFT" || (current.state === "REJECTED" && current.editAllowed);
       if (!editable) continue;
-      if (!row.isAbsent && row.marks !== null && (row.marks < 0 || row.marks > examSubject.maxMarks)) {
-        throw new HttpError(400, `Marks must be from 0 to ${examSubject.maxMarks}.`);
+      const maxAllowed = Math.min(100, examSubject.maxMarks);
+      if (!row.isAbsent && row.marks !== null && (row.marks < 0 || row.marks > maxAllowed)) {
+        throw new HttpError(400, `Marks must be from 0 to ${maxAllowed}.`);
       }
       await prisma.subjectResult.update({
         where: { id: current.id },

@@ -50,6 +50,7 @@ const studentSchema = z.object({
   sectionId: z.string().min(1),
   guardian: guardianInput.optional().nullable(),
   previousSchoolId: z.string().trim().optional().or(z.literal("")),
+  previousSchoolName: z.string().trim().max(120).optional().or(z.literal("")),
   previousClass: z.string().trim().max(40).optional().or(z.literal("")),
   leavingYear: z.string().trim().max(20).optional().or(z.literal("")),
   transferCertificateNo: z.string().trim().max(40).optional().or(z.literal("")),
@@ -425,7 +426,8 @@ studentsRouter.get("/students/export", async (req, res, next) => {
         parentName: guardian ? `${guardian.firstName} ${guardian.lastName}` : "",
         parentPhone: guardian?.phone ?? "",
         parentEmail: guardian?.email ?? "",
-        previousSchool: student.previousSchool?.name ?? "",
+        previousSchool: student.previousSchool?.name ?? student.previousSchoolName ?? "",
+        previousSchoolName: student.previousSchoolName ?? null,
         previousClass: student.previousClass ?? "",
         leavingYear: student.leavingYear ?? "",
         transferCertificate: student.transferCertificateNo ?? "",
@@ -570,6 +572,11 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
         previousSchool: { select: { id: true, name: true, code: true } },
         alumniRecords: { orderBy: { createdAt: "desc" } },
         externalExamRecords: {
+          include: {
+            revisions: {
+              orderBy: { createdAt: "desc" },
+            },
+          },
           orderBy: { createdAt: "desc" },
         },
         enrollments: {
@@ -660,7 +667,9 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
       where: { studentId: student.id, status: "ACTIVE", schoolId: { not: school.id } },
       select: { id: true, school: { select: { id: true, name: true } } },
     });
-    const withMarks = student.enrollments.find((item) => published.some((mark) => mark.enrollmentId === item.id && !mark.isAbsent && mark.marks != null));
+    const withMarks =
+      student.enrollments.find((item) => item.schoolId === school.id && published.some((mark) => mark.enrollmentId === item.id && !mark.isAbsent && mark.marks != null)) ??
+      student.enrollments.find((item) => published.some((mark) => mark.enrollmentId === item.id && !mark.isAbsent && mark.marks != null));
     const scored = (active && published.some((mark) => mark.enrollmentId === active.id && !mark.isAbsent && mark.marks != null)) ? active : (withMarks ?? active);
     const names = new Map<string, string>();
     for (const enrollment of student.enrollments) {
@@ -731,6 +740,7 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
     });
 
     const mappedEnrollments = [...student.enrollments]
+      .filter((enrollment) => enrollment.schoolId === school.id || enrollment.status !== "TRANSFERRED")
       .sort((left, right) => {
         if (left.status === "ACTIVE" && right.status !== "ACTIVE") return -1;
         if (right.status === "ACTIVE" && left.status !== "ACTIVE") return 1;
@@ -803,6 +813,7 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
       phone: student.phone,
       nationalId: student.nationalId,
       previousSchool: student.previousSchool,
+      previousSchoolName: student.previousSchoolName ?? null,
       previousClass: student.previousClass,
       leavingYear: student.leavingYear,
       transferCertificateNo: student.transferCertificateNo,
@@ -888,16 +899,33 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
       enrollments: mappedEnrollments,
       externalExamRecords: (student.externalExamRecords ?? []).map((row) => ({
         id: row.id,
+        schoolId: row.schoolId ?? null,
+        academicYearId: row.academicYearId ?? null,
+        term: row.term ?? "TERM_1",
         subject: row.subject,
+        originalMarks: row.originalMarks ?? row.marksObtained,
         marksObtained: row.marksObtained,
-        maxMarks: row.maxMarks,
+        maxMarks: row.maxMarks ?? 100,
         gradeOrClass: row.gradeOrClass,
         examYear: row.examYear,
         originSchool: row.originSchool,
+        source: row.source ?? "MANUAL",
         isVerified: row.isVerified,
         verifiedAt: row.verifiedAt,
+        createdByUserId: row.createdByUserId ?? null,
+        updatedByUserId: row.updatedByUserId ?? null,
         notes: row.notes,
         createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        revisions: (row.revisions ?? []).map((rev) => ({
+          id: rev.id,
+          previousMarks: rev.previousMarks,
+          newMarks: rev.newMarks,
+          reason: rev.reason,
+          editedByUserId: rev.editedByUserId,
+          editedByName: rev.editedByName,
+          createdAt: rev.createdAt,
+        })),
       })),
     });
   } catch (error) {
@@ -1229,6 +1257,7 @@ const studentUpdateSchema = z.object({
   leavingYear: z.string().trim().max(20).optional().or(z.literal("")),
   transferCertificateNo: z.string().trim().max(40).optional().or(z.literal("")),
   previousSchoolId: z.string().trim().optional().or(z.literal("")),
+  previousSchoolName: z.string().trim().max(120).optional().or(z.literal("")),
   email: z.string().trim().email().optional().or(z.literal("")),
 });
 
@@ -1279,6 +1308,7 @@ studentsRouter.patch("/students/:id", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN")
         leavingYear: body.data.leavingYear || null,
         transferCertificateNo: body.data.transferCertificateNo || null,
         previousSchoolId,
+        previousSchoolName: previousSchoolId ? null : (body.data.previousSchoolName?.trim() || null),
       },
     });
     if (body.data.email) {
@@ -1425,9 +1455,10 @@ studentsRouter.post("/students", requireRole("SCHOOL_ADMIN"), async (req, res, n
           phone: body.data.phone || null,
           nationalId: studentNira,
           previousSchoolId,
-          previousClass: previousSchoolId ? body.data.previousClass || null : null,
-          leavingYear: previousSchoolId ? body.data.leavingYear || null : null,
-          transferCertificateNo: previousSchoolId ? body.data.transferCertificateNo || null : null,
+          previousSchoolName: previousSchoolId ? null : (body.data.previousSchoolName?.trim() || null),
+          previousClass: (previousSchoolId || body.data.previousSchoolName) ? body.data.previousClass || null : null,
+          leavingYear: (previousSchoolId || body.data.previousSchoolName) ? body.data.leavingYear || null : null,
+          transferCertificateNo: (previousSchoolId || body.data.previousSchoolName) ? body.data.transferCertificateNo || null : null,
           staffNotes: body.data.notes || null,
         },
       });
@@ -1517,42 +1548,99 @@ async function resolveGuardian(
 
 const externalMarkInputSchema = z.object({
   enrollmentId: z.string().optional(),
-  originSchool: z.string().trim().max(100).optional(),
-  subject: z.string().trim().min(1).max(100),
+  academicYearId: z.string().optional(),
+  term: z.enum(["TERM_1", "TERM_2"]).default("TERM_1"),
+  originSchool: z.string().trim().min(1, "Previous school name is required.").max(120),
+  subject: z.string().trim().min(1, "Subject name is required.").max(100),
   marksObtained: z.number().min(0).max(1000),
   maxMarks: z.number().min(1).max(1000).default(100),
-  gradeOrClass: z.string().trim().max(20).optional(),
-  examYear: z.string().trim().max(20).optional(),
+  gradeOrClass: z.string().trim().max(40).optional(),
+  examYear: z.string().trim().max(30).optional(),
   isVerified: z.boolean().default(false),
   notes: z.string().trim().max(500).optional(),
 });
 
+const externalMarkImportSchema = z.object({
+  academicYearId: z.string().optional(),
+  term: z.enum(["TERM_1", "TERM_2"]).default("TERM_1"),
+  originSchool: z.string().trim().min(1, "Previous school name is required.").max(120),
+  gradeOrClass: z.string().trim().max(40).optional(),
+  examYear: z.string().trim().max(30).optional(),
+  isVerified: z.boolean().default(false),
+  rows: z.array(z.object({
+    subject: z.string().trim().min(1).max(100),
+    marksObtained: z.number().min(0).max(1000),
+    maxMarks: z.number().min(1).max(1000).default(100),
+    notes: z.string().trim().max(500).optional(),
+  })).min(1).max(40),
+});
+
+const externalMarkEditSchema = z.object({
+  marksObtained: z.number().min(0).max(1000),
+  maxMarks: z.number().min(1).max(1000).optional(),
+  reason: z.string().trim().min(3, "A clear reason is required to edit an external mark.").max(500),
+  notes: z.string().trim().max(500).optional(),
+});
+
+async function findAuthorizedStudentForExternalRecord(studentId: string, schoolId: string, organizationId: string) {
+  return prisma.student.findFirst({
+    where: {
+      id: studentId,
+      organizationId,
+      OR: [
+        { enrollments: { some: { schoolId } } },
+        { alumniRecords: { some: { schoolId } } },
+      ],
+    },
+  });
+}
+
 studentsRouter.post("/students/:id/external-marks", requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
   try {
     const school = await schoolOfAdmin(req.authUser!.id);
-    const student = await prisma.student.findFirst({
-      where: { id: String(req.params.id), organizationId: school.organizationId },
-    });
-    if (!student) throw new HttpError(404, "Student was not found.");
+    const student = await findAuthorizedStudentForExternalRecord(String(req.params.id), school.id, school.organizationId);
+    if (!student) throw new HttpError(404, "Student was not found in your authorized school.");
 
     const body = externalMarkInputSchema.safeParse(req.body ?? {});
     if (!body.success) {
       throw new HttpError(400, body.error.issues[0]?.message || "Invalid examination mark details.");
     }
+    if (body.data.marksObtained > body.data.maxMarks) {
+      throw new HttpError(400, `Marks (${body.data.marksObtained}) cannot exceed maximum marks (${body.data.maxMarks}).`);
+    }
+
+    const existingDup = await prisma.externalExamRecord.findFirst({
+      where: {
+        studentId: student.id,
+        term: body.data.term,
+        subject: { equals: body.data.subject.trim(), mode: "insensitive" },
+        ...(body.data.examYear ? { examYear: body.data.examYear } : {}),
+      },
+    });
+    if (existingDup) {
+      throw new HttpError(409, `Subject "${body.data.subject}" already exists in this student's external ${body.data.term} record.`);
+    }
 
     const created = await prisma.externalExamRecord.create({
       data: {
         studentId: student.id,
+        schoolId: school.id,
         enrollmentId: body.data.enrollmentId || null,
-        originSchool: body.data.originSchool || null,
-        subject: body.data.subject,
+        academicYearId: body.data.academicYearId || null,
+        term: body.data.term,
+        originSchool: body.data.originSchool.trim(),
+        subject: body.data.subject.trim(),
+        originalMarks: body.data.marksObtained,
         marksObtained: body.data.marksObtained,
         maxMarks: body.data.maxMarks,
         gradeOrClass: body.data.gradeOrClass || null,
         examYear: body.data.examYear || null,
+        source: "MANUAL",
         isVerified: Boolean(body.data.isVerified),
         verifiedByUserId: body.data.isVerified ? req.authUser!.id : null,
         verifiedAt: body.data.isVerified ? new Date() : null,
+        createdByUserId: req.authUser!.id,
+        updatedByUserId: req.authUser!.id,
         notes: body.data.notes || null,
       },
     });
@@ -1563,7 +1651,7 @@ studentsRouter.post("/students/:id/external-marks", requireRole("SCHOOL_ADMIN"),
       action: "EXTERNAL_EXAM_MARK_RECORDED",
       entityType: "ExternalExamRecord",
       entityId: created.id,
-      summary: `Recorded external exam mark for ${student.permanentId}: ${created.subject} (${created.marksObtained}/${created.maxMarks}) - ${created.isVerified ? "VERIFIED" : "UNVERIFIED"}.`,
+      summary: `Recorded student-specific external ${created.term} mark for ${student.permanentId} from ${created.originSchool}: ${created.subject} (${created.marksObtained}/${created.maxMarks}) via MANUAL.`,
     });
 
     res.status(201).json(created);
@@ -1572,17 +1660,168 @@ studentsRouter.post("/students/:id/external-marks", requireRole("SCHOOL_ADMIN"),
   }
 });
 
+studentsRouter.post("/students/:id/external-marks/import", requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+  try {
+    const school = await schoolOfAdmin(req.authUser!.id);
+    const student = await findAuthorizedStudentForExternalRecord(String(req.params.id), school.id, school.organizationId);
+    if (!student) throw new HttpError(404, "Student was not found in your authorized school.");
+
+    const body = externalMarkImportSchema.safeParse(req.body ?? {});
+    if (!body.success) {
+      throw new HttpError(400, body.error.issues[0]?.message || "Invalid Excel import payload.");
+    }
+
+    const seenInFile = new Set<string>();
+    for (let i = 0; i < body.data.rows.length; i += 1) {
+      const row = body.data.rows[i];
+      const key = row.subject.trim().toLowerCase();
+      if (seenInFile.has(key)) {
+        throw new HttpError(400, `Duplicate subject "${row.subject}" found in uploaded file (row ${i + 1}).`);
+      }
+      seenInFile.add(key);
+      if (row.marksObtained > row.maxMarks) {
+        throw new HttpError(400, `Row ${i + 1} (${row.subject}): marks (${row.marksObtained}) exceed maximum marks (${row.maxMarks}).`);
+      }
+    }
+
+    const existingRecords = await prisma.externalExamRecord.findMany({
+      where: {
+        studentId: student.id,
+        term: body.data.term,
+        ...(body.data.examYear ? { examYear: body.data.examYear } : {}),
+      },
+      select: { subject: true },
+    });
+    const existingSet = new Set(existingRecords.map((r) => r.subject.trim().toLowerCase()));
+    for (const row of body.data.rows) {
+      if (existingSet.has(row.subject.trim().toLowerCase())) {
+        throw new HttpError(409, `Duplicate import blocked: "${row.subject}" already exists in this student's external ${body.data.term} record.`);
+      }
+    }
+
+    const now = new Date();
+    const createdRows = await prisma.$transaction(
+      body.data.rows.map((row) =>
+        prisma.externalExamRecord.create({
+          data: {
+            studentId: student.id,
+            schoolId: school.id,
+            academicYearId: body.data.academicYearId || null,
+            term: body.data.term,
+            originSchool: body.data.originSchool.trim(),
+            subject: row.subject.trim(),
+            originalMarks: row.marksObtained,
+            marksObtained: row.marksObtained,
+            maxMarks: row.maxMarks,
+            gradeOrClass: body.data.gradeOrClass || null,
+            examYear: body.data.examYear || null,
+            source: "EXCEL_IMPORT",
+            isVerified: Boolean(body.data.isVerified),
+            verifiedByUserId: body.data.isVerified ? req.authUser!.id : null,
+            verifiedAt: body.data.isVerified ? now : null,
+            createdByUserId: req.authUser!.id,
+            updatedByUserId: req.authUser!.id,
+            notes: row.notes || null,
+          },
+        }),
+      ),
+    );
+
+    await writeAudit({
+      schoolId: school.id,
+      actorUserId: req.authUser!.id,
+      action: "EXTERNAL_EXAM_MARKS_IMPORTED",
+      entityType: "Student",
+      entityId: student.id,
+      summary: `Imported ${createdRows.length} external ${body.data.term} subject mark(s) for ${student.permanentId} from ${body.data.originSchool} via EXCEL_IMPORT.`,
+    });
+
+    res.status(201).json({ ok: true, count: createdRows.length, records: createdRows });
+  } catch (error) {
+    next(error);
+  }
+});
+
+studentsRouter.patch("/students/:id/external-marks/:markId", requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+  try {
+    const school = await schoolOfAdmin(req.authUser!.id);
+    const student = await findAuthorizedStudentForExternalRecord(String(req.params.id), school.id, school.organizationId);
+    if (!student) throw new HttpError(404, "Student was not found in your authorized school.");
+
+    const body = externalMarkEditSchema.safeParse(req.body ?? {});
+    if (!body.success) {
+      throw new HttpError(400, body.error.issues[0]?.message || "Valid marks and edit reason are required.");
+    }
+
+    const record = await prisma.externalExamRecord.findFirst({
+      where: {
+        id: String(req.params.markId),
+        studentId: student.id,
+        OR: [{ schoolId: school.id }, { schoolId: null }],
+      },
+    });
+    if (!record) throw new HttpError(404, "External examination record not found.");
+
+    const nextMax = body.data.maxMarks ?? record.maxMarks ?? 100;
+    if (body.data.marksObtained > nextMax) {
+      throw new HttpError(400, `Marks (${body.data.marksObtained}) cannot exceed maximum marks (${nextMax}).`);
+    }
+
+    const editorName = `${req.authUser!.firstName} ${req.authUser!.lastName}`.trim();
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.externalExamRevision.create({
+        data: {
+          recordId: record.id,
+          previousMarks: record.marksObtained,
+          newMarks: body.data.marksObtained,
+          reason: body.data.reason,
+          editedByUserId: req.authUser!.id,
+          editedByName: editorName || req.authUser!.email,
+        },
+      });
+
+      return tx.externalExamRecord.update({
+        where: { id: record.id },
+        data: {
+          originalMarks: record.originalMarks ?? record.marksObtained,
+          marksObtained: body.data.marksObtained,
+          maxMarks: nextMax,
+          updatedByUserId: req.authUser!.id,
+          ...(body.data.notes !== undefined ? { notes: body.data.notes || null } : {}),
+        },
+        include: { revisions: { orderBy: { createdAt: "desc" } } },
+      });
+    });
+
+    await writeAudit({
+      schoolId: school.id,
+      actorUserId: req.authUser!.id,
+      action: "EXTERNAL_EXAM_MARK_EDITED",
+      entityType: "ExternalExamRecord",
+      entityId: updated.id,
+      summary: `Edited external mark for ${student.permanentId} (${updated.subject}): ${record.marksObtained} -> ${updated.marksObtained}/${nextMax}. Reason: ${body.data.reason}`,
+    });
+
+    res.json(updated);
+  } catch (error) {
+    next(error);
+  }
+});
+
 studentsRouter.patch("/students/:id/external-marks/:markId/verify", requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
   try {
     const school = await schoolOfAdmin(req.authUser!.id);
+    const student = await findAuthorizedStudentForExternalRecord(String(req.params.id), school.id, school.organizationId);
+    if (!student) throw new HttpError(404, "Student was not found in your authorized school.");
+
     const body = z.object({ isVerified: z.boolean().default(true) }).safeParse(req.body ?? {});
     const isVerified = body.success ? body.data.isVerified : true;
 
     const record = await prisma.externalExamRecord.findFirst({
       where: {
         id: String(req.params.markId),
-        studentId: String(req.params.id),
-        student: { organizationId: school.organizationId },
+        studentId: student.id,
+        OR: [{ schoolId: school.id }, { schoolId: null }],
       },
     });
     if (!record) throw new HttpError(404, "External examination record not found.");
@@ -1593,6 +1832,7 @@ studentsRouter.patch("/students/:id/external-marks/:markId/verify", requireRole(
         isVerified,
         verifiedByUserId: isVerified ? req.authUser!.id : null,
         verifiedAt: isVerified ? new Date() : null,
+        updatedByUserId: req.authUser!.id,
       },
     });
 

@@ -527,7 +527,7 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
 
       // Preserve & carry over previous term marks for mid-year transfers within the same academic year
       const sourceResults = await tx.subjectResult.findMany({
-        where: { enrollmentId: source.id, state: "PUBLISHED" },
+        where: { enrollmentId: source.id, state: { in: ["PUBLISHED", "VERIFIED"] } },
         include: {
           examSubject: {
             include: {
@@ -538,13 +538,60 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
       });
 
       if (sourceResults.length > 0) {
+        const existingSectionSubjects = await tx.sectionSubject.findMany({
+          where: { sectionId: section.id },
+          include: { subject: true },
+        });
+        const destHasCurriculum = existingSectionSubjects.length > 0;
+        const sourceSchoolInfo = await tx.school.findUnique({
+          where: { id: source.schoolId },
+          select: { name: true },
+        });
+
         for (const sr of sourceResults) {
           const sourceSubjectId = sr.examSubject.subjectId;
           const sourceSubject = await tx.subject.findUnique({ where: { id: sourceSubjectId } });
           if (!sourceSubject) continue;
 
-          // Find or match subject in destination school by code or name
-          let destSubject = await tx.subject.findFirst({
+          // First try matching an existing subject already assigned to the destination section
+          const matchedSectionSubject = existingSectionSubjects.find(
+            (ss) =>
+              ss.subject.code.toLowerCase() === sourceSubject.code.toLowerCase() ||
+              ss.subject.name.trim().toLowerCase() === sourceSubject.name.trim().toLowerCase()
+          );
+
+          // If destination section already has its own curriculum and does NOT have this subject,
+          // preserve the mark in student-specific ExternalExamRecord instead of altering School B's section subjects
+          if (destHasCurriculum && !matchedSectionSubject) {
+            if (!sr.isAbsent && sr.marks !== null) {
+              await tx.externalExamRecord.create({
+                data: {
+                  studentId: request.studentId,
+                  enrollmentId: enrollment.id,
+                  schoolId: school.id,
+                  academicYearId: targetYearId,
+                  term: sr.examSubject.exam.term,
+                  subject: sourceSubject.name,
+                  marksObtained: sr.marks,
+                  originalMarks: sr.marks,
+                  maxMarks: sr.examSubject.maxMarks || 100,
+                  gradeOrClass: levelLabel(source.classGroup.level),
+                  examYear: source.academicYear.name,
+                  originSchool: sourceSchoolInfo?.name || "Previous Branch",
+                  source: "TRANSFER_RECORD",
+                  isVerified: true,
+                  verifiedAt: new Date(),
+                  verifiedByUserId: req.authUser!.id,
+                  createdByUserId: req.authUser!.id,
+                  notes: `Carried over from internal branch transfer (${source.academicYear.name} - ${sr.examSubject.exam.term})`,
+                },
+              });
+            }
+            continue;
+          }
+
+          // Otherwise match or create subject when destination section matches or has no subjects yet
+          let destSubject = matchedSectionSubject?.subject ?? (await tx.subject.findFirst({
             where: {
               schoolId: school.id,
               OR: [
@@ -552,7 +599,7 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
                 { name: { equals: sourceSubject.name, mode: "insensitive" } },
               ],
             },
-          });
+          }));
           if (!destSubject) {
             destSubject = await tx.subject.create({
               data: {
@@ -564,21 +611,23 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
             });
           }
 
-          await tx.sectionSubject.upsert({
-            where: {
-              sectionId_subjectId: {
+          if (!matchedSectionSubject) {
+            await tx.sectionSubject.upsert({
+              where: {
+                sectionId_subjectId: {
+                  sectionId: section.id,
+                  subjectId: destSubject.id,
+                },
+              },
+              update: {},
+              create: {
                 sectionId: section.id,
                 subjectId: destSubject.id,
+                maxMarks: Math.min(100, sr.examSubject.maxMarks || 100),
+                termsScope: sr.examSubject.exam.term === "TERM_1" ? "TERM_1_ONLY" : sr.examSubject.exam.term === "TERM_2" ? "TERM_2_ONLY" : "BOTH_TERMS",
               },
-            },
-            update: {},
-            create: {
-              sectionId: section.id,
-              subjectId: destSubject.id,
-              maxMarks: sr.examSubject.maxMarks || 100,
-              termsScope: sr.examSubject.exam.term === "TERM_1" ? "TERM_1_ONLY" : sr.examSubject.exam.term === "TERM_2" ? "TERM_2_ONLY" : "BOTH_TERMS",
-            },
-          });
+            });
+          }
 
           // Find or create destination Exam for this term (e.g. TERM_1)
           let destExam = await tx.exam.findUnique({
@@ -595,7 +644,7 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
                 schoolId: school.id,
                 academicYearId: targetYearId,
                 term: sr.examSubject.exam.term,
-                generalMax: sr.examSubject.exam.generalMax || 100,
+                generalMax: Math.min(100, sr.examSubject.exam.generalMax || 100),
                 examDate: sr.examSubject.exam.examDate,
                 endDate: sr.examSubject.exam.endDate,
               },
@@ -615,6 +664,7 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
           });
 
           // Ensure ExamSubject exists
+          const effectiveSectionMax = Math.min(100, matchedSectionSubject?.maxMarks ?? sr.examSubject.maxMarks ?? 100);
           let destExamSubject = await tx.examSubject.findUnique({
             where: {
               examId_classGroupId_subjectId: {
@@ -630,12 +680,18 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
                 examId: destExam.id,
                 classGroupId: section.classGroupId,
                 subjectId: destSubject.id,
-                maxMarks: sr.examSubject.maxMarks || 100,
-                minMarks: sr.examSubject.minMarks || 50,
+                maxMarks: effectiveSectionMax,
+                minMarks: Math.round(effectiveSectionMax / 2),
                 status: "ACTIVE",
               },
             });
           }
+
+          // Scale/cap carried mark if destination section has a different maxMarks
+          const carriedMarks =
+            !sr.isAbsent && sr.marks !== null
+              ? Math.min(destExamSubject.maxMarks, sr.marks)
+              : null;
 
           // Upsert carried-over Term 1 marks as PUBLISHED so student doesn't need re-examination
           await tx.subjectResult.upsert({
@@ -646,7 +702,7 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
               },
             },
             update: {
-              marks: sr.marks,
+              marks: carriedMarks,
               isAbsent: sr.isAbsent,
               state: "PUBLISHED",
               comment: `Carried over from transfer (${source.academicYear.name} - ${sr.examSubject.exam.term})`,
@@ -656,7 +712,7 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
             create: {
               enrollmentId: enrollment.id,
               examSubjectId: destExamSubject.id,
-              marks: sr.marks,
+              marks: carriedMarks,
               isAbsent: sr.isAbsent,
               state: "PUBLISHED",
               comment: `Carried over from transfer (${source.academicYear.name} - ${sr.examSubject.exam.term})`,

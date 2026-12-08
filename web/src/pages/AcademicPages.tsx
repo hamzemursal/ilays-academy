@@ -1763,24 +1763,43 @@ export function SectionPage() {
     setIsEditingMatrix(true);
   }
 
-  function handleMatrixCellChange(enrollmentId: string, subjectId: string, rawVal: string) {
-    setMatrixValues((prev) => {
-      const studentMap = { ...(prev[enrollmentId] || {}) };
-      if (rawVal.trim() === "") {
-        studentMap[subjectId] = { marks: null, isAbsent: false };
-      } else {
-        const parsed = parseFloat(rawVal);
-        studentMap[subjectId] = { marks: isNaN(parsed) ? null : Math.max(0, parsed), isAbsent: false };
-      }
-      return {
+  function handleMatrixCellChange(enrollmentId: string, subjectId: string, rawVal: string, maxMarks = 100, subjectName = "subject") {
+    const cap = Math.min(100, Math.max(1, maxMarks || 100));
+    if (rawVal.trim() === "") {
+      setMatrixError("");
+      setMatrixValues((prev) => ({
         ...prev,
-        [enrollmentId]: studentMap,
-      };
-    });
+        [enrollmentId]: { ...(prev[enrollmentId] || {}), [subjectId]: { marks: null, isAbsent: false } },
+      }));
+      return;
+    }
+    const parsed = parseFloat(rawVal);
+    if (isNaN(parsed) || parsed < 0 || parsed > cap) {
+      setMatrixError(`Marks for ${subjectName} must be between 0 and ${cap}.`);
+      return;
+    }
+    setMatrixError("");
+    setMatrixValues((prev) => ({
+      ...prev,
+      [enrollmentId]: { ...(prev[enrollmentId] || {}), [subjectId]: { marks: parsed, isAbsent: false } },
+    }));
   }
 
   async function handleSaveMatrix() {
     if (!data || !sectionId) return;
+    const maxBySubId = new Map(matrixSubjects.map((s) => [s.id, { max: Math.min(100, Math.max(1, s.maxMarks || 100)), name: s.name }]));
+    for (const subMap of Object.values(matrixValues)) {
+      for (const [subjectId, val] of Object.entries(subMap)) {
+        if (!val.isAbsent && val.marks !== null) {
+          const info = maxBySubId.get(subjectId);
+          const cap = info?.max ?? 100;
+          if (val.marks < 0 || val.marks > cap) {
+            setMatrixError(`Marks for ${info?.name ?? "subject"} must be between 0 and ${cap}.`);
+            return;
+          }
+        }
+      }
+    }
     setMatrixSaving(true);
     setMatrixError("");
     setMatrixSuccess("");
@@ -1835,11 +1854,22 @@ export function SectionPage() {
 
   async function handleSaveMarks() {
     if (!editingMarksStudent) return;
+    const termObj = editingTerm === "TERM_1" ? editingMarksStudent.term1 : editingMarksStudent.term2;
+    for (const s of termObj.subjects) {
+      if (!s.subjectId) continue;
+      const val = editValues[s.subjectId];
+      const isAbsent = Boolean(val?.isAbsent);
+      const m = isAbsent ? null : (val?.marks !== undefined ? val.marks : s.marks);
+      const cap = Math.min(100, Math.max(1, s.maxMarks || 100));
+      if (!isAbsent && m !== null && (m < 0 || m > cap)) {
+        setMarksError(`Marks for ${s.name} must be between 0 and ${cap}.`);
+        return;
+      }
+    }
     setSavingMarks(true);
     setMarksError("");
     setMarksSuccess("");
     try {
-      const termObj = editingTerm === "TERM_1" ? editingMarksStudent.term1 : editingMarksStudent.term2;
       const rows = termObj.subjects
         .filter((s) => s.subjectId)
         .map((s) => {
@@ -3324,11 +3354,11 @@ export function SectionPage() {
                                   <input
                                     type="number"
                                     min="0"
-                                    max={sub.maxMarks}
+                                    max={Math.min(100, sub.maxMarks || 100)}
                                     step="0.5"
                                     value={markVal !== null && markVal !== undefined ? markVal : ""}
                                     placeholder="—"
-                                    onChange={(e) => handleMatrixCellChange(res.enrollmentId, sub.id, e.target.value)}
+                                    onChange={(e) => handleMatrixCellChange(res.enrollmentId, sub.id, e.target.value, sub.maxMarks, sub.name)}
                                     className="w-16 sm:w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-center font-bold text-slate-900 shadow-2xs focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-xs sm:text-sm"
                                   />
                                 </td>
@@ -3897,11 +3927,17 @@ export function SectionPage() {
                               <input
                                 type="number"
                                 min="0"
-                                max={sub.maxMarks}
+                                max={Math.min(100, sub.maxMarks || 100)}
                                 disabled={isAbsent}
                                 value={isAbsent ? "" : currentMarks ?? ""}
                                 onChange={(e) => {
+                                  const cap = Math.min(100, Math.max(1, sub.maxMarks || 100));
                                   const val = e.target.value === "" ? null : Number(e.target.value);
+                                  if (val !== null && (isNaN(val) || val < 0 || val > cap)) {
+                                    setMarksError(`Marks for ${sub.name} must be between 0 and ${cap}.`);
+                                    return;
+                                  }
+                                  setMarksError("");
                                   setEditValues((prev) => ({
                                     ...prev,
                                     [sub.subjectId!]: {
@@ -4029,11 +4065,17 @@ export function SectionPage() {
                               <input
                                 type="number"
                                 min="0"
-                                max={sub.maxMarks}
+                                max={Math.min(100, sub.maxMarks || 100)}
                                 disabled={isAbsent}
                                 value={isAbsent ? "" : currentMarks ?? ""}
                                 onChange={(e) => {
+                                  const cap = Math.min(100, Math.max(1, sub.maxMarks || 100));
                                   const val = e.target.value === "" ? null : Number(e.target.value);
+                                  if (val !== null && (isNaN(val) || val < 0 || val > cap)) {
+                                    setMarksError(`Marks for ${sub.name} must be between 0 and ${cap}.`);
+                                    return;
+                                  }
+                                  setMarksError("");
                                   setEditValues((prev) => ({
                                     ...prev,
                                     [sub.subjectId!]: {

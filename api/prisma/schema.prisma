@@ -307,6 +307,7 @@ model Student {
   phone            String?
   nationalId       String?            @unique
   previousSchoolId String?
+  previousSchoolName String?
   previousClass    String?
   leavingYear      String?
   transferCertificateNo String?
@@ -637,27 +638,51 @@ model ExternalTransfer {
 }
 
 model ExternalExamRecord {
-  id               String      @id @default(cuid())
+  id               String                 @id @default(cuid())
   studentId        String
+  schoolId         String?
   enrollmentId     String?
+  academicYearId   String?
+  term             String                 @default("TERM_1")
   originSchool     String?
   examYear         String?
   gradeOrClass     String?
   subject          String
+  originalMarks    Float?
   marksObtained    Float
-  maxMarks         Float?      @default(100)
-  isVerified       Boolean     @default(false)
+  maxMarks         Float?                 @default(100)
+  source           String                 @default("MANUAL")
+  isVerified       Boolean                @default(false)
   verifiedByUserId String?
   verifiedAt       DateTime?
+  createdByUserId  String?
+  updatedByUserId  String?
   notes            String?
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
 
-  student          Student     @relation(fields: [studentId], references: [id])
-  enrollment       Enrollment? @relation(fields: [enrollmentId], references: [id])
+  student          Student                @relation(fields: [studentId], references: [id])
+  enrollment       Enrollment?            @relation(fields: [enrollmentId], references: [id])
+  revisions        ExternalExamRevision[]
 
   @@index([studentId])
+  @@index([schoolId])
   @@index([enrollmentId])
+}
+
+model ExternalExamRevision {
+  id             String             @id @default(cuid())
+  recordId       String
+  previousMarks  Float
+  newMarks       Float
+  reason         String
+  editedByUserId String
+  editedByName   String?
+  createdAt      DateTime           @default(now())
+
+  record         ExternalExamRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([recordId, createdAt])
 }
 
 model SectionMove {

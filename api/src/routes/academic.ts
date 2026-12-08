@@ -950,7 +950,7 @@ const updateStudentMarksSchema = z.object({
   marks: z.array(
     z.object({
       subjectId: z.string().min(1),
-      marks: z.number().min(0).max(1000).nullable(),
+      marks: z.number().min(0).max(100).nullable(),
       isAbsent: z.boolean().default(false),
       comment: z.string().optional(),
     })
@@ -1012,6 +1012,15 @@ academicRouter.post(
 
       let updatedCount = 0;
       for (const item of body.data.marks) {
+        const sectionSubject = await prisma.sectionSubject.findUnique({
+          where: { sectionId_subjectId: { sectionId: section.id, subjectId: item.subjectId } },
+          select: { maxMarks: true },
+        });
+        const configuredMax = Math.min(
+          100,
+          Math.max(1, sectionSubject?.maxMarks ?? exam.generalMax ?? 100),
+        );
+
         let examSubject = await prisma.examSubject.findFirst({
           where: {
             examId: exam.id,
@@ -1025,8 +1034,8 @@ academicRouter.post(
               examId: exam.id,
               classGroupId: section.classGroupId,
               subjectId: item.subjectId,
-              maxMarks: 100,
-              minMarks: 50,
+              maxMarks: configuredMax,
+              minMarks: Math.round(configuredMax / 2),
               status: "ACTIVE",
             },
           });
@@ -1037,9 +1046,10 @@ academicRouter.post(
           });
         }
 
+        const effectiveMax = Math.min(100, sectionSubject?.maxMarks ?? examSubject.maxMarks ?? 100);
         const validMarks = item.isAbsent ? null : item.marks;
-        if (!item.isAbsent && validMarks !== null && (validMarks < 0 || validMarks > examSubject.maxMarks)) {
-          throw new HttpError(400, `Marks for subject must be between 0 and ${examSubject.maxMarks}.`);
+        if (!item.isAbsent && validMarks !== null && (validMarks < 0 || validMarks > effectiveMax)) {
+          throw new HttpError(400, `Marks for subject must be between 0 and ${effectiveMax}.`);
         }
 
         await prisma.subjectResult.upsert({
@@ -1112,7 +1122,7 @@ const bulkStudentMarksSchema = z.object({
       marks: z.array(
         z.object({
           subjectId: z.string().min(1),
-          marks: z.number().min(0).max(1000).nullable(),
+          marks: z.number().min(0).max(100).nullable(),
           isAbsent: z.boolean().default(false),
           comment: z.string().optional(),
         })
@@ -1174,6 +1184,15 @@ academicRouter.post(
         if (!enrollment) continue;
 
         for (const item of rec.marks) {
+          const sectionSubject = await prisma.sectionSubject.findUnique({
+            where: { sectionId_subjectId: { sectionId: section.id, subjectId: item.subjectId } },
+            select: { maxMarks: true },
+          });
+          const configuredMax = Math.min(
+            100,
+            Math.max(1, sectionSubject?.maxMarks ?? exam.generalMax ?? 100),
+          );
+
           let examSubject = await prisma.examSubject.findFirst({
             where: {
               examId: exam.id,
@@ -1187,8 +1206,8 @@ academicRouter.post(
                 examId: exam.id,
                 classGroupId: section.classGroupId,
                 subjectId: item.subjectId,
-                maxMarks: 100,
-                minMarks: 50,
+                maxMarks: configuredMax,
+                minMarks: Math.round(configuredMax / 2),
                 status: "ACTIVE",
               },
             });
@@ -1199,9 +1218,10 @@ academicRouter.post(
             });
           }
 
+          const effectiveMax = Math.min(100, sectionSubject?.maxMarks ?? examSubject.maxMarks ?? 100);
           const validMarks = item.isAbsent ? null : item.marks;
-          if (!item.isAbsent && validMarks !== null && (validMarks < 0 || validMarks > examSubject.maxMarks)) {
-            continue;
+          if (!item.isAbsent && validMarks !== null && (validMarks < 0 || validMarks > effectiveMax)) {
+            throw new HttpError(400, `Marks must be between 0 and ${effectiveMax}.`);
           }
 
           await prisma.subjectResult.upsert({

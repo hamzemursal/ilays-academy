@@ -2013,6 +2013,17 @@ type StudentDashboard = {
   yearSubjectCount: number;
   yearPublishedCount?: number;
   yearPendingCount?: number;
+  externalAcademicRecords?: Array<{
+    id: string;
+    originSchool: string | null;
+    gradeOrClass: string | null;
+    examYear: string | null;
+    term: "TERM_1" | "TERM_2";
+    subject: string;
+    marksObtained: number;
+    maxMarks: number | null;
+    isVerified: boolean;
+  }>;
 };
 
 function ageFrom(value: string | undefined) {
@@ -2568,9 +2579,86 @@ export function StudentResultsPage() {
       ) : null}
 
 
-      {/* 3. Term 1 & Term 2 Results Cards - Compact & Small across all devices */}
+      {/* 2B. Previous School Academic Records (Term 1 — Transferred External Marks) */}
+      {data?.externalAcademicRecords && data.externalAcademicRecords.length > 0 ? (
+        <section className="overflow-hidden rounded-xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/60 via-white to-blue-50/30 shadow-2xs">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-100 bg-indigo-50/60 px-3.5 py-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-indigo-600 text-white shadow-2xs">
+                <GraduationCap className="h-3.5 w-3.5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-xs sm:text-sm font-bold text-indigo-950 truncate">
+                  Previous School Academic Records
+                </h2>
+                <p className="text-[10px] sm:text-[11px] text-indigo-800/80 truncate">
+                  {data.externalAcademicRecords[0]?.originSchool || "Previous School"}
+                  {data.externalAcademicRecords[0]?.gradeOrClass ? ` · ${data.externalAcademicRecords[0].gradeOrClass}` : ""}
+                  {data.externalAcademicRecords[0]?.examYear ? ` · ${data.externalAcademicRecords[0].examYear}` : ""}
+                  {" · Kept separate from your current school subjects"}
+                </p>
+              </div>
+            </div>
+            <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-bold text-indigo-800 ring-1 ring-indigo-200">
+              {data.externalAcademicRecords.length} Subject{data.externalAcademicRecords.length === 1 ? "" : "s"}
+            </span>
+          </header>
+          <div className="overflow-x-auto bg-white px-2.5 py-1.5">
+            <table className="w-full border-separate border-spacing-0 text-xs">
+              <thead>
+                <tr className="text-left text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <th className="border-b border-slate-100 px-2 py-1.5 w-7">#</th>
+                  <th className="border-b border-slate-100 px-2 py-1.5">Subject</th>
+                  <th className="border-b border-slate-100 px-2 py-1.5">Previous School</th>
+                  <th className="border-b border-slate-100 px-2 py-1.5">Term</th>
+                  <th className="border-b border-slate-100 px-2 py-1.5 text-right">Marks</th>
+                  <th className="border-b border-slate-100 px-2 py-1.5 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {data.externalAcademicRecords.map((rec, index) => {
+                  const max = rec.maxMarks ?? 100;
+                  const pct = max > 0 ? Math.round((rec.marksObtained / max) * 100) : null;
+                  return (
+                    <tr key={rec.id} className="hover:bg-indigo-50/30 transition-colors">
+                      <td className="px-2 py-2 text-[11px] text-slate-400">{index + 1}</td>
+                      <td className="px-2 py-2 font-semibold text-slate-900">{rec.subject}</td>
+                      <td className="px-2 py-2 text-slate-600">{rec.originSchool || "External School"}</td>
+                      <td className="px-2 py-2">
+                        <span className="inline-flex rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                          {rec.term === "TERM_2" ? "Term 2" : "Term 1"}
+                        </span>
+                      </td>
+                      <td className="px-2 py-2 text-right font-mono font-bold text-indigo-700">
+                        {rec.marksObtained}/{max}{pct !== null ? ` (${pct}%)` : ""}
+                      </td>
+                      <td className="px-2 py-2 text-right">
+                        <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          rec.isVerified ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
+                        }`}>
+                          {rec.isVerified ? "Verified" : "Pending"}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      {/* 3. Current School Academic Records — Term 1 & Term 2 Results Cards */}
       {data?.terms.length ? (
-        <div className="grid gap-3 lg:grid-cols-2 items-start">
+        <div className="space-y-2">
+          {data?.externalAcademicRecords && data.externalAcademicRecords.length > 0 ? (
+            <div className="flex items-center gap-2 px-0.5">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                Current School Academic Records {data.year ? `— ${data.year.school}` : ""}
+              </h2>
+            </div>
+          ) : null}
+          <div className="grid gap-3 lg:grid-cols-2 items-start">
           {data.terms.map((term) => {
             const publishedOn = formatPublishedOn(term.publishedAt);
             if (!term.subjects.length) {
@@ -2670,6 +2758,7 @@ export function StudentResultsPage() {
               </section>
             );
           })}
+          </div>
         </div>
       ) : null}
 

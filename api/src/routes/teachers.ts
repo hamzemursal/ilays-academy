@@ -92,11 +92,7 @@ teachersRouter.get("/teacher-placement", async (req, res, next) => {
     const school = await schoolOfAdmin(req.authUser!.id);
     const targetSchoolId = (isSuperAdmin && requestedSchoolId) ? requestedSchoolId : school.id;
     const years = await prisma.academicYear.findMany({
-      where: isSuperAdmin && requestedSchoolId
-        ? { schoolId: targetSchoolId }
-        : isSuperAdmin
-        ? { school: { organizationId: school.organizationId } }
-        : { schoolId: school.id },
+      where: { schoolId: targetSchoolId },
       orderBy: { startDate: "desc" },
       include: {
         classes: {
@@ -423,21 +419,22 @@ teachersRouter.get("/teachers/:id", async (req, res, next) => {
     });
     if (!teacher) throw new HttpError(404, "Teacher was not found.");
 
+    const scopeAllBranches = isSuperAdmin && String(req.query.allBranches ?? "") === "true";
     const sectionIds = teacher.assignments.map((assignment) => assignment.sectionId);
     const subjectIds = teacher.assignments.map((assignment) => assignment.subjectId);
     const sections = await prisma.section.findMany({
-      where: { id: { in: sectionIds }, ...(isSuperAdmin ? {} : { classGroup: { schoolId: school.id } }) },
+      where: { id: { in: sectionIds }, ...(scopeAllBranches ? {} : { classGroup: { schoolId: school.id } }) },
       include: { classGroup: { include: { academicYear: true } } },
     });
     const subjects = await prisma.subject.findMany({
-      where: { id: { in: subjectIds }, ...(isSuperAdmin ? {} : { schoolId: school.id }) },
+      where: { id: { in: subjectIds }, ...(scopeAllBranches ? {} : { schoolId: school.id }) },
     });
     const classGroupIds = sections.map((section) => section.classGroupId);
     const examSubjects = await prisma.examSubject.findMany({
       where: {
         classGroupId: { in: classGroupIds },
         subjectId: { in: subjectIds },
-        ...(isSuperAdmin ? {} : { exam: { schoolId: school.id } }),
+        ...(scopeAllBranches ? {} : { exam: { schoolId: school.id } }),
       },
       include: {
         exam: true,
