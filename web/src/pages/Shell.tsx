@@ -363,28 +363,28 @@ export function Shell({
           { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },
         ]
         : [
-          { to: "/school/dashboard", label: "Dashboard", icon: "dashboard" },
-          { to: "/school/sections", label: "Classes & Sections", icon: "sections" },
-          { to: "/school/exams", label: "Exams", icon: "exams" },
-          { to: "/school/results", label: "Results", icon: "reports" },
-          { to: "/school/students", label: "Students", icon: "students" },
-          { to: "/school/attendance", label: "Attendance", icon: "attendance" },
-          { to: "/school/teachers", label: "Teachers", icon: "teachers" },
-          { to: "/school/academic-years", label: "Academic years", icon: "academic" },
-          { to: "/school/subjects", label: "Subjects", icon: "subjects" },
-          { to: "/school/parents", label: "Parents", icon: "parents" },
-          { to: "/school/staff", label: "Staff Members", icon: "staff" },
-          { to: "/school/accountants", label: "Accountants", icon: "accountants" },
-          { to: "/school/conduct", label: "Conduct & Welfare", icon: "conduct" },
-          { to: "/school/promotion", label: "Promotion", icon: "promotion" },
-          { to: "/school/alumni", label: "Alumni", icon: "alumni" },
-          { to: "/school/transfers", label: "Transfers", icon: "transfers" },
-          { to: "/school/fees", label: "Finance", icon: "finance" },
-          { to: "/school/reports", label: "Reports", icon: "reports" },
-          { to: "/school/audit", label: "Audit log", icon: "audit" },
-          { to: "/school/announcements", label: "Announcements", icon: "announcements" },
-          { to: "/school/settings", label: "Settings", icon: "settings" },
-          { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },
+          { to: "/school/dashboard", label: "Dashboard", icon: "dashboard", group: "Overview" },
+          { to: "/school/students", label: "Students", icon: "students", group: "Academics & Students" },
+          { to: "/school/attendance", label: "Attendance", icon: "attendance", group: "Academics & Students" },
+          { to: "/school/sections", label: "Classes & Sections", icon: "sections", group: "Academics & Students" },
+          { to: "/school/exams", label: "Exams", icon: "exams", group: "Academics & Students" },
+          { to: "/school/results", label: "Results", icon: "reports", group: "Academics & Students" },
+          { to: "/school/promotion", label: "Promotion", icon: "promotion", group: "Academics & Students" },
+          { to: "/school/subjects", label: "Subjects", icon: "subjects", group: "Academics & Students" },
+          { to: "/school/academic-years", label: "Academic years", icon: "academic", group: "Academics & Students" },
+          { to: "/school/teachers", label: "Teachers", icon: "teachers", group: "People & Welfare" },
+          { to: "/school/parents", label: "Parents", icon: "parents", group: "People & Welfare" },
+          { to: "/school/staff", label: "Staff Members", icon: "staff", group: "People & Welfare" },
+          { to: "/school/accountants", label: "Accountants", icon: "accountants", group: "People & Welfare" },
+          { to: "/school/conduct", label: "Conduct & Welfare", icon: "conduct", group: "People & Welfare" },
+          { to: "/school/fees", label: "Finance", icon: "finance", group: "Finance & Operations" },
+          { to: "/school/transfers", label: "Transfers", icon: "transfers", group: "Finance & Operations" },
+          { to: "/school/alumni", label: "Alumni", icon: "alumni", group: "Finance & Operations" },
+          { to: "/school/reports", label: "Reports", icon: "reports", group: "Finance & Operations" },
+          { to: "/school/announcements", label: "Announcements", icon: "announcements", group: "Finance & Operations" },
+          { to: "/school/audit", label: "Audit log", icon: "audit", group: "System" },
+          { to: "/school/settings", label: "Settings", icon: "settings", group: "System" },
+          { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about", group: "System" },
         ]
       : user.role === "TEACHER"
         ? [
@@ -575,14 +575,14 @@ export function Shell({
           }`}
       >
         {/* Top Branding Header - Height 58px */}
-        <div className={`flex h-[58px] shrink-0 items-center justify-between gap-2.5 px-3.5 ${schoolMenu ? "border-b border-[#e2e8f0]" : isSuperAdminMenu ? "border-b border-blue-500/30 bg-[#1e3a8a]" : "border-b border-slate-800"}`}>
+        <div className={`flex h-[58px] shrink-0 items-center justify-between gap-2.5 px-3.5 ${schoolMenu ? "border-b border-blue-100 bg-gradient-to-r from-blue-50/85 via-sky-50/40 to-white" : isSuperAdminMenu ? "border-b border-blue-500/30 bg-[#1e3a8a]" : "border-b border-slate-800"}`}>
           <div className="flex items-center gap-2.5 min-w-0">
-            <img src="/school-logo.svg" alt="" className="h-8 w-8 shrink-0 rounded-full bg-white object-cover shadow-xs" />
+            <img src="/school-logo.svg" alt="" className="h-8 w-8 shrink-0 rounded-full bg-white object-cover ring-2 ring-blue-100 shadow-xs" />
             <div className="min-w-0">
-              <div className={`truncate text-xs font-bold ${schoolMenu ? "text-slate-950" : "text-white"}`}>
+              <div className={`truncate text-xs font-extrabold ${schoolMenu ? "text-slate-950" : "text-white"}`}>
                 {user.organizationName || "Ilays Academy"}
               </div>
-              <div className={`truncate text-[10px] font-medium uppercase tracking-wider ${schoolMenu ? "text-slate-500" : isSuperAdminMenu ? "text-blue-200" : "text-slate-400"}`}>
+              <div className={`truncate text-[10px] font-semibold uppercase tracking-wider ${schoolMenu ? "text-blue-600" : isSuperAdminMenu ? "text-blue-200" : "text-slate-400"}`}>
                 {user.actingFromSuperAdmin
                   ? "School view"
                   : user.school?.name
@@ -652,7 +652,11 @@ export function Shell({
             return (
               <div key={item.to} className="flex flex-col">
                 {showGroup && (
-                  <div className={`px-2.5 pt-2.5 pb-1 text-[9px] font-bold uppercase tracking-wider ${schoolMenu ? "text-slate-400" : isSuperAdminMenu ? "text-blue-200/90 font-bold" : "text-slate-500"
+                  <div className={`px-2.5 pt-2.5 pb-1 text-[9px] font-bold uppercase tracking-wider ${schoolMenu
+                    ? `text-blue-600/85 ${index > 0 ? "mt-1.5 border-t border-slate-100 pt-2.5" : ""}`
+                    : isSuperAdminMenu
+                      ? "text-blue-200/90 font-bold"
+                      : "text-slate-500"
                     }`}>
                     {item.group}
                   </div>
@@ -662,9 +666,9 @@ export function Shell({
                   onClick={() => setMenuOpen(false)}
                   className={
                     schoolMenu
-                      ? `flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-xs transition ${isCustomActive
-                        ? "bg-blue-600 font-semibold text-white shadow-xs"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                      ? `flex h-8.5 items-center gap-2.5 rounded-xl px-2.5 text-xs transition-all ${isCustomActive
+                        ? "bg-gradient-to-r from-blue-600 to-blue-700 font-semibold text-white shadow-sm shadow-blue-600/20"
+                        : "text-slate-600 font-medium hover:bg-blue-50/80 hover:text-blue-700"
                       }`
                       : isSuperAdminMenu
                         ? `flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-xs transition ${isCustomActive
@@ -686,7 +690,7 @@ export function Shell({
         </nav>
 
         {/* User Profile & Logout - Compact bottom section */}
-        <div className={`shrink-0 p-2.5 ${schoolMenu ? "border-t border-slate-100 bg-white" : isSuperAdminMenu ? "border-t border-blue-500/30 bg-[#1e3a8a]" : "border-t border-slate-800 bg-[#0f172a]"}`}>
+        <div className={`shrink-0 p-2.5 ${schoolMenu ? "border-t border-blue-100 bg-gradient-to-b from-slate-50/70 to-blue-50/40" : isSuperAdminMenu ? "border-t border-blue-500/30 bg-[#1e3a8a]" : "border-t border-slate-800 bg-[#0f172a]"}`}>
           <button
             type="button"
             onClick={() => {
@@ -732,8 +736,8 @@ export function Shell({
 
       {/* 2. MAIN APPLICATION COLUMN */}
       <section className="flex flex-1 flex-col h-full h-[100dvh] min-w-0 overflow-hidden">
-        {/* Top Header - Compact 58px Height */}
-        <header className="shrink-0 z-30 flex h-[58px] items-center justify-between gap-2 sm:gap-3 border-b border-slate-200/90 bg-white/98 px-3 sm:px-4 md:px-5 shadow-2xs backdrop-blur-md">
+        {/* Top Header - Compact 58px Height with crisp soft-blue backdrop so mini-cards stand out */}
+        <header className="shrink-0 z-30 flex h-[58px] items-center justify-between gap-2 sm:gap-3 border-b border-blue-100/90 bg-gradient-to-r from-slate-100/90 via-blue-50/70 to-slate-100/90 px-3 sm:px-4 md:px-5 shadow-xs backdrop-blur-md">
           {mobileSearchOpen ? (
             <div className="flex h-full w-full items-center gap-2 animate-in fade-in duration-150">
               <button
@@ -808,13 +812,13 @@ export function Shell({
                           setBranchDropdownOpen((prev) => !prev);
                         }
                       }}
-                      className={`hidden lg:flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-2.5 py-1 shadow-2xs text-left transition ${["SCHOOL_ADMIN", "ACCOUNTANT"].includes(user.role) && user.assignedBranches && user.assignedBranches.length > 1
-                        ? "hover:bg-slate-100/90 cursor-pointer"
+                      className={`hidden lg:flex items-center gap-2 rounded-xl border border-blue-200/80 bg-white px-2.5 py-1 shadow-xs text-left transition ${["SCHOOL_ADMIN", "ACCOUNTANT"].includes(user.role) && user.assignedBranches && user.assignedBranches.length > 1
+                        ? "hover:border-blue-300 hover:bg-blue-50/50 cursor-pointer"
                         : ""
                         }`}
                       title={formatBranch(user.school.name, user.organizationName).branchName}
                     >
-                      <div className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-[#2563eb]">
+                      <div className="grid h-7 w-7 place-items-center rounded-lg bg-blue-600 text-white shadow-2xs">
                         <School className="h-3.5 w-3.5" />
                       </div>
                       <div className="leading-tight text-left">
@@ -878,12 +882,12 @@ export function Shell({
 
                   {/* Tablet & Desktop Search Input */}
                   <form className="relative min-w-0 flex-1 max-w-md mx-2 md:mx-4 hidden sm:block" onSubmit={submitSearch}>
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-blue-500" />
                     <input
                       ref={searchRef}
                       value={headerQuery}
                       onChange={(event) => setHeaderQuery(event.target.value)}
-                      className="h-8.5 w-full rounded-xl border border-slate-200 bg-slate-50/90 pl-9 pr-3.5 text-xs font-medium text-slate-800 outline-none placeholder:text-slate-400 focus:border-[#2563eb] focus:bg-white focus:ring-1 focus:ring-blue-100 transition-all"
+                      className="h-9 w-full rounded-xl border border-blue-200/80 bg-white pl-9 pr-3.5 text-xs font-medium text-slate-800 shadow-xs outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all"
                       placeholder={user.role === "PARENT" || user.role === "STUDENT" ? "Raadi arday, macallin, fasal..." : "Search students, teachers, classes..."}
                     />
                   </form>
@@ -897,7 +901,7 @@ export function Shell({
                 {announcementTo[user.role] ? (
                   <Link
                     to={announcementTo[user.role]}
-                    className="relative grid h-8.5 w-8.5 place-items-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                    className="relative grid h-9 w-9 place-items-center rounded-xl border border-blue-200/80 bg-white text-blue-600 shadow-xs hover:border-blue-300 hover:bg-blue-50/50 transition-colors"
                     title="Notifications & Announcements"
                   >
                     <Bell className="h-4 w-4" />
@@ -912,7 +916,7 @@ export function Shell({
                   <button
                     type="button"
                     onClick={() => setProfileDropdownOpen((prev) => !prev)}
-                    className="flex items-center gap-2 rounded-xl p-1 hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-colors text-left cursor-pointer"
+                    className="flex items-center gap-2 rounded-xl border border-blue-200/80 bg-white px-2.5 py-1 shadow-xs hover:border-blue-300 hover:bg-blue-50/50 transition-colors text-left cursor-pointer"
                     aria-label="User Profile Menu"
                   >
                     <AdminAvatar photoUrl={user.photoUrl} name={`${user.firstName} ${user.lastName}`} role={user.role} size="xs" />
