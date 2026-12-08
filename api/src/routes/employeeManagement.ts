@@ -1457,9 +1457,16 @@ employeeManagementRouter.post(
       const adminId = String(req.params.id);
       const admin = await prisma.schoolAdmin.findUnique({
         where: { id: adminId },
-        include: { user: true },
+        include: { user: true, branches: { where: { status: "ACTIVE" } } },
       });
       if (!admin) throw new HttpError(404, "School Admin not found.");
+      if (admin.branches.length === 0) {
+        throw new HttpError(400, "Assign a branch to this School Admin before issuing a portal link.");
+      }
+      await prisma.refreshToken.updateMany({
+        where: { userId: admin.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
       const setPasswordPath = await issueSetPasswordLink(admin.userId);
       res.json({
         email: admin.user.email,
@@ -1976,6 +1983,25 @@ employeeManagementRouter.post(
           deactivatedByUserId: req.authUser!.id,
         },
       });
+
+      const remainingActive = await prisma.adminSchool.findFirst({
+        where: { adminId, status: "ACTIVE" },
+        orderBy: { assignedAt: "desc" },
+      });
+      await prisma.user.update({
+        where: { id: admin.userId },
+        data: { schoolId: remainingActive?.schoolId ?? null },
+      });
+      if (!remainingActive) {
+        await prisma.refreshToken.updateMany({
+          where: { userId: admin.userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+        await prisma.inviteToken.updateMany({
+          where: { userId: admin.userId, usedAt: null },
+          data: { usedAt: new Date() },
+        });
+      }
 
       await writeAudit({
         schoolId,

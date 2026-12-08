@@ -64,6 +64,17 @@ authRouter.post("/set-password", async (req, res, next) => {
     if (!body.success) throw new HttpError(400, "A valid link and a password of at least 8 characters are required.");
     const invite = await openInvite(body.data.token);
     if (!invite) throw new HttpError(400, "This link is no longer valid.");
+    const targetUser = await prisma.user.findUnique({ where: { id: invite.userId } });
+    if (!targetUser) throw new HttpError(400, "This link is no longer valid.");
+    if (targetUser.role === "SCHOOL_ADMIN") {
+      const sa = await prisma.schoolAdmin.findUnique({
+        where: { userId: targetUser.id },
+        include: { branches: { where: { status: "ACTIVE" } } },
+      });
+      if (!targetUser.schoolId || !sa || sa.status !== "ACTIVE" || sa.branches.length === 0) {
+        throw new HttpError(403, "This School Admin account has not been assigned to an active branch yet.");
+      }
+    }
     const passwordHash = await hashPassword(body.data.password);
     await prisma.$transaction(async (tx) => {
       const claimed = await tx.inviteToken.updateMany({
@@ -80,7 +91,7 @@ authRouter.post("/set-password", async (req, res, next) => {
         data: { passwordHash, status: "ACTIVE" },
       });
     });
-    res.json({ ok: true });
+    res.json({ ok: true, role: targetUser.role, schoolId: targetUser.schoolId });
   } catch (error) {
     next(error);
   }

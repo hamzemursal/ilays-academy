@@ -378,7 +378,18 @@ export function SchoolSettingsPage() {
                   <span className="font-mono">{admin.nationalId}</span>
                 </div>
               )}
+              {admin.dateOfBirth && (
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                  <span>Born {new Date(admin.dateOfBirth).toLocaleDateString()}</span>
+                </div>
+              )}
             </div>
+            {admin.description && (
+              <p className="mt-2 rounded-xl border border-blue-100 bg-white/80 px-3 py-2 text-xs text-slate-600 leading-relaxed">
+                {admin.description}
+              </p>
+            )}
           </div>
         </div>
 

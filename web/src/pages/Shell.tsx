@@ -1723,28 +1723,28 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
             </a>
           </div>
 
-          {/* Schools Directory / Branches Section - Compact Premium UI */}
-          <section id="schools-overview" className="rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 sm:p-4.5 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-[#1D4ED8] border border-blue-200/70 shadow-2xs">
-                  <Building2 className="h-4.5 w-4.5" />
+          {/* Schools Directory / Branches Section — Polished Blue UI */}
+          <section id="schools-overview" className="rounded-3xl border border-blue-200/80 bg-gradient-to-br from-blue-50/40 via-white to-sky-50/30 p-4 sm:p-5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-blue-100">
+              <div className="flex items-center gap-3">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-blue-600 text-white shadow-sm shadow-blue-500/20">
+                  <Building2 className="h-5 w-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">Ilays Academy Branches</h3>
-                    <span className="rounded-full bg-blue-50 border border-blue-200/60 px-2.5 py-0.2 text-[11px] font-bold text-blue-700">
+                    <span className="rounded-full bg-blue-100/80 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
                       {visibleSchools.length} {visibleSchools.length === 1 ? "Campus" : "Campuses"}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 font-medium">
-                    Centralized management of institutions, campus principals, faculty, and capacity.
+                  <p className="text-xs text-slate-500 font-medium">
+                    Centralized management of branches, principals, faculty, and portal access links.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 active:bg-blue-800 px-3 py-1.5 text-xs font-bold text-white shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
                 onClick={() => setCreateSchoolOpen(true)}
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -1753,24 +1753,24 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
             </div>
 
             {/* Quick Network Stat Highlights */}
-            <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Branches</p>
-                <p className="text-sm sm:text-base font-black text-slate-900 mt-0.5">{summary.schoolList.length} Campuses</p>
+            <div className="mt-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="rounded-2xl border border-blue-100 bg-white/90 p-3 shadow-2xs">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Total Branches</p>
+                <p className="text-base sm:text-lg font-black text-slate-900 mt-0.5">{summary.schoolList.length} Campuses</p>
               </div>
-              <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-2">
+              <div className="rounded-2xl border border-emerald-100 bg-white/90 p-3 shadow-2xs">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Active Operational</p>
-                <p className="text-sm sm:text-base font-black text-emerald-800 mt-0.5">{activeSchools} Campuses</p>
+                <p className="text-base sm:text-lg font-black text-emerald-700 mt-0.5">{activeSchools} Campuses</p>
               </div>
-              <div className="rounded-xl border border-blue-200/80 bg-blue-50/40 p-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Network Students</p>
-                <p className="text-sm sm:text-base font-black text-blue-900 mt-0.5">
+              <div className="rounded-2xl border border-sky-100 bg-white/90 p-3 shadow-2xs">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-sky-600">Network Students</p>
+                <p className="text-base sm:text-lg font-black text-blue-700 mt-0.5">
                   {summary.schoolList.reduce((acc, s) => acc + (s.activeEnrollments || 0), 0)} Enrolled
                 </p>
               </div>
-              <div className="rounded-xl border border-purple-200/80 bg-purple-50/40 p-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-purple-600">Faculty & Staff</p>
-                <p className="text-sm sm:text-base font-black text-purple-900 mt-0.5">
+              <div className="rounded-2xl border border-indigo-100 bg-white/90 p-3 shadow-2xs">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Faculty &amp; Staff</p>
+                <p className="text-base sm:text-lg font-black text-indigo-700 mt-0.5">
                   {summary.schoolList.reduce((acc, s) => acc + (s.teachers || 0) + (s.staff || 0), 0)} Members
                 </p>
               </div>
@@ -1891,15 +1891,15 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                         </div>
                       </div>
 
-                      {/* Compact Principal snippet */}
-                      <div className="mt-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-2 py-1.5 flex items-center justify-between gap-2">
+                      {/* Compact Principal snippet + quick reset/unassign */}
+                      <div className="mt-2 rounded-xl border border-blue-100 bg-blue-50/40 px-2.5 py-2 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <AdminAvatar
                             photoUrl={school.admin?.photoUrl}
                             role="SCHOOL_ADMIN"
                             name={adminName || "School Admin"}
                             size="xs"
-                            className="shrink-0 border border-slate-200 shadow-2xs"
+                            className="shrink-0 border border-blue-200 shadow-2xs"
                           />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[11px] font-bold text-slate-900 leading-tight">
@@ -1910,9 +1910,47 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                             </p>
                           </div>
                         </div>
-                        {!adminName ? (
+                        {school.admin ? (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              title="Reset password & share new branch login link"
+                              onClick={() => {
+                                setError("");
+                                api<{ email: string; setPasswordPath: string }>(`/api/v1/superadmin/admins/${school.admin!.id}/invite-link`, { method: "POST" })
+                                  .then((res) => {
+                                    setInviteLink({ email: res.email, url: `${window.location.origin}${res.setPasswordPath}` });
+                                    setMessage(`New password reset link issued for ${school.admin!.firstName}.`);
+                                  })
+                                  .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not generate reset link."));
+                              }}
+                              className="rounded-lg border border-blue-200 bg-white px-1.5 py-1 text-[9px] font-bold text-blue-700 hover:bg-blue-50 shadow-2xs cursor-pointer"
+                            >
+                              Reset Link
+                            </button>
+                            <button
+                              type="button"
+                              title="Remove admin from this branch position"
+                              onClick={() => {
+                                setError("");
+                                api(`/api/v1/superadmin/admins/${school.admin!.id}/branches/${school.id}/remove`, {
+                                  method: "POST",
+                                  body: JSON.stringify({ reason: "Relieved of branch position by Super Admin" }),
+                                })
+                                  .then(() => {
+                                    setMessage(`Removed ${adminName} from ${school.name}. You can now assign someone else.`);
+                                    return load();
+                                  })
+                                  .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not remove admin."));
+                              }}
+                              className="rounded-lg border border-rose-200 bg-white px-1.5 py-1 text-[9px] font-bold text-rose-600 hover:bg-rose-50 shadow-2xs cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ) : (
                           <span className="shrink-0 rounded-full bg-amber-100/90 px-1.5 py-0.2 text-[8px] font-bold text-amber-800 border border-amber-200">Unassigned</span>
-                        ) : null}
+                        )}
                       </div>
 
                       {/* Action buttons */}
