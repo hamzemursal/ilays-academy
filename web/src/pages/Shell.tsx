@@ -1102,6 +1102,15 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
   const [confirmSchool, setConfirmSchool] = useState<Summary["schoolList"][number] | null>(null);
   const [deleteSchool, setDeleteSchool] = useState<Summary["schoolList"][number] | null>(null);
   const [deletePhrase, setDeletePhrase] = useState("");
+  const [removeAdminTarget, setRemoveAdminTarget] = useState<{
+    adminId: string;
+    adminName: string;
+    adminEmail: string;
+    schoolId: string;
+    schoolName: string;
+  } | null>(null);
+  const [removeAdminReason, setRemoveAdminReason] = useState("");
+  const [removingAdmin, setRemovingAdmin] = useState(false);
   const [inviteLink, setInviteLink] = useState<{ email: string; url: string } | null>(null);
   const [createSchoolOpen, setCreateSchoolOpen] = useState(false);
   const [assignAdminOpen, setAssignAdminOpen] = useState(false);
@@ -1819,39 +1828,38 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
               </select>
             </div>
 
-            {/* Compact, Colorful, Elevated School Cards Grid (~260-280px compact height) */}
-            <div className="mt-3.5 grid gap-3 sm:gap-3.5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4">
+            {/* Modern Blue-Themed Branch Cards Grid */}
+            <div className="mt-4 grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {visibleSchools.map((school) => {
                 const adminName = school.admin ? `${school.admin.firstName} ${school.admin.lastName}`.trim() : "";
                 const theme = getSchoolTheme(school.type);
                 return (
                   <article
                     key={school.id}
-                    className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border-2 border-slate-200/90 bg-white shadow-2xs hover:shadow-xs transition-all duration-150 hover:-translate-y-0.5 ${theme.hoverBorder}`}
+                    className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs hover:border-blue-300 hover:shadow-md hover:shadow-blue-900/5 transition-all duration-200 hover:-translate-y-0.5"
                   >
-                    {/* Top colorful gradient accent bar */}
-                    <div className={`h-1 w-full bg-gradient-to-r ${theme.topBar}`} />
+                    {/* Unified Blue Gradient Accent Bar */}
+                    <div className={`h-1.5 w-full ${school.isActive ? "bg-gradient-to-r from-blue-600 via-blue-500 to-sky-400" : "bg-slate-300"}`} />
 
-                    <div className="flex flex-1 flex-col p-3 sm:p-3.5">
-                      {/* Top row: Icon + School Name + Status badge */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl font-bold shadow-2xs ${theme.iconBg}`}>
-                            <School className="h-4 w-4" />
+                    <div className="flex flex-1 flex-col p-4">
+                      {/* Top row: Icon + Branch Name + Status */}
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                            <School className="h-4.5 w-4.5" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h4 className="truncate font-bold text-xs sm:text-[13px] text-slate-900 leading-snug group-hover:text-blue-600 transition-colors" title={school.name}>
+                            <h4 className="truncate font-bold text-sm text-slate-900 leading-snug group-hover:text-blue-700 transition-colors" title={school.name}>
                               {school.name}
                             </h4>
-                            <p className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500 font-medium truncate" title={school.address || "Laascaanood, Sool"}>
-                              <MapPin className="h-2.5 w-2.5 shrink-0 text-slate-400" />
+                            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500 font-medium truncate" title={school.address || "Laascaanood, Sool"}>
+                              <MapPin className="h-3 w-3 shrink-0 text-blue-400" />
                               <span className="truncate">{school.address || "Laascaanood, Sool"}</span>
                             </p>
                           </div>
                         </div>
 
-                        {/* Status pill */}
-                        <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold border shadow-2xs ${school.isActive
+                        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${school.isActive
                           ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
                           : "bg-slate-100 text-slate-500 border-slate-200"
                           }`}>
@@ -1867,33 +1875,35 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                         </span>
                       </div>
 
-                      {/* Level tag pill */}
-                      <div className="mt-2 flex items-center justify-between">
-                        <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider border ${theme.badge}`}>
+                      {/* Level & Branch Code Strip */}
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center rounded-lg bg-blue-50/90 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700 border border-blue-200/70">
                           {theme.label}
                         </span>
-                        <span className="text-[9px] font-semibold text-slate-400">Branch #{school.id.slice(0, 4)}</span>
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                          ID #{school.id.slice(0, 4)}
+                        </span>
                       </div>
 
-                      {/* Compact stats pill (Students, Teachers, Staff) */}
-                      <div className="mt-2 grid grid-cols-3 divide-x divide-slate-100 rounded-xl bg-slate-50/90 border border-slate-200/70 py-1 px-1 text-center shadow-2xs">
-                        <div className="px-0.5">
-                          <p className="text-xs font-black text-blue-700">{school.activeEnrollments}</p>
-                          <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Students</p>
+                      {/* Soft Blue Stats Strip */}
+                      <div className="mt-3 grid grid-cols-3 divide-x divide-blue-100/80 rounded-xl bg-gradient-to-br from-blue-50/75 to-sky-50/40 border border-blue-100/80 py-2 px-1 text-center">
+                        <div className="px-1">
+                          <p className="text-sm font-black text-blue-700 leading-tight">{school.activeEnrollments}</p>
+                          <p className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-500">Students</p>
                         </div>
-                        <div className="px-0.5">
-                          <p className="text-xs font-black text-purple-700">{school.teachers}</p>
-                          <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Teachers</p>
+                        <div className="px-1">
+                          <p className="text-sm font-black text-blue-700 leading-tight">{school.teachers}</p>
+                          <p className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-500">Teachers</p>
                         </div>
-                        <div className="px-0.5">
-                          <p className="text-xs font-black text-slate-800">{school.staff}</p>
-                          <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Staff</p>
+                        <div className="px-1">
+                          <p className="text-sm font-black text-slate-800 leading-tight">{school.staff}</p>
+                          <p className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-500">Staff</p>
                         </div>
                       </div>
 
-                      {/* Compact Principal snippet + quick reset/unassign */}
-                      <div className="mt-2 rounded-xl border border-blue-100 bg-blue-50/40 px-2.5 py-2 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
+                      {/* Branch Administrator Box */}
+                      <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <AdminAvatar
                             photoUrl={school.admin?.photoUrl}
                             role="SCHOOL_ADMIN"
@@ -1902,11 +1912,11 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                             className="shrink-0 border border-blue-200 shadow-2xs"
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[11px] font-bold text-slate-900 leading-tight">
+                            <p className="truncate text-xs font-bold text-slate-900 leading-tight">
                               {adminName || "No Admin Assigned"}
                             </p>
-                            <p className="truncate text-[9px] text-slate-500 font-medium">
-                              {school.admin?.email || "Click Assign below"}
+                            <p className="truncate text-[10px] text-slate-500 font-medium mt-0.5">
+                              {school.admin?.email || "Assign an admin below"}
                             </p>
                           </div>
                         </div>
@@ -1924,7 +1934,7 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                                   })
                                   .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not generate reset link."));
                               }}
-                              className="rounded-lg border border-blue-200 bg-white px-1.5 py-1 text-[9px] font-bold text-blue-700 hover:bg-blue-50 shadow-2xs cursor-pointer"
+                              className="rounded-lg border border-blue-200 bg-white px-2 py-1 text-[10px] font-bold text-blue-700 hover:bg-blue-50 shadow-2xs transition cursor-pointer"
                             >
                               Reset Link
                             </button>
@@ -1933,32 +1943,33 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                               title="Remove admin from this branch position"
                               onClick={() => {
                                 setError("");
-                                api(`/api/v1/superadmin/admins/${school.admin!.id}/branches/${school.id}/remove`, {
-                                  method: "POST",
-                                  body: JSON.stringify({ reason: "Relieved of branch position by Super Admin" }),
-                                })
-                                  .then(() => {
-                                    setMessage(`Removed ${adminName} from ${school.name}. You can now assign someone else.`);
-                                    return load();
-                                  })
-                                  .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not remove admin."));
+                                setRemoveAdminReason("Relieved of branch position by Super Admin");
+                                setRemoveAdminTarget({
+                                  adminId: school.admin!.id,
+                                  adminName: adminName || school.admin!.email,
+                                  adminEmail: school.admin!.email,
+                                  schoolId: school.id,
+                                  schoolName: school.name,
+                                });
                               }}
-                              className="rounded-lg border border-rose-200 bg-white px-1.5 py-1 text-[9px] font-bold text-rose-600 hover:bg-rose-50 shadow-2xs cursor-pointer"
+                              className="rounded-lg border border-rose-200 bg-white px-2 py-1 text-[10px] font-bold text-rose-600 hover:bg-rose-50 shadow-2xs transition cursor-pointer"
                             >
                               Remove
                             </button>
                           </div>
                         ) : (
-                          <span className="shrink-0 rounded-full bg-amber-100/90 px-1.5 py-0.2 text-[8px] font-bold text-amber-800 border border-amber-200">Unassigned</span>
+                          <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-700 border border-amber-200">
+                            Unassigned
+                          </span>
                         )}
                       </div>
 
-                      {/* Action buttons */}
-                      <div className="mt-2.5 space-y-1.5 pt-1.5 border-t border-slate-100">
+                      {/* Action Buttons */}
+                      <div className="mt-3.5 space-y-2 pt-3 border-t border-slate-100">
                         {school.isActive ? (
                           <button
                             type="button"
-                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 active:bg-blue-800 py-1.5 px-2.5 text-xs font-bold text-white shadow-2xs transition-all cursor-pointer"
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 py-2 px-3 text-xs font-bold text-white shadow-sm shadow-blue-600/20 transition-all cursor-pointer"
                             onClick={() => {
                               setError("");
                               api(`/api/v1/superadmin/schools/${school.id}/enter`, { method: "POST" })
@@ -1966,45 +1977,45 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                                 .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not enter school."));
                             }}
                           >
-                            <ExternalLink className="h-3 w-3" />
-                            <span>Enter Campus Portal</span>
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            <span>Open Branch</span>
                           </button>
                         ) : null}
 
-                        <div className="grid grid-cols-4 gap-1">
+                        <div className="grid grid-cols-4 gap-1.5">
                           <button
                             type="button"
-                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-700 shadow-2xs transition-all cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white hover:border-blue-200 hover:bg-blue-50/50 hover:text-blue-700 py-1.5 text-[11px] font-semibold text-slate-700 transition-all cursor-pointer"
                             onClick={() => openEdit(school)}
-                            title="Edit school details"
+                            title="Edit branch details"
                           >
-                            <Pencil className="h-2.5 w-2.5 text-slate-500" />
+                            <Pencil className="h-3 w-3 text-slate-400" />
                             <span>Edit</span>
                           </button>
                           <button
                             type="button"
-                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-700 shadow-2xs transition-all cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white hover:border-blue-200 hover:bg-blue-50/50 hover:text-blue-700 py-1.5 text-[11px] font-semibold text-slate-700 transition-all cursor-pointer"
                             onClick={() => openAssignAdminModal(school.id)}
-                            title="Assign administrator"
+                            title={school.admin ? "Change branch administrator" : "Assign branch administrator"}
                           >
-                            <UserPlus className="h-2.5 w-2.5 text-slate-500" />
-                            <span>Assign</span>
+                            <UserPlus className="h-3 w-3 text-slate-400" />
+                            <span>{school.admin ? "Replace" : "Assign"}</span>
                           </button>
                           <button
                             type="button"
-                            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-600 shadow-2xs transition-all cursor-pointer"
+                            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-50 py-1.5 text-[11px] font-semibold text-slate-600 transition-all cursor-pointer"
                             onClick={() => setConfirmSchool(school)}
-                            title={school.isActive ? "Deactivate campus" : "Activate campus"}
+                            title={school.isActive ? "Deactivate branch" : "Activate branch"}
                           >
                             <span>{school.isActive ? "Deact." : "Act."}</span>
                           </button>
                           <button
                             type="button"
-                            className="inline-flex items-center justify-center rounded-lg border border-rose-100 bg-white hover:bg-rose-50 py-1 text-[10px] sm:text-[11px] font-semibold text-rose-600 shadow-2xs transition-all cursor-pointer"
+                            className="inline-flex items-center justify-center rounded-lg border border-rose-200/80 bg-white hover:bg-rose-50 py-1.5 text-[11px] font-semibold text-rose-600 transition-all cursor-pointer"
                             onClick={() => { setDeletePhrase(""); setDeleteSchool(school); }}
-                            title="Delete campus"
+                            title="Delete branch"
                           >
-                            <Trash2 className="h-2.5 w-2.5 text-rose-500" />
+                            <Trash2 className="h-3 w-3 text-rose-500" />
                           </button>
                         </div>
                       </div>
@@ -2719,6 +2730,89 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
       ) : null}
 
       {inviteLink ? <PasswordLinkDialog email={inviteLink.email} url={inviteLink.url} onClose={() => setInviteLink(null)} /> : null}
+
+      {removeAdminTarget ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-[2px]">
+          <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-5 sm:p-6 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600 ring-1 ring-rose-200">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-700 border border-rose-200">
+                  Warning · Irreversible Action
+                </span>
+                <h3 className="mt-1.5 text-base font-bold text-slate-900">
+                  Remove {removeAdminTarget.adminName}?
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500 truncate">
+                  {removeAdminTarget.adminEmail} · Branch: <strong className="text-slate-700">{removeAdminTarget.schoolName}</strong>
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-3 text-xs leading-5 text-rose-900">
+              <p className="font-bold text-rose-800">Are you sure you want to relieve this administrator?</p>
+              <ul className="mt-1.5 list-disc pl-4 space-y-0.5 text-[11px] text-rose-800">
+                <li>Their portal access and active sessions for <strong>{removeAdminTarget.schoolName}</strong> will be revoked immediately.</li>
+                <li>The branch will become unassigned until you assign a replacement administrator.</li>
+              </ul>
+            </div>
+
+            <label className="mt-3.5 block text-xs font-semibold text-slate-700">
+              Reason for removal
+              <input
+                type="text"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-normal text-slate-800 outline-none focus:border-rose-400 focus:bg-white transition"
+                value={removeAdminReason}
+                onChange={(event) => setRemoveAdminReason(event.target.value)}
+                placeholder="Relieved of branch position by Super Admin"
+              />
+            </label>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={removingAdmin}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                onClick={() => {
+                  setRemoveAdminTarget(null);
+                  setRemoveAdminReason("");
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={removingAdmin}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60 shadow-sm shadow-rose-600/20 cursor-pointer"
+                onClick={() => {
+                  const target = removeAdminTarget;
+                  setRemovingAdmin(true);
+                  setError("");
+                  api(`/api/v1/superadmin/admins/${target.adminId}/branches/${target.schoolId}/remove`, {
+                    method: "POST",
+                    body: JSON.stringify({
+                      reason: removeAdminReason.trim() || "Relieved of branch position by Super Admin",
+                    }),
+                  })
+                    .then(() => {
+                      setRemoveAdminTarget(null);
+                      setRemoveAdminReason("");
+                      setMessage(`Removed ${target.adminName} from ${target.schoolName}. You can now assign someone else.`);
+                      return load();
+                    })
+                    .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not remove admin."))
+                    .finally(() => setRemovingAdmin(false));
+                }}
+              >
+                <ShieldAlert className="h-3.5 w-3.5" />
+                <span>{removingAdmin ? "Removing..." : "Yes, Remove Admin"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Prominent Success Toast with Green Checkmark Tick */}
       {deletedFeedback ? (
