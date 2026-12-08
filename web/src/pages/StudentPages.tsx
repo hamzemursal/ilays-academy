@@ -1226,26 +1226,24 @@ export function NewStudentPage() {
       >
         {isTransfer ? (
           <div className="grid gap-4 md:grid-cols-3">
-            <label className="text-sm font-medium text-slate-700">Previous School Name
-              <label className="text-sm font-medium text-slate-700">EMP Branch School (if internal)
-                <select className={inputClass} value={previousSchoolId} onChange={(event) => setPreviousSchoolId(event.target.value)}>
-                  <option value="">Select previous school</option>
-                  <option value="">External / Outside EMP</option>
-                  {previousSchools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
-                </select>
-              </label>
-              <label className="text-sm font-medium text-slate-700">External School Name
-                <input className={inputClass} placeholder="e.g. Al-Noor Academy" value={previousSchoolName} onChange={(event) => setPreviousSchoolName(event.target.value)} />
-              </label>
-              <label className="text-sm font-medium text-slate-700">Last Class / Form
-                <input className={inputClass} placeholder="Enter last class" value={previous.className} onChange={(event) => setPrevious({ ...previous, className: event.target.value })} />
-              </label>
-              <label className="text-sm font-medium text-slate-700">Leaving year
-                <input className={inputClass} placeholder="Enter leaving year" value={previous.leavingYear} onChange={(event) => setPrevious({ ...previous, leavingYear: event.target.value })} />
-              </label>
-              <label className="text-sm font-medium text-slate-700 md:col-span-2">Transfer certificate no.
-                <input className={inputClass} placeholder="Optional" value={previous.transferNo} onChange={(event) => setPrevious({ ...previous, transferNo: event.target.value })} />
-              </label>
+            <label className="text-sm font-medium text-slate-700">EMP Branch School (if internal)
+              <select className={inputClass} value={previousSchoolId} onChange={(event) => setPreviousSchoolId(event.target.value)}>
+                <option value="">External / Outside EMP</option>
+                {previousSchools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
+              </select>
+            </label>
+            <label className="text-sm font-medium text-slate-700">External School Name
+              <input className={inputClass} placeholder="e.g. Al-Noor Academy" value={previousSchoolName} onChange={(event) => setPreviousSchoolName(event.target.value)} />
+            </label>
+            <label className="text-sm font-medium text-slate-700">Last Class / Form
+              <input className={inputClass} placeholder="Enter last class" value={previous.className} onChange={(event) => setPrevious({ ...previous, className: event.target.value })} />
+            </label>
+            <label className="text-sm font-medium text-slate-700">Leaving year
+              <input className={inputClass} placeholder="Enter leaving year" value={previous.leavingYear} onChange={(event) => setPrevious({ ...previous, leavingYear: event.target.value })} />
+            </label>
+            <label className="text-sm font-medium text-slate-700 md:col-span-2">Transfer certificate no.
+              <input className={inputClass} placeholder="Optional" value={previous.transferNo} onChange={(event) => setPrevious({ ...previous, transferNo: event.target.value })} />
+            </label>
           </div>
         ) : <p className="text-sm text-slate-400">Turn this on only when the student is coming from another school.</p>}
         <label className="mt-4 block text-sm font-medium text-slate-700">Notes (optional)
@@ -2504,49 +2502,43 @@ export function StudentProfilePage() {
                 </div>
                 <div>
                   <span className="block text-[11px] font-medium text-slate-400">Previous School</span>
-                  <span className="block font-bold text-slate-900 text-xs sm:text-sm truncate max-w-[150px]" title={profile.previousSchool?.name || "None"}>
-                    {profile.previousSchool?.name || "None recorded"}
-                    <span className="block font-bold text-slate-900 text-xs sm:text-sm truncate max-w-[150px]" title={profile.previousSchool?.name || profile.previousSchoolName || "None"}>
-                      {profile.previousSchool?.name || profile.previousSchoolName || "None recorded"}
-                    </span>
+                  <span className="block font-bold text-slate-900 text-xs sm:text-sm truncate max-w-[150px]" title={profile.previousSchool?.name || profile.previousSchoolName || "None"}>
+                    {profile.previousSchool?.name || profile.previousSchoolName || "None recorded"}
+                  </span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* TRANSFER PROFILE NOTICE IF TRANSFERRED */}
-          {profile.previousSchool && (
-            {(profile.previousSchool || profile.previousSchoolName) && (
-              <div className="rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/80 to-blue-50/50 p-4 shadow-xs">
-                <div className="flex items-start gap-3">
-                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-xs">
-                    <ArrowLeftRight className="h-5 w-5" />
+          {(profile.previousSchool || profile.previousSchoolName) && (
+            <div className="rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/80 to-blue-50/50 p-4 shadow-xs">
+              <div className="flex items-start gap-3">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-xs">
+                  <ArrowLeftRight className="h-5 w-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-extrabold text-sm text-indigo-950">
+                      {profile.previousSchool ? "Campus Transfer Profile" : "External Transfer Profile"}
+                    </span>
+                    <span className="rounded-full bg-indigo-100/90 border border-indigo-200 px-2 py-0.5 text-[11px] font-bold text-indigo-800">
+                      Transferred from {profile.previousSchool?.name || profile.previousSchoolName}
+                    </span>
+                    {profile.previousClass && (
+                      <span className="text-xs font-semibold text-indigo-700">· {profile.previousClass}</span>
+                    )}
+                    {profile.leavingYear && (
+                      <span className="text-xs text-indigo-600">({profile.leavingYear})</span>
+                    )}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-extrabold text-sm text-indigo-950">Campus Transfer Profile</span>
-                      <span className="font-extrabold text-sm text-indigo-950">
-                        {profile.previousSchool ? "Campus Transfer Profile" : "External Transfer Profile"}
-                      </span>
-                      <span className="rounded-full bg-indigo-100/90 border border-indigo-200 px-2 py-0.5 text-[11px] font-bold text-indigo-800">
-                        Transferred from {profile.previousSchool.name}
-                        Transferred from {profile.previousSchool?.name || profile.previousSchoolName}
-                      </span>
-                      {profile.previousClass && (
-                        <span className="text-xs font-semibold text-indigo-700">· {profile.previousClass}</span>
-                      )}
-                      {profile.leavingYear && (
-                        <span className="text-xs text-indigo-600">({profile.leavingYear})</span>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-indigo-800 leading-relaxed">
-                      Student transferred mid-year from <strong>{profile.previousSchool.name}</strong>. Previous term marks (Term 1) are preserved in reports. The student does not need to re-sit Term 1 exams and is ready for Term 2.
-                      Student transferred mid-year from <strong>{profile.previousSchool?.name || profile.previousSchoolName}</strong>. Previous term marks (Term 1) are preserved independently in external academic records.
-                    </p>
-                  </div>
+                  <p className="mt-1 text-xs text-indigo-800 leading-relaxed">
+                    Student transferred mid-year from <strong>{profile.previousSchool?.name || profile.previousSchoolName}</strong>. Previous term marks (Term 1) are preserved independently in external academic records.
+                  </p>
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
           {/* 3. PORTAL ACCOUNT & STATUS CARD */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
@@ -3069,10 +3061,8 @@ export function StudentProfilePage() {
                       </div>
                     ))}
                   </div>
-                ) : profile.previousSchool ? (
-                ): (profile.previousSchool || profile.previousSchoolName) ? (
+                ) : (profile.previousSchool || profile.previousSchoolName) ? (
                 <div className="text-xs text-slate-700">
-                  <p className="font-bold">{profile.previousSchool.name}</p>
                   <p className="font-bold">{profile.previousSchool?.name || profile.previousSchoolName}</p>
                   <p className="text-[11px] text-slate-500">
                     {profile.previousClass || "Previous class"} {profile.leavingYear ? `· ${profile.leavingYear}` : ""}
@@ -3162,41 +3152,29 @@ export function StudentProfilePage() {
 
       {(tab === "Subjects" || tab === "Results") ? (
         <div className="space-y-6">
-          {/* EXTERNAL EXAMINATION MARKS (OBTAINED ELSEWHERE) */}
-          {profile.externalExamRecords && profile.externalExamRecords.length > 0 && (
-            <section className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5 shadow-xs space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {/* EXTERNAL ACADEMIC RECORDS — PREVIOUS SCHOOL TERM 1 */}
-                <section className="overflow-hidden rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/70 via-white to-blue-50/40 shadow-xs">
-                  <div className="flex flex-col gap-3 border-b border-indigo-100/80 bg-indigo-50/50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-start gap-3">
-                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-xs">
-                        <GraduationCap className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <h3 className="text-base font-bold text-indigo-950">
-                          External Examination Marks (Obtained Elsewhere)
-                        </h3>
-                        <p className="mt-0.5 text-xs text-indigo-800">
-                          Verified examination results obtained at other institutions while away from this school. Kept distinct from official school examinations.
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-base font-bold text-indigo-950">
-                              External Academic Records — Previous School Term 1
-                            </h3>
-                            {profile.externalExamRecords && profile.externalExamRecords.length > 0 && (
-                              <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 font-mono text-[11px] font-bold text-indigo-900 ring-1 ring-indigo-200">
-                                {profile.externalExamRecords.length} Subject{profile.externalExamRecords.length === 1 ? "" : "s"}
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-0.5 text-xs text-slate-600">
-                            Student-specific previous school subjects and marks. Strictly isolated from school classes, sections, and other students.
-                          </p>
-                      </div>
-                      <span className="rounded-full bg-indigo-100 px-3 py-1 font-mono text-xs font-bold text-indigo-900 ring-1 ring-indigo-200">
-                        {profile.externalExamRecords.length} Record{profile.externalExamRecords.length === 1 ? "" : "s"}
+          {/* EXTERNAL ACADEMIC RECORDS — PREVIOUS SCHOOL TERM 1 */}
+          <section className="overflow-hidden rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/70 via-white to-blue-50/40 shadow-xs">
+            <div className="flex flex-col gap-3 border-b border-indigo-100/80 bg-indigo-50/50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-xs">
+                  <GraduationCap className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-bold text-indigo-950">
+                      External Academic Records — Previous School Term 1
+                    </h3>
+                    {profile.externalExamRecords && profile.externalExamRecords.length > 0 && (
+                      <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 font-mono text-[11px] font-bold text-indigo-900 ring-1 ring-indigo-200">
+                        {profile.externalExamRecords.length} Subject{profile.externalExamRecords.length === 1 ? "" : "s"}
                       </span>
-                    </div>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    Student-specific previous school subjects and marks. Strictly isolated from school classes, sections, and other students.
+                  </p>
+                </div>
+              </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
@@ -3217,51 +3195,28 @@ export function StudentProfilePage() {
                     </div>
                   </div>
 
-                  <div className="overflow-x-auto rounded-xl border border-indigo-100 bg-white shadow-2xs">
-                    {profile.externalExamRecords && profile.externalExamRecords.length > 0 ? (
-                      <div className="overflow-x-auto bg-white">
-                        <table className="w-full text-left text-xs">
-                          <thead className="bg-indigo-50/60 text-indigo-950 border-b border-indigo-100 font-bold uppercase tracking-wider text-[10px]">
-                            <thead className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                              <tr>
-                                <th className="px-4 py-2.5">Subject</th>
-                                <th className="px-3 py-2.5">Marks Obtained</th>
-                                <th className="px-3 py-2.5">Max Marks</th>
-                                <th className="px-3 py-2.5">Score</th>
-                                <th className="px-4 py-2.5">Origin Institution</th>
-                                <th className="px-3 py-2.5">Year / Period</th>
-                                <th className="px-3 py-2.5 text-right">Status</th>
-                                <th className="px-5 py-3">Subject</th>
-                                <th className="px-3 py-3">Marks</th>
-                                <th className="px-3 py-3">Score</th>
-                                <th className="px-4 py-3">Previous School</th>
-                                <th className="px-3 py-3">Term / Year</th>
-                                <th className="px-3 py-3">Source</th>
-                                <th className="px-3 py-3">Status</th>
-                                <th className="px-5 py-3 text-right">Actions</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-indigo-50 font-medium text-slate-800">
-                              <tbody className="divide-y divide-slate-100 text-slate-800">
-                                {profile.externalExamRecords.map((rec) => {
-                                  const max = rec.maxMarks ?? 100;
-                                  const pct = max > 0 ? Math.round((rec.marksObtained / max) * 100) : null;
-                                  const wasEdited = rec.originalMarks !== null && rec.originalMarks !== undefined && rec.originalMarks !== rec.marksObtained;
-                                  const revCount = rec.revisions?.length ?? 0;
-                                  return (
-                                    <tr key={rec.id} className="hover:bg-indigo-50/30">
-                                      <td className="px-4 py-2.5 font-bold text-slate-900">{rec.subject}</td>
-                                      <td className="px-3 py-2.5 font-mono font-bold text-indigo-700">{rec.marksObtained}</td>
-                                      <td className="px-3 py-2.5 font-mono text-slate-500">{max}</td>
-                                      <td className="px-3 py-2.5 font-semibold text-slate-700">{pct !== null ? `${pct}%` : "—"}</td>
-                                      <td className="px-4 py-2.5 text-slate-600">{rec.originSchool || "External Institution"}</td>
-                                      <td className="px-3 py-2.5 text-slate-500">{rec.examYear || "—"}</td>
-                                      <td className="px-3 py-2.5 text-right">
-                                        <span
-                                          className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${rec.isVerified
-                                            ? "bg-emerald-100 text-emerald-800"
-                                            : "bg-amber-100 text-amber-800"
-                                            }`}
+            {profile.externalExamRecords && profile.externalExamRecords.length > 0 ? (
+              <div className="overflow-x-auto bg-white">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="px-5 py-3">Subject</th>
+                      <th className="px-3 py-3">Marks</th>
+                      <th className="px-3 py-3">Score</th>
+                      <th className="px-4 py-3">Previous School</th>
+                      <th className="px-3 py-3">Term / Year</th>
+                      <th className="px-3 py-3">Source</th>
+                      <th className="px-3 py-3">Status</th>
+                      <th className="px-5 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-800">
+                    {profile.externalExamRecords.map((rec) => {
+                      const max = rec.maxMarks ?? 100;
+                      const pct = max > 0 ? Math.round((rec.marksObtained / max) * 100) : null;
+                      const wasEdited = rec.originalMarks !== null && rec.originalMarks !== undefined && rec.originalMarks !== rec.marksObtained;
+                      const revCount = rec.revisions?.length ?? 0;
+                      return (
                         <tr key={rec.id} className="transition hover:bg-indigo-50/25">
                                           <td className="px-5 py-3">
                                             <div className="font-bold text-slate-900">{rec.subject}</div>
@@ -3310,8 +3265,7 @@ export function StudentProfilePage() {
                                             >
                                               {rec.isVerified ? <CheckCircle2 className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
                                               {rec.isVerified ? "Verified" : "Unverified"}
-                                            </span>
-                                          </button>
+                                            </button>
                                       </td>
                                       <td className="px-5 py-3 text-right">
                                         <div className="inline-flex items-center justify-end gap-1.5">
@@ -3349,8 +3303,6 @@ export function StudentProfilePage() {
                               </tbody>
                             </table>
                           </div>
-                        </section>
-          )}
                         ) : (
                         <div className="flex flex-col items-center justify-center bg-white/80 px-6 py-8 text-center">
                           <p className="text-sm font-semibold text-slate-700">No external previous-school Term 1 records yet</p>
@@ -4628,138 +4580,14 @@ export function StudentProfilePage() {
                     </div>
                   ) : null}
 
-                  {/* FULL PHOTO LIGHTBOX VIEWER */}
-                  {viewImage && (
-                    <ImageViewerModal
-                      src={viewImage}
-                      alt={fullName}
-                      onClose={() => setViewImage(null)}
-                    />
-                  )}
-              </div>
-              <button type="button" onClick={() => setExtEditTarget(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs font-semibold text-slate-700">
-                New Marks Obtained *
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-mono text-slate-900 focus:border-indigo-500 focus:outline-none"
-                  value={extEditMarks}
-                  onChange={(e) => setExtEditMarks(e.target.value)}
-                  required
-                />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Max Marks *
-                <input
-                  type="number"
-                  step="any"
-                  min="1"
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-mono text-slate-900 focus:border-indigo-500 focus:outline-none"
-                  value={extEditMaxMarks}
-                  onChange={(e) => setExtEditMaxMarks(e.target.value)}
-                  required
-                />
-              </label>
-            </div>
-
-            <label className="block text-xs font-semibold text-slate-700">
-              Reason for Change *
-              <textarea
-                className="mt-1 min-h-20 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-                placeholder="Explain why this previous-school mark is being corrected (recorded in audit log)..."
-                value={extEditReason}
-                onChange={(e) => setExtEditReason(e.target.value)}
-                required
-              />
-            </label>
-
-            <label className="block text-xs font-semibold text-slate-700">
-              Notes (optional)
-              <input
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-                value={extEditNotes}
-                onChange={(e) => setExtEditNotes(e.target.value)}
-              />
-            </label>
-
-            {extError ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{extError}</p> : null}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={extBusy}
-                onClick={() => setExtEditTarget(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={extBusy}
-                className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60 cursor-pointer"
-              >
-                {extBusy ? "Saving..." : "Save Correction"}
-              </button>
-            </div>
-          </form>
-        </div>
-      ) : null}
-
-      {/* EXTERNAL MARK REVISION HISTORY MODAL */}
-      {extHistoryTarget ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs"
-          onClick={() => setExtHistoryTarget(null)}
-        >
-          <div
-            className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Revision History — {extHistoryTarget.subject}</h3>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Original mark: <strong>{extHistoryTarget.originalMarks ?? extHistoryTarget.marksObtained}</strong> / {extHistoryTarget.maxMarks ?? 100}
-                  {extHistoryTarget.createdByName ? ` · Entered by ${extHistoryTarget.createdByName}` : ""}
-                </p>
-              </div>
-              <button type="button" onClick={() => setExtHistoryTarget(null)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
-              {(extHistoryTarget.revisions ?? []).map((rev) => (
-                <div key={rev.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-bold text-slate-900">
-                      {rev.previousMarks} → <span className="text-indigo-700">{rev.newMarks}</span>
-                    </span>
-                    <span className="text-[11px] text-slate-500">{new Date(rev.createdAt).toLocaleString()}</span>
-                  </div>
-                  <p className="mt-1 text-slate-700">{rev.reason}</p>
-                  <p className="mt-1 text-[11px] font-medium text-slate-500">Edited by {rev.editedByName}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
       {/* FULL PHOTO LIGHTBOX VIEWER */}
-      <ImageViewerModal
-        isOpen={Boolean(viewImage)}
-        src={viewImage}
-        title={fullName}
-        subtitle={profile.permanentId}
-        onClose={() => setViewImage(null)}
-      />
-    </div>
+<ImageViewerModal
+  isOpen={Boolean(viewImage)}
+  src={viewImage}
+  title={fullName}
+  subtitle={profile.permanentId}
+  onClose={() => setViewImage(null)}
+/>
+    </div >
   );
 }
