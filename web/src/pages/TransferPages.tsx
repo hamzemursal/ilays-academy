@@ -985,23 +985,25 @@ export function TransfersPage() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* 1. HERO HEADER */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-950 p-6 text-white shadow-xl sm:p-8">
-        <div className="absolute right-0 top-0 -mr-16 -mt-16 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-20 h-64 w-64 rounded-full bg-indigo-500/10 blur-2xl pointer-events-none" />
+      {/* 1. HERO HEADER — Soft Balanced Blue */}
+      <div className="relative overflow-hidden rounded-3xl border border-blue-200/80 bg-gradient-to-br from-blue-50/90 via-white to-sky-50/80 p-6 shadow-xs sm:p-8">
+        <div className="pointer-events-none absolute right-0 top-0 -mr-16 -mt-16 h-72 w-72 rounded-full bg-blue-200/30 blur-3xl" />
+        <div className="pointer-events-none absolute bottom-0 left-1/3 -mb-20 h-64 w-64 rounded-full bg-sky-200/30 blur-2xl" />
 
         <div className="relative z-10 flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-300">
+            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/80 bg-white/90 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-blue-700 shadow-2xs">
               <span>Students</span>
               <span>›</span>
-              <span className="text-white">Transfers Hub</span>
+              <span className="text-blue-900 font-bold">Transfers Hub</span>
             </div>
-            <h1 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl text-white flex items-center gap-3">
-              <ArrowLeftRight className="h-8 w-8 text-blue-400" />
-              Student Transfers & Section Moves
+            <h1 className="mt-2.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-blue-600 text-white shadow-sm">
+                <ArrowLeftRight className="h-5 w-5" />
+              </span>
+              Student Transfers &amp; Section Moves
             </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
               Move students seamlessly between sections within your school, or transfer students to other partner schools with full academic continuity.
             </p>
           </div>
@@ -1010,7 +1012,7 @@ export function TransfersPage() {
             <button
               onClick={() => load()}
               disabled={refreshing}
-              className="inline-flex items-center gap-2 rounded-2xl bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white/20 active:scale-95 border border-white/10"
+              className="inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-bold text-blue-700 shadow-2xs transition hover:bg-blue-50 active:scale-95 border border-blue-200 cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
               Refresh
@@ -1020,28 +1022,28 @@ export function TransfersPage() {
 
         {/* METRIC CHIPS */}
         <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl bg-white/5 p-3.5 backdrop-blur-md border border-white/10">
-            <span className="text-xs font-medium text-slate-400">Class Enrolled</span>
-            <p className="mt-1 text-2xl font-black text-white">{students.length}</p>
-            <span className="text-[11px] text-blue-300">{sourceClass?.label ?? "Active section"}</span>
+          <div className="rounded-2xl bg-white/90 p-3.5 border border-blue-100 shadow-2xs">
+            <span className="text-xs font-semibold text-slate-600">Class Enrolled</span>
+            <p className="mt-1 text-2xl font-black text-slate-900">{students.length}</p>
+            <span className="text-[11px] font-medium text-blue-600">{sourceClass?.label ?? "Active section"}</span>
           </div>
 
-          <div className="rounded-2xl bg-white/5 p-3.5 backdrop-blur-md border border-white/10">
-            <span className="text-xs font-medium text-slate-400">Selected</span>
-            <p className="mt-1 text-2xl font-black text-blue-400">{selectedEnrollmentIds.length}</p>
-            <span className="text-[11px] text-slate-300">Ready for action</span>
+          <div className="rounded-2xl bg-white/90 p-3.5 border border-sky-100 shadow-2xs">
+            <span className="text-xs font-semibold text-slate-600">Selected</span>
+            <p className="mt-1 text-2xl font-black text-blue-600">{selectedEnrollmentIds.length}</p>
+            <span className="text-[11px] text-slate-500">Ready for action</span>
           </div>
 
-          <div className="rounded-2xl bg-white/5 p-3.5 backdrop-blur-md border border-white/10">
-            <span className="text-xs font-medium text-slate-400">Incoming Requests</span>
-            <p className="mt-1 text-2xl font-black text-amber-300">{pendingIncomingCount}</p>
-            <span className="text-[11px] text-amber-200">Awaiting your review</span>
+          <div className="rounded-2xl bg-white/90 p-3.5 border border-amber-100 shadow-2xs">
+            <span className="text-xs font-semibold text-slate-600">Incoming Requests</span>
+            <p className="mt-1 text-2xl font-black text-amber-600">{pendingIncomingCount}</p>
+            <span className="text-[11px] text-amber-700">Awaiting your review</span>
           </div>
 
-          <div className="rounded-2xl bg-white/5 p-3.5 backdrop-blur-md border border-white/10">
-            <span className="text-xs font-medium text-slate-400">Outgoing Pending</span>
-            <p className="mt-1 text-2xl font-black text-indigo-300">{pendingOutgoingCount}</p>
-            <span className="text-[11px] text-slate-300">Awaiting acceptance</span>
+          <div className="rounded-2xl bg-white/90 p-3.5 border border-indigo-100 shadow-2xs">
+            <span className="text-xs font-semibold text-slate-600">Outgoing Pending</span>
+            <p className="mt-1 text-2xl font-black text-indigo-600">{pendingOutgoingCount}</p>
+            <span className="text-[11px] text-slate-500">Awaiting acceptance</span>
           </div>
         </div>
       </div>
