@@ -397,26 +397,26 @@ export function AuditPage() {
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Page Header Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-gradient-to-br from-slate-900 via-slate-850 to-blue-950 p-6 text-white shadow-xl sm:p-8">
-        <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-blue-500/10 blur-3xl" />
-        <div className="absolute -left-16 -bottom-16 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl" />
+      {/* Page Header Banner — Soft Balanced Blue */}
+      <section className="relative overflow-hidden rounded-3xl border border-blue-200/80 bg-gradient-to-br from-blue-50/90 via-white to-sky-50/80 p-6 shadow-xs sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-60 w-60 rounded-full bg-blue-200/30 blur-3xl" />
+        <div className="pointer-events-none absolute -left-16 -bottom-16 h-60 w-60 rounded-full bg-sky-200/30 blur-3xl" />
 
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-200 backdrop-blur-sm">
-              <ShieldCheck className="h-3.5 w-3.5 text-blue-400" />
-              <span>Immutable Governance & Activity Trail</span>
-              <span className="h-1 w-1 rounded-full bg-blue-400" />
-              <span className="flex items-center gap-1 text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-blue-200/80 bg-white/90 px-3 py-1 text-xs font-semibold text-blue-800 shadow-2xs">
+              <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
+              <span>Immutable Governance &amp; Activity Trail</span>
+              <span className="h-1 w-1 rounded-full bg-blue-300" />
+              <span className="flex items-center gap-1 font-bold text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Live Monitoring
               </span>
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
-              School Audit & Compliance Log
+            <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+              School Audit &amp; Compliance Log
             </h1>
-            <p className="max-w-2xl text-xs sm:text-sm text-slate-300 font-normal leading-relaxed">
+            <p className="max-w-2xl text-xs sm:text-sm text-slate-600 font-normal leading-relaxed">
               Complete, tamper-evident audit record tracking student re-enrollments, internal/external transfers, document downloads, examination adjustments, and administrator actions.
             </p>
           </div>
@@ -427,10 +427,10 @@ export function AuditPage() {
               type="button"
               onClick={() => loadData(true)}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-xs font-semibold text-blue-700 shadow-2xs transition hover:bg-blue-50 active:scale-95 disabled:opacity-50 cursor-pointer"
               title="Refresh audit events"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-blue-400" : ""}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-blue-600" : ""}`} />
               <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
             </button>
 
@@ -438,7 +438,7 @@ export function AuditPage() {
               type="button"
               onClick={exportCSV}
               disabled={!filteredRows.length}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-blue-500/25 transition hover:from-blue-500 hover:to-indigo-500 active:scale-95 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-blue-500/20 transition hover:bg-blue-500 active:scale-95 disabled:opacity-50 cursor-pointer"
             >
               <FileDown className="h-4 w-4" />
               <span>Export CSV</span>
@@ -450,51 +450,51 @@ export function AuditPage() {
       {/* Metric / KPI Cards */}
       <section className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 sm:gap-4">
         {/* Total Events */}
-        <div className="group rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm transition hover:shadow-md">
+        <div className="group rounded-2xl border border-blue-100/90 bg-gradient-to-br from-white to-blue-50/35 p-4 shadow-2xs transition hover:shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Total Audit Logs</span>
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+            <span className="text-xs font-semibold text-slate-600">Total Audit Logs</span>
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-blue-100/80 text-blue-700 ring-1 ring-blue-200/60">
               <Activity className="h-4 w-4" />
             </span>
           </div>
           <p className="mt-2 text-2xl font-black text-slate-900">{stats.total}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">Captured in this school</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">Captured in this school</p>
         </div>
 
         {/* Transfers & Returns */}
-        <div className="group rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm transition hover:shadow-md">
+        <div className="group rounded-2xl border border-emerald-100/90 bg-gradient-to-br from-white to-emerald-50/30 p-4 shadow-2xs transition hover:shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Student Movements</span>
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
+            <span className="text-xs font-semibold text-slate-600">Student Movements</span>
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-100/80 text-emerald-700 ring-1 ring-emerald-200/60">
               <ArrowRightLeft className="h-4 w-4" />
             </span>
           </div>
           <p className="mt-2 text-2xl font-black text-emerald-700">{stats.transfers}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">Returns & Transfers</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">Returns &amp; Transfers</p>
         </div>
 
         {/* Documents Downloaded */}
-        <div className="group rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm transition hover:shadow-md">
+        <div className="group rounded-2xl border border-sky-100/90 bg-gradient-to-br from-white to-sky-50/35 p-4 shadow-2xs transition hover:shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Official Docs</span>
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100">
+            <span className="text-xs font-semibold text-slate-600">Official Docs</span>
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-sky-100/80 text-sky-700 ring-1 ring-sky-200/60">
               <FileCheck2 className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-black text-indigo-700">{stats.documents}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">TC & Transcript prints</p>
+          <p className="mt-2 text-2xl font-black text-sky-700">{stats.documents}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">TC &amp; Transcript prints</p>
         </div>
 
         {/* Unique Administrators */}
-        <div className="group rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm transition hover:shadow-md">
+        <div className="group rounded-2xl border border-indigo-100/90 bg-gradient-to-br from-white to-indigo-50/30 p-4 shadow-2xs transition hover:shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Active Staff</span>
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100">
+            <span className="text-xs font-semibold text-slate-600">Active Staff</span>
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-indigo-100/80 text-indigo-700 ring-1 ring-indigo-200/60">
               <Users className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-2 text-2xl font-black text-violet-700">{stats.uniqueActors}</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">Logged administrators</p>
+          <p className="mt-2 text-2xl font-black text-indigo-700">{stats.uniqueActors}</p>
+          <p className="mt-0.5 text-[11px] text-slate-500">Logged administrators</p>
         </div>
       </section>
 
