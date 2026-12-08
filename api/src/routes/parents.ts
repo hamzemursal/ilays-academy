@@ -40,7 +40,9 @@ function parentVisibleAtSchool(schoolId: string) {
   return {
     OR: [
       { registeredSchoolId: schoolId },
+      { schools: { some: { schoolId } } },
       { students: { some: { student: { enrollments: { some: { schoolId } } } } } },
+      { students: { some: { student: { alumniRecords: { some: { schoolId } } } } } },
     ],
   };
 }
