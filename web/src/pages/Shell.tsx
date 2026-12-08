@@ -1416,7 +1416,7 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
       name: school.name,
       address: school.address ?? "",
       type: school.type,
-      adminId: school.admin?.id ?? "",
+      adminId: school.admin?.userId ?? school.admin?.id ?? "",
       firstName: names.firstName,
       middleName: names.middleName,
       lastName: names.lastName,

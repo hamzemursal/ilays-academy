@@ -56,7 +56,7 @@ async function nextValue(tx: Prisma.TransactionClient, key: string) {
   return rows[0].value;
 }
 
-async function nextAdminPublicId(tx: Prisma.TransactionClient, orgId: string): Promise<string> {
+export async function nextAdminPublicId(tx: Prisma.TransactionClient, orgId: string): Promise<string> {
   while (true) {
     const seq = await nextValue(tx, `admin:${orgId}`);
     const candidate = `ADM-${String(seq).padStart(5, "0")}`;

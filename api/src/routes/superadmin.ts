@@ -16,6 +16,7 @@ import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import { issueSetPasswordLink } from "../lib/accountLink.js";
 import { assertPhotoSize, detectImage, cloudinaryEnabled, uploadCloudinary } from "../lib/photos.js";
+import { nextAdminPublicId } from "./employeeManagement.js";
 
 const EDUCATION_NETWORK = "Ilays Academy";
 
@@ -923,8 +924,13 @@ superadminRouter.patch("/superadmin/schools/:id/admins/:userId", async (req, res
     if (!body.success) throw new HttpError(400, "The admin's three names, phone number, and email are required.");
     const school = await prisma.school.findUnique({ where: { id: String(req.params.id) } });
     if (!school) throw new HttpError(404, "School was not found.");
+    const paramId = String(req.params.userId);
     const admin = await prisma.user.findFirst({
-      where: { id: String(req.params.userId), schoolId: school.id, role: "SCHOOL_ADMIN" },
+      where: {
+        schoolId: school.id,
+        role: "SCHOOL_ADMIN",
+        OR: [{ id: paramId }, { schoolAdmin: { id: paramId } }],
+      },
     });
     if (!admin) throw new HttpError(404, "School admin was not found.");
     const email = body.data.email.toLowerCase();
@@ -962,29 +968,60 @@ superadminRouter.post("/superadmin/schools/:id/admins", async (req, res, next) =
     const email = body.data.email.toLowerCase();
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) throw new HttpError(409, "This email is already used by another account.");
-    const invite = newRefreshToken();
     const user = await prisma.$transaction(async (tx) => {
+      const activeBranchAdmin = await tx.adminSchool.findFirst({
+        where: { schoolId: school.id, status: "ACTIVE" },
+      });
+      if (activeBranchAdmin) {
+        throw new HttpError(400, "This branch already has an active School Admin.");
+      }
+
+      const publicId = await nextAdminPublicId(tx, school.organizationId);
+      const emp = await tx.employee.create({
+        data: {
+          organizationId: school.organizationId,
+          firstName: body.data.firstName,
+          middleName: body.data.middleName || null,
+          lastName: body.data.lastName,
+          phone: body.data.phone,
+          email,
+          status: "ACTIVE",
+        },
+      });
       const created = await tx.user.create({
         data: {
           email,
           role: "SCHOOL_ADMIN",
           status: "INVITED",
           firstName: body.data.firstName,
-          lastName: `${body.data.middleName} ${body.data.lastName}`,
+          lastName: `${body.data.middleName} ${body.data.lastName}`.trim(),
           phone: body.data.phone,
           schoolId: school.id,
           isDemo: false,
         },
       });
-      await tx.inviteToken.create({
+      const schoolAdmin = await tx.schoolAdmin.create({
         data: {
+          publicId,
           userId: created.id,
-          tokenHash: invite.tokenHash,
-          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          organizationId: school.organizationId,
+          employeeId: emp.id,
+          status: "ACTIVE",
+          joinedAt: new Date(),
+        },
+      });
+      await tx.adminSchool.create({
+        data: {
+          adminId: schoolAdmin.id,
+          schoolId: school.id,
+          status: "ACTIVE",
+          assignedAt: new Date(),
+          assignedByUserId: req.authUser!.id,
         },
       });
       return created;
     });
+    const setPasswordPath = await issueSetPasswordLink(user.id);
     await writeAudit({
       schoolId: school.id,
       actorUserId: req.authUser!.id,
@@ -996,7 +1033,7 @@ superadminRouter.post("/superadmin/schools/:id/admins", async (req, res, next) =
     res.status(201).json({
       id: user.id,
       email: user.email,
-      setPasswordPath: `/set-password/${invite.token}`,
+      setPasswordPath,
     });
   } catch (error) {
     next(error);
