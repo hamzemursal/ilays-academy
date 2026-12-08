@@ -264,8 +264,11 @@ type ExamReader = {
 };
 
 export function summarizeExternalTerm1(records: ExternalTermRecord[]): TermAverage | null {
-  const valid = records.filter((r) => (r.term ?? "TERM_1") === "TERM_1" && r.isVerified !== false);
-  if (valid.length === 0) return null;
+  const allTerm1 = records.filter((r) => !r.term || r.term === "TERM_1");
+  if (allTerm1.length === 0) return null;
+  const verified = allTerm1.filter((r) => r.isVerified !== false);
+  const valid = verified.length > 0 ? verified : allTerm1;
+  const allVerified = verified.length === allTerm1.length;
   let obtained = 0;
   let possible = 0;
   const subjects: SubjectLine[] = valid.map((rec) => {
@@ -294,7 +297,7 @@ export function summarizeExternalTerm1(records: ExternalTermRecord[]): TermAvera
     obtained,
     possible,
     average: roundPercent(obtained, possible),
-    status: "final",
+    status: allVerified ? "final" : "provisional",
     source: "EXTERNAL",
     originSchool: valid[0]?.originSchool ?? null,
     gradeOrClass: valid[0]?.gradeOrClass ?? null,

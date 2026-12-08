@@ -1650,12 +1650,28 @@ studentsRouter.post("/students/:id/external-marks", requireRole("SCHOOL_ADMIN"),
       throw new HttpError(409, `Subject "${body.data.subject}" already exists in this student's external ${body.data.term} record.`);
     }
 
+    const resolvedEnrollment = !body.data.enrollmentId || !body.data.academicYearId
+      ? await prisma.enrollment.findFirst({
+          where: {
+            studentId: student.id,
+            schoolId: school.id,
+            ...(body.data.examYear ? { academicYear: { name: body.data.examYear } } : {}),
+          },
+          orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+          select: { id: true, academicYearId: true },
+        }) ?? await prisma.enrollment.findFirst({
+          where: { studentId: student.id, schoolId: school.id },
+          orderBy: [{ createdAt: "desc" }],
+          select: { id: true, academicYearId: true },
+        })
+      : null;
+
     const created = await prisma.externalExamRecord.create({
       data: {
         studentId: student.id,
         schoolId: school.id,
-        enrollmentId: body.data.enrollmentId || null,
-        academicYearId: body.data.academicYearId || null,
+        enrollmentId: body.data.enrollmentId || resolvedEnrollment?.id || null,
+        academicYearId: body.data.academicYearId || resolvedEnrollment?.academicYearId || null,
         term: body.data.term,
         originSchool: body.data.originSchool.trim(),
         subject: body.data.subject.trim(),
@@ -1728,6 +1744,22 @@ studentsRouter.post("/students/:id/external-marks/import", requireRole("SCHOOL_A
       }
     }
 
+    const resolvedImportEnrollment = !body.data.academicYearId
+      ? await prisma.enrollment.findFirst({
+          where: {
+            studentId: student.id,
+            schoolId: school.id,
+            ...(body.data.examYear ? { academicYear: { name: body.data.examYear } } : {}),
+          },
+          orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+          select: { id: true, academicYearId: true },
+        }) ?? await prisma.enrollment.findFirst({
+          where: { studentId: student.id, schoolId: school.id },
+          orderBy: [{ createdAt: "desc" }],
+          select: { id: true, academicYearId: true },
+        })
+      : null;
+
     const now = new Date();
     const createdRows = await prisma.$transaction(
       body.data.rows.map((row) =>
@@ -1735,7 +1767,8 @@ studentsRouter.post("/students/:id/external-marks/import", requireRole("SCHOOL_A
           data: {
             studentId: student.id,
             schoolId: school.id,
-            academicYearId: body.data.academicYearId || null,
+            enrollmentId: resolvedImportEnrollment?.id || null,
+            academicYearId: body.data.academicYearId || resolvedImportEnrollment?.academicYearId || null,
             term: body.data.term,
             originSchool: body.data.originSchool.trim(),
             subject: row.subject.trim(),
