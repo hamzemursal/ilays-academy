@@ -31,6 +31,7 @@ import { ResultsBoardPage } from "./pages/MarksPages";
 import { AnnouncementsInboxPage, SchoolAnnouncementsPage, SuperAdminAnnouncementsPage } from "./pages/AnnouncementPages";
 import { SuperAdminRecoveryConsolePage, SuperAdminRecoveryPage } from "./pages/SuperAdminRecoveryPage";
 import { StaffPage, StaffProfilePage } from "./pages/StaffPage";
+import { EmployeeProfilePage } from "./pages/EmployeeProfilePage";
 import { SchoolAccountantsPage } from "./pages/SchoolAccountantsPage";
 import { StaffDashboardPage, StaffMyProfilePage } from "./pages/StaffPortalPages";
 import { SetPasswordPage, TeacherProfilePage, TeachersPage } from "./pages/TeacherPages";
@@ -98,6 +99,8 @@ export function App() {
       <Route path="/school/staff" element={<Protected user={user} role="SCHOOL_ADMIN" title="Staff"><StaffPage /></Protected>} />
       <Route path="/school/staff/:staffId" element={<Protected user={user} role="SCHOOL_ADMIN" title="Staff profile"><StaffProfilePage /></Protected>} />
       <Route path="/superadmin/staff/:staffId" element={<Protected user={user} role="SUPER_ADMIN" title="Staff profile"><StaffProfilePage /></Protected>} />
+      <Route path="/school/employees/:id/profile" element={<Protected user={user} role="SCHOOL_ADMIN" title="Employee Profile"><EmployeeProfilePage /></Protected>} />
+      <Route path="/superadmin/employees/:id/profile" element={<Protected user={user} role="SUPER_ADMIN" title="Employee Profile"><EmployeeProfilePage /></Protected>} />
       <Route path="/school/accountants" element={<Protected user={user} role="SCHOOL_ADMIN" title="Accountants"><SchoolAccountantsPage user={user ?? undefined} /></Protected>} />
       <Route path="/school/exams" element={<Protected user={user} role="SCHOOL_ADMIN" title="Exams"><ExamsPage /></Protected>} />
       <Route path="/school/marks" element={<PortalIndex user={user} role="SCHOOL_ADMIN" to="/school/results" />} />

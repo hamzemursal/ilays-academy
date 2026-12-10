@@ -43,6 +43,7 @@ import { api, type SessionUser } from "../lib/api";
 import { PasswordLinkDialog, passwordLinkUrl } from "../components/PasswordLinkDialog";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { AdminAvatar } from "../components/AdminAvatar";
+import { UnifiedEmployeeManager } from "../components/UnifiedEmployeeManager";
 import { EmployeeScheduleModule } from "../components/EmployeeScheduleModule";
 import { EmployeeOperationsModule } from "../components/EmployeeOperationsModule";
 import { EditablePositionCombobox } from "../components/EditablePositionCombobox";
@@ -93,6 +94,7 @@ type RegistryStaff = {
 };
 
 export function StaffPage() {
+  const [viewMode, setViewMode] = useState<"UNIFIED" | "LEGACY">("UNIFIED");
   const [rows, setRows] = useState<StaffRow[]>([]);
   const [categories, setCategories] = useState<StaffCategory[]>([]);
   const [showAdd, setShowAdd] = useState(false);
@@ -384,8 +386,52 @@ export function StaffPage() {
     });
   }, [rows, searchFilter, categoryFilter, statusFilter, roleFilter]);
 
+  if (viewMode === "UNIFIED") {
+    return (
+      <div className="space-y-4">
+        <div className="flex justify-end">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs font-semibold shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setViewMode("UNIFIED")}
+              className="rounded-lg bg-blue-600 px-3 py-1.5 text-white cursor-pointer"
+            >
+              Unified Employee Directory (EMP-XXXXX)
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("LEGACY")}
+              className="rounded-lg px-3 py-1.5 text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              Operations & Legacy Staff View
+            </button>
+          </div>
+        </div>
+        <UnifiedEmployeeManager mode="SCHOOL_ADMIN" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-xs font-semibold shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setViewMode("UNIFIED")}
+            className="rounded-lg px-3 py-1.5 text-slate-600 hover:text-slate-900 cursor-pointer"
+          >
+            Unified Employee Directory (EMP-XXXXX)
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("LEGACY")}
+            className="rounded-lg bg-blue-600 px-3 py-1.5 text-white cursor-pointer"
+          >
+            Operations & Legacy Staff View
+          </button>
+        </div>
+      </div>
       {/* Header Card */}
       <div className="rounded-3xl border border-slate-100 bg-white p-6 sm:p-7 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">

@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import { writeAudit } from "../lib/audit.js";
+import { ensureEmployeeTaxonomy, resolveApprovedPosition } from "../lib/employeeTaxonomy.js";
 
 async function schoolOfAdmin(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId }, include: { school: true } });
@@ -30,127 +31,40 @@ async function resolveMainOrg(userSchoolOrgId?: string | null): Promise<string |
   return mainOrg?.id ?? null;
 }
 
-const DEFAULT_STAFF_CATEGORIES = [
-  {
-    name: "Staff Roles",
-    description: "Core institution operational staff positions",
-    positions: [
-      { name: "Attendance", description: "Class attendance tracking and verification" },
-      { name: "Accountant", description: "Finance, billing, fees, and accounting" },
-      { name: "Guard", description: "Campus security, gate control, and safety" },
-    ],
-  },
-];
+async function loadDepartmentsForUser(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, include: { school: true } });
+  if (!user) throw new HttpError(401, "Authentication required.");
 
-const ALLOWED_STAFF_POSITION_NAMES = ["Attendance", "Accountant", "Guard"];
+  const orgId = await resolveMainOrg(user.school?.organizationId);
+  if (!orgId) return [];
 
-async function ensureDefaultCategories(orgId: string) {
-  // 1. Deactivate all legacy/cluttered categories
-  await prisma.staffCategory.updateMany({
-    where: {
-      organizationId: orgId,
-      name: { not: "Staff Roles" },
-    },
-    data: { isActive: false },
-  });
-
-  // 2. Deactivate any positions that are not among the 3 allowed standard roles
-  await prisma.jobPosition.updateMany({
-    where: {
-      organizationId: orgId,
-      name: { notIn: ALLOWED_STAFF_POSITION_NAMES },
-    },
-    data: { isActive: false },
-  });
-
-  // 3. Ensure "Staff Roles" category exists and is active
-  let cat = await prisma.staffCategory.findUnique({
-    where: { organizationId_name: { organizationId: orgId, name: "Staff Roles" } },
-  });
-  if (!cat) {
-    cat = await prisma.staffCategory.create({
-      data: {
-        organizationId: orgId,
-        name: "Staff Roles",
-        description: "Standard institution operational staff positions",
-        isActive: true,
-      },
-    });
-  } else if (!cat.isActive) {
-    cat = await prisma.staffCategory.update({
-      where: { id: cat.id },
-      data: { isActive: true },
-    });
-  }
-
-  // 4. Ensure the 3 standard positions exist and are active
-  for (const posDef of DEFAULT_STAFF_CATEGORIES[0].positions) {
-    const existing = await prisma.jobPosition.findUnique({
-      where: {
-        categoryId_name: {
-          categoryId: cat.id,
-          name: posDef.name,
-        },
-      },
-    });
-    if (!existing) {
-      await prisma.jobPosition.create({
-        data: {
-          organizationId: orgId,
-          categoryId: cat.id,
-          name: posDef.name,
-          description: posDef.description,
-          isActive: true,
-        },
-      });
-    } else if (!existing.isActive) {
-      await prisma.jobPosition.update({
-        where: { id: existing.id },
-        data: { isActive: true },
-      });
-    }
-  }
+  const departments = await ensureEmployeeTaxonomy(orgId);
+  return departments.map((dept) => ({
+    id: dept.id,
+    name: dept.name,
+    description: dept.description,
+    positions: dept.positions.map((pos) => ({
+      id: pos.id,
+      name: pos.name,
+      description: pos.description,
+      permissionScope: pos.permissionScope,
+      responsibility: resolveApprovedPosition(pos.name)?.position.responsibility ?? pos.responsibility,
+    })),
+  }));
 }
 
-// Get all active categories with their active job positions (strictly the 3 allowed roles)
+// Get all 4 approved departments with their 12 approved job positions
 staffPositionsRouter.get("/staff-categories", requireAuth, async (req, res, next) => {
   try {
-    const user = await prisma.user.findUnique({ where: { id: req.authUser!.id }, include: { school: true } });
-    if (!user) throw new HttpError(401, "Authentication required.");
+    res.json(await loadDepartmentsForUser(req.authUser!.id));
+  } catch (error) {
+    next(error);
+  }
+});
 
-    const orgId = await resolveMainOrg(user.school?.organizationId);
-
-    if (!orgId) {
-      res.json([]);
-      return;
-    }
-
-    // Always ensure database is cleaned of clutter and standard 3 roles are present
-    await ensureDefaultCategories(orgId);
-
-    const categories = await prisma.staffCategory.findMany({
-      where: { organizationId: orgId, name: "Staff Roles", isActive: true },
-      orderBy: { name: "asc" },
-      include: {
-        positions: {
-          where: { isActive: true, name: { in: ALLOWED_STAFF_POSITION_NAMES } },
-          orderBy: { name: "asc" },
-        },
-      },
-    });
-
-    res.json(
-      categories.map((cat) => ({
-        id: cat.id,
-        name: cat.name,
-        description: cat.description,
-        positions: cat.positions.map((pos) => ({
-          id: pos.id,
-          name: pos.name,
-          description: pos.description,
-        })),
-      })),
-    );
+staffPositionsRouter.get("/employee-departments", requireAuth, async (req, res, next) => {
+  try {
+    res.json(await loadDepartmentsForUser(req.authUser!.id));
   } catch (error) {
     next(error);
   }
@@ -276,7 +190,7 @@ staffPositionsRouter.get("/superadmin/staff-categories", requireAuth, requireRol
     });
 
     if (categories.length === 0) {
-      await ensureDefaultCategories(orgId);
+      await ensureEmployeeTaxonomy(orgId);
       categories = await prisma.staffCategory.findMany({
         where: { organizationId: orgId },
         orderBy: { name: "asc" },

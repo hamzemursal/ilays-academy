@@ -46,6 +46,7 @@ import {
 import { api } from "../lib/api";
 import { PasswordLinkDialog } from "./PasswordLinkDialog";
 import { AdminAvatar, ImageViewerModal } from "./AdminAvatar";
+import { UnifiedEmployeeManager } from "./UnifiedEmployeeManager";
 
 // ============================================================================
 // TYPES
@@ -202,6 +203,21 @@ export type BranchJobTimeItem = {
 // ============================================================================
 
 export function SuperAdminGlobalEmployeesTab() {
+  const [schools, setSchools] = useState<Array<{ id: string; name: string }>>([]);
+
+  useEffect(() => {
+    api<any>("/api/v1/superadmin/schools")
+      .then((res) => {
+        const list = Array.isArray(res) ? res : res.schools || [];
+        setSchools(list.map((s: any) => ({ id: s.id, name: s.name })));
+      })
+      .catch(() => {});
+  }, []);
+
+  return <UnifiedEmployeeManager mode="SUPER_ADMIN" branches={schools} />;
+}
+
+function LegacySuperAdminGlobalEmployeesTab() {
   const navigate = useNavigate();
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -512,9 +528,9 @@ export function SuperAdminGlobalEmployeesTab() {
         </button>
       </div>
 
-      {/* FULL EMPLOYEE PROFILE CARD (Inline on page, NOT a modal window) */}
+      {/* FULL EMPLOYEE PROFILE CARD (Embedded Card on page, NOT a popup window) */}
       {selectedEmp && (
-        <div className="mb-6 rounded-3xl border-2 border-blue-200 bg-white p-5 sm:p-6 shadow-lg animate-in fade-in duration-200">
+        <div className="mb-6 rounded-3xl border-2 border-blue-300 bg-white p-5 sm:p-6 shadow-lg animate-in fade-in duration-200">
           {/* Card Header */}
           <div className="flex items-start justify-between border-b border-slate-100 pb-4">
             <div className="flex items-center gap-3.5">
@@ -532,11 +548,11 @@ export function SuperAdminGlobalEmployeesTab() {
                   </span>
                 </div>
                 <h3 className="text-lg sm:text-xl font-bold text-slate-950 mt-0.5">
-                  {selectedEmp.firstName} {selectedEmp.middleName ? selectedEmp.middleName + ' ' : ''}
+                  {selectedEmp.firstName} {selectedEmp.middleName ? selectedEmp.middleName + " " : ""}
                   {selectedEmp.lastName}
                 </h3>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  National ID: {selectedEmp.nationalId || 'Not registered'} · Phone: {selectedEmp.phone || 'No phone'}
+                  National ID: {selectedEmp.nationalId || "Not registered"} · Phone: {selectedEmp.phone || "No phone"}
                 </p>
               </div>
             </div>
@@ -551,13 +567,13 @@ export function SuperAdminGlobalEmployeesTab() {
           </div>
 
           <div className="mt-5 space-y-6">
-            {/* Linked Job Identities Section */}
+            {/* Linked Job Identities Cards */}
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Linked Independent Job Identities
               </h4>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                {/* School Admin */}
+                {/* School Admin Card */}
                 {selectedEmp.schoolAdmins?.map((adm: any) => (
                   <div
                     key={adm.id}
@@ -574,60 +590,112 @@ export function SuperAdminGlobalEmployeesTab() {
                         <span className="font-semibold text-slate-700">Admin Email:</span> {adm.user?.email}
                       </p>
                       <p>
-                        <span className="font-semibold text-slate-700">Assigned Branches:</span>{' '}
-                        {adm.branches?.map((b: any) => b.school.name).join(', ') || 'None'}
+                        <span className="font-semibold text-slate-700">Assigned Branches:</span>{" "}
+                        {adm.branches?.map((b: any) => b.school.name).join(", ") || "None"}
                       </p>
+                    </div>
+                    <div className="mt-3 pt-2 border-t border-emerald-200/60 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/superadmin/admins/${adm.id}`)}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-900 transition"
+                      >
+                        <span>Open Admin Page →</span>
+                      </button>
                     </div>
                   </div>
                 ))}
 
-                {/* Teacher */}
+                {/* Teacher Card */}
                 {selectedEmp.teachers?.map((tch: any) => (
-                  <div
-                    key={tch.id}
-                    className="rounded-2xl border border-sky-200 bg-sky-50/40 p-4 shadow-2xs"
-                  >
+                  <div key={tch.id} className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 shadow-2xs">
                     <div className="flex items-center justify-between">
-                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800">
+                      <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-800">
                         Teacher
                       </span>
-                      <strong className="font-mono text-sm font-bold text-sky-950">{tch.publicId}</strong>
+                      <strong className="font-mono text-sm font-bold text-blue-950">{tch.publicId}</strong>
                     </div>
                     <div className="mt-3 text-xs space-y-1 text-slate-600">
                       <p>
-                        <span className="font-semibold text-slate-700">Campus:</span> {tch.school?.name}
+                        <span className="font-semibold text-slate-700">Teacher Email:</span> {tch.user?.email}
                       </p>
                       <p>
-                        <span className="font-semibold text-slate-700">Specialization:</span>{' '}
-                        {tch.specialization || 'None listed'}
+                        <span className="font-semibold text-slate-700">Teaching Schools:</span>{" "}
+                        {tch.schools?.map((s: any) => s.school.name).join(", ") || "None"}
                       </p>
+                    </div>
+                    <div className="mt-3 pt-2 border-t border-blue-200/60 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/school/teachers/${tch.id}`)}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:text-blue-900 transition"
+                      >
+                        <span>Open Teacher Page →</span>
+                      </button>
                     </div>
                   </div>
                 ))}
 
-                {/* Operational Staff */}
-                {selectedEmp.staffMembers?.map((stf: any) => (
+                {/* Accountant Card */}
+                {selectedEmp.accountants?.map((acc: any) => (
                   <div
-                    key={stf.id}
-                    className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 shadow-2xs sm:col-span-2"
+                    key={acc.id}
+                    className="rounded-2xl border border-purple-200 bg-purple-50/40 p-4 shadow-2xs"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-bold text-indigo-800">
-                        Operational Staff
+                      <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[11px] font-bold text-purple-800">
+                        Accountant
                       </span>
-                      <strong className="font-mono text-sm font-bold text-indigo-950">{stf.publicId}</strong>
+                      <strong className="font-mono text-sm font-bold text-purple-950">{acc.publicId}</strong>
                     </div>
                     <div className="mt-3 text-xs space-y-1 text-slate-600">
                       <p>
-                        <span className="font-semibold text-slate-700">Positions:</span>{' '}
-                        {stf.employments
-                          ?.map((e: any) => e.position?.title || e.position?.code || 'Staff')
-                          .join(', ') || 'General Staff'}
+                        <span className="font-semibold text-slate-700">Accountant Email:</span> {acc.user?.email}
                       </p>
                       <p>
-                        <span className="font-semibold text-slate-700">Branches:</span>{' '}
-                        {stf.employments?.map((e: any) => e.school.name).join(', ') || 'None'}
+                        <span className="font-semibold text-slate-700">Assigned Branches:</span>{" "}
+                        {acc.branches?.map((b: any) => b.school.name).join(", ") || "None"}
                       </p>
+                    </div>
+                    <div className="mt-3 pt-2 border-t border-purple-200/60 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/school/staff/${acc.id}`)}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 hover:text-purple-900 transition"
+                      >
+                        <span>Open Accountant Page →</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Staff Card */}
+                {selectedEmp.staffMembers?.map((stf: any) => (
+                  <div key={stf.id} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 shadow-2xs">
+                    <div className="flex items-center justify-between">
+                      <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-800">
+                        Staff
+                      </span>
+                      <strong className="font-mono text-sm font-bold text-slate-950">{stf.publicId}</strong>
+                    </div>
+                    <div className="mt-3 text-xs space-y-1 text-slate-600">
+                      <p>
+                        <span className="font-semibold text-slate-700">Position:</span>{" "}
+                        {stf.employments?.[0]?.position?.name || stf.designation || "Staff Member"}
+                      </p>
+                      <p>
+                        <span className="font-semibold text-slate-700">Branches:</span>{" "}
+                        {stf.employments?.map((e: any) => e.school.name).join(", ") || "None"}
+                      </p>
+                    </div>
+                    <div className="mt-3 pt-2 border-t border-slate-200 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/school/staff/${stf.id}`)}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 hover:text-blue-600 transition"
+                      >
+                        <span>Open Staff Page →</span>
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -668,6 +736,16 @@ export function SuperAdminGlobalEmployeesTab() {
                 )}
               </div>
             </div>
+          </div>
+
+          <div className="mt-6 flex justify-end border-t border-slate-100 pt-3">
+            <button
+              type="button"
+              onClick={() => setSelectedEmp(null)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            >
+              Xidh Card-ka (Close Profile Card)
+            </button>
           </div>
         </div>
       )}
@@ -1345,6 +1423,174 @@ export function SuperAdminGlobalEmployeesTab() {
         </div>
       )}
 
+      {/* FULL EMPLOYEE PROFILE DRAWER / MODAL */}
+      {selectedEmp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 text-white font-bold text-lg shadow-sm">
+                  {selectedEmp.firstName[0]}
+                  {selectedEmp.lastName[0]}
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-slate-950">
+                    {selectedEmp.firstName} {selectedEmp.middleName ? selectedEmp.middleName + " " : ""}
+                    {selectedEmp.lastName}
+                  </h3>
+                  <p className="text-xs text-slate-500 font-medium">
+                    National ID: {selectedEmp.nationalId || "Not registered"} · Phone: {selectedEmp.phone}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedEmp(null)}
+                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 transition"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-6">
+              {/* Linked Job Identities Cards */}
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Linked Independent Job Identities
+                </h4>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {/* School Admin Card */}
+                  {selectedEmp.schoolAdmins?.map((adm: any) => (
+                    <div
+                      key={adm.id}
+                      className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-2xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                          School Admin
+                        </span>
+                        <strong className="font-mono text-sm font-bold text-emerald-950">{adm.publicId}</strong>
+                      </div>
+                      <div className="mt-3 text-xs space-y-1 text-slate-600">
+                        <p>
+                          <span className="font-semibold text-slate-700">Admin Email:</span> {adm.user?.email}
+                        </p>
+                        <p>
+                          <span className="font-semibold text-slate-700">Assigned Branches:</span>{" "}
+                          {adm.branches?.map((b: any) => b.school.name).join(", ") || "None"}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Teacher Card */}
+                  {selectedEmp.teachers?.map((tch: any) => (
+                    <div key={tch.id} className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 shadow-2xs">
+                      <div className="flex items-center justify-between">
+                        <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-800">
+                          Teacher
+                        </span>
+                        <strong className="font-mono text-sm font-bold text-blue-950">{tch.publicId}</strong>
+                      </div>
+                      <div className="mt-3 text-xs space-y-1 text-slate-600">
+                        <p>
+                          <span className="font-semibold text-slate-700">Teacher Email:</span> {tch.user?.email}
+                        </p>
+                        <p>
+                          <span className="font-semibold text-slate-700">Teaching Schools:</span>{" "}
+                          {tch.schools?.map((s: any) => s.school.name).join(", ") || "None"}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Accountant Card */}
+                  {selectedEmp.accountants?.map((acc: any) => (
+                    <div
+                      key={acc.id}
+                      className="rounded-2xl border border-purple-200 bg-purple-50/40 p-4 shadow-2xs"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[11px] font-bold text-purple-800">
+                          Accountant
+                        </span>
+                        <strong className="font-mono text-sm font-bold text-purple-950">{acc.publicId}</strong>
+                      </div>
+                      <div className="mt-3 text-xs space-y-1 text-slate-600">
+                        <p>
+                          <span className="font-semibold text-slate-700">Accountant Email:</span> {acc.user?.email}
+                        </p>
+                        <p>
+                          <span className="font-semibold text-slate-700">Assigned Branches:</span>{" "}
+                          {acc.branches?.map((b: any) => b.school.name).join(", ") || "None"}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Staff Card */}
+                  {selectedEmp.staffMembers?.map((stf: any) => (
+                    <div key={stf.id} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 shadow-2xs">
+                      <div className="flex items-center justify-between">
+                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-800">
+                          Staff
+                        </span>
+                        <strong className="font-mono text-sm font-bold text-slate-950">{stf.publicId}</strong>
+                      </div>
+                      <div className="mt-3 text-xs space-y-1 text-slate-600">
+                        <p>
+                          <span className="font-semibold text-slate-700">Position:</span>{" "}
+                          {stf.employments[0]?.position?.name || stf.designation || "Staff Member"}
+                        </p>
+                        <p>
+                          <span className="font-semibold text-slate-700">Branches:</span>{" "}
+                          {stf.employments?.map((e: any) => e.school.name).join(", ") || "None"}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Salary Contracts Section */}
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Independent Salary Contracts ({selectedEmp.salaryContracts?.length || 0})
+                </h4>
+                <div className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200 overflow-hidden bg-white">
+                  {selectedEmp.salaryContracts?.length ? (
+                    selectedEmp.salaryContracts.map((c: any) => (
+                      <div key={c.id} className="p-3.5 flex items-center justify-between text-xs">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-slate-900">{c.jobType} Contract</span>
+                            <span className="text-slate-400">·</span>
+                            <span className="text-slate-600">{c.school.name}</span>
+                          </div>
+                          <p className="text-[11px] text-slate-400 mt-0.5">
+                            Started: {new Date(c.startDate).toLocaleDateString()} · Frequency: {c.payFrequency}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <span className="font-bold text-emerald-700 text-sm">
+                            ${c.baseSalary} {c.currency}
+                          </span>
+                          <span className="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                            {c.status}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="p-4 text-xs text-slate-400 italic text-center">No salary contracts registered yet.</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -3522,9 +3768,8 @@ export function SuperAdminAccountantsTab() {
                     <td className="py-2 px-3">
                       <div className="flex flex-col gap-0.5">
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold w-fit ${
-                            acc.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"
-                          }`}
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold w-fit ${acc.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"
+                            }`}
                         >
                           {acc.status}
                         </span>
@@ -3769,11 +4014,10 @@ export function SuperAdminAccountantsTab() {
                     <div className="flex items-center gap-2">
                       <h5 className="text-base font-bold text-slate-900 truncate">{profileTarget.name}</h5>
                       <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          profileTarget.status === "ACTIVE"
-                            ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                            : "bg-slate-200 text-slate-700"
-                        }`}
+                        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${profileTarget.status === "ACTIVE"
+                          ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                          : "bg-slate-200 text-slate-700"
+                          }`}
                       >
                         {profileTarget.status}
                       </span>

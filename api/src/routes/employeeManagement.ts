@@ -158,6 +158,7 @@ employeeManagementRouter.get(
           ...(q
             ? {
                 OR: [
+                  { employeeCode: { contains: q, mode: "insensitive" } },
                   { firstName: { contains: q, mode: "insensitive" } },
                   { lastName: { contains: q, mode: "insensitive" } },
                   { phone: { contains: q, mode: "insensitive" } },
@@ -200,6 +201,14 @@ employeeManagementRouter.get(
           salaryContracts: {
             where: { status: "ACTIVE" },
             select: { id: true, baseSalary: true, currency: true, jobType: true, schoolId: true },
+          },
+          assignments: {
+            include: {
+              school: { select: { id: true, name: true, code: true } },
+              department: { select: { id: true, name: true } },
+              jobPosition: { select: { id: true, name: true, permissionScope: true } },
+            },
+            orderBy: [{ status: "asc" }, { assignedAt: "desc" }],
           },
         },
         orderBy: { createdAt: "desc" },
@@ -269,6 +278,7 @@ employeeManagementRouter.get(
 
           return {
             id: emp.id,
+            employeeCode: emp.employeeCode,
             name: `${emp.firstName} ${emp.middleName ? emp.middleName + " " : ""}${emp.lastName}`.trim(),
             firstName: emp.firstName,
             middleName: emp.middleName,
@@ -281,6 +291,7 @@ employeeManagementRouter.get(
             status: emp.status,
             jobsCount: jobs.length,
             jobs,
+            assignments: emp.assignments,
             activeContractsCount: emp.salaryContracts.length,
             createdAt: emp.createdAt,
           };
@@ -2251,8 +2262,10 @@ employeeManagementRouter.post(
           });
           if (!existingEmp) throw new HttpError(404, "Selected Global Employee profile not found.");
         } else {
+          const empCode = await nextEmployeeCode(tx, orgId);
           const emp = await tx.employee.create({
             data: {
+              employeeCode: empCode,
               organizationId: orgId,
               firstName: body.data.firstName,
               middleName: body.data.middleName || null,

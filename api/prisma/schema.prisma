@@ -945,32 +945,35 @@ model StaffEmployment {
 }
 
 model StaffCategory {
-  id             String            @id @default(cuid())
+  id             String               @id @default(cuid())
   organizationId String
   name           String
   description    String?
-  isActive       Boolean           @default(true)
+  isActive       Boolean              @default(true)
   positions      JobPosition[]
   requests       PositionRequest[]
-  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  assignments    EmployeeAssignment[]
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
 
   @@unique([organizationId, name])
 }
 
 model JobPosition {
-  id             String            @id @default(cuid())
-  organizationId String
-  categoryId     String
-  name           String
-  description    String?
-  isActive       Boolean           @default(true)
-  category       StaffCategory     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employments    StaffEmployment[]
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
+  id              String               @id @default(cuid())
+  organizationId  String
+  categoryId      String
+  name            String
+  description     String?
+  permissionScope String?
+  isActive        Boolean              @default(true)
+  category        StaffCategory        @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  organization    Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employments     StaffEmployment[]
+  assignments     EmployeeAssignment[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
 
   @@unique([categoryId, name])
 }
@@ -1221,9 +1224,12 @@ model Employee {
   dateOfBirth     DateTime?
   address         String?
   photoUrl        String?
-  photoStorageKey String?
-  status          AccountStatus     @default(ACTIVE)
-  organization    Organization      @relation(fields: [organizationId], references: [id])
+  photoStorageKey    String?
+  status             AccountStatus     @default(ACTIVE)
+  deactivatedAt      DateTime?
+  deactivatedByUserId String?
+  deactivationReason String?
+  organization       Organization      @relation(fields: [organizationId], references: [id])
   
   schoolAdmins    SchoolAdmin[]
   teachers        Teacher[]
@@ -1433,10 +1439,12 @@ model BranchJobTime {
 
 enum ResponsibilityEnum {
   ATTENDANCE
+  ADMINISTRATION
   FINANCE
   ACCOUNTING
   GUARD
   RECEPTIONIST
+  CLEANING
 }
 
 enum AssignmentStatus {
@@ -1445,23 +1453,33 @@ enum AssignmentStatus {
 }
 
 model EmployeeAssignment {
-  id                   String             @id @default(cuid())
-  employeeId           String?
-  schoolId             String
-  responsibility       ResponsibilityEnum
-  status               AssignmentStatus   @default(ACTIVE)
-  assignedAt           DateTime           @default(now())
-  deactivatedAt        DateTime?
-  originalEmployeeCode String
-  allClasses           Boolean            @default(true)
-  assignedClassIds     String[]           @default([])
+  id                     String             @id @default(cuid())
+  employeeId             String?
+  schoolId               String
+  departmentId           String?
+  jobPositionId          String?
+  responsibility         ResponsibilityEnum
+  status                 AssignmentStatus   @default(ACTIVE)
+  assignedAt             DateTime           @default(now())
+  assignedByUserId       String?
+  deactivatedAt          DateTime?
+  endedByUserId          String?
+  endReason              String?
+  replacedByAssignmentId String?
+  originalEmployeeCode   String
+  allClasses             Boolean            @default(true)
+  assignedClassIds       String[]           @default([])
 
-  employee             Employee?          @relation(fields: [employeeId], references: [id], onDelete: SetNull)
-  school               School             @relation(fields: [schoolId], references: [id], onDelete: Restrict)
-  schedules            EmployeeSchedule[]
+  employee               Employee?          @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  school                 School             @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  department             StaffCategory?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  jobPosition            JobPosition?       @relation(fields: [jobPositionId], references: [id], onDelete: SetNull)
+  schedules              EmployeeSchedule[]
 
   @@index([schoolId])
   @@index([employeeId])
+  @@index([departmentId])
+  @@index([jobPositionId])
   @@index([status])
 }
 

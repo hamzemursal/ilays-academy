@@ -25,6 +25,7 @@ import { staffPositionsRouter } from "./routes/staffPositions.js";
 import { schoolSettingsRouter } from "./routes/schoolSettings.js";
 import { superadminRouter } from "./routes/superadmin.js";
 import { employeeManagementRouter } from "./routes/employeeManagement.js";
+import { unifiedEmployeesRouter } from "./routes/unifiedEmployees.js";
 import { transfersRouter } from "./routes/transfers.js";
 import { conductRouter } from "./routes/conduct.js";
 import { branchAssignmentRouter } from "./routes/branchAssignments.js";
@@ -119,6 +120,7 @@ export function createApp() {
   app.use("/api/v1", schoolSettingsRouter);
   app.use("/api/v1", superadminRouter);
   app.use("/api/v1", employeeManagementRouter);
+  app.use("/api/v1", unifiedEmployeesRouter);
   app.use("/api/v1", branchAssignmentRouter);
   app.use("/api/v1", visitorsRouter);
   app.use("/api/v1", employeeSchedulesRouter);
