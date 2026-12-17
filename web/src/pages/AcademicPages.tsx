@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { ClassFeeOverviewCard, SectionFeeOverviewPanel } from "../components/ClassSectionFeeWidgets";
 import {
   ArrowLeft,
   ArrowRight,
@@ -36,6 +37,7 @@ import {
   Printer,
   Award,
   BarChart3,
+  Wallet,
 } from "lucide-react";
 import { api } from "../lib/api";
 import { Avatar, DataTable } from "../components/PeopleList";
@@ -143,6 +145,9 @@ type SectionDetail = {
   annualAverage?: number | null;
   totals: {
     students: number;
+    activeStudents?: number;
+    transferredOutStudents?: number;
+    totalHistorical?: number;
     teachers: number;
     subjects: number;
     attendanceRate?: number | null;
@@ -162,6 +167,12 @@ type SectionDetail = {
     parentPhone?: string | null;
     enrollmentStatus?: string;
     status?: string;
+    isExternalTransfer?: boolean;
+    externalTransfer?: {
+      transferDate: string | null;
+      destinationSchoolName: string | null;
+      certificateNumber: string;
+    } | null;
     term1Average?: number | null;
     term2Average?: number | null;
     annualAverage?: number | null;
@@ -435,8 +446,8 @@ export function AcademicYearsPage() {
           type="button"
           onClick={() => setTab("years")}
           className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold transition ${tab === "years"
-              ? "bg-blue-600 text-white shadow-sm"
-              : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
+            ? "bg-blue-600 text-white shadow-sm"
+            : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
             }`}
         >
           <CalendarDays className="h-3.5 w-3.5" />
@@ -450,8 +461,8 @@ export function AcademicYearsPage() {
           type="button"
           onClick={() => setTab("subjects")}
           className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold transition ${tab === "subjects"
-              ? "bg-blue-600 text-white shadow-sm"
-              : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
+            ? "bg-blue-600 text-white shadow-sm"
+            : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
             }`}
         >
           <BookOpen className="h-3.5 w-3.5" />
@@ -465,8 +476,8 @@ export function AcademicYearsPage() {
           type="button"
           onClick={() => setTab("exams")}
           className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold transition ${tab === "exams"
-              ? "bg-blue-600 text-white shadow-sm"
-              : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
+            ? "bg-blue-600 text-white shadow-sm"
+            : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
             }`}
         >
           <GraduationCap className="h-3.5 w-3.5" />
@@ -488,11 +499,10 @@ export function AcademicYearsPage() {
             {years.map((year) => (
               <div
                 key={year.id}
-                className={`group relative flex flex-col justify-between rounded-2xl border p-4 sm:p-5 shadow-xs transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 ${
-                  year.isCurrent
-                    ? "border-emerald-300 bg-gradient-to-b from-emerald-50/40 via-white to-white ring-1 ring-emerald-500/15"
-                    : "border-slate-200/90 bg-white hover:border-blue-300"
-                }`}
+                className={`group relative flex flex-col justify-between rounded-2xl border p-4 sm:p-5 shadow-xs transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 ${year.isCurrent
+                  ? "border-emerald-300 bg-gradient-to-b from-emerald-50/40 via-white to-white ring-1 ring-emerald-500/15"
+                  : "border-slate-200/90 bg-white hover:border-blue-300"
+                  }`}
               >
                 <div className="space-y-3.5">
                   {/* Card Header: Session Badge & Actions */}
@@ -547,11 +557,10 @@ export function AcademicYearsPage() {
                   <Link to={`/school/academic-years/${year.id}`} className="group/link block">
                     <div className="flex items-center gap-3">
                       <div
-                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition group-hover/link:scale-105 ${
-                          year.isCurrent
-                            ? "bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm"
-                            : "bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-600 ring-1 ring-blue-100/60"
-                        }`}
+                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition group-hover/link:scale-105 ${year.isCurrent
+                          ? "bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm"
+                          : "bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-600 ring-1 ring-blue-100/60"
+                          }`}
                       >
                         <CalendarDays className="h-5 w-5" />
                       </div>
@@ -1296,6 +1305,9 @@ export function ClassGroupPage() {
         </div>
       </div>
 
+      {/* Automatic Class Fee Overview */}
+      <ClassFeeOverviewCard classGroupId={data.id} />
+
       {/* Add Section Form Modal/Card */}
       {showAdd ? (
         <form
@@ -1368,33 +1380,30 @@ export function ClassGroupPage() {
                   <button
                     type="button"
                     onClick={() => setSectionTermsScope("BOTH_TERMS")}
-                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
-                      sectionTermsScope === "BOTH_TERMS"
-                        ? "border-emerald-500 bg-white text-emerald-900 ring-1 ring-emerald-500 shadow-xs"
-                        : "border-slate-200 bg-white/70 text-slate-700 hover:bg-white"
-                    }`}
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${sectionTermsScope === "BOTH_TERMS"
+                      ? "border-emerald-500 bg-white text-emerald-900 ring-1 ring-emerald-500 shadow-xs"
+                      : "border-slate-200 bg-white/70 text-slate-700 hover:bg-white"
+                      }`}
                   >
                     Both Terms
                   </button>
                   <button
                     type="button"
                     onClick={() => setSectionTermsScope("TERM_1_ONLY")}
-                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
-                      sectionTermsScope === "TERM_1_ONLY"
-                        ? "border-sky-500 bg-white text-sky-900 ring-1 ring-sky-500 shadow-xs"
-                        : "border-slate-200 bg-white/70 text-slate-700 hover:bg-white"
-                    }`}
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${sectionTermsScope === "TERM_1_ONLY"
+                      ? "border-sky-500 bg-white text-sky-900 ring-1 ring-sky-500 shadow-xs"
+                      : "border-slate-200 bg-white/70 text-slate-700 hover:bg-white"
+                      }`}
                   >
                     Term 1 Only
                   </button>
                   <button
                     type="button"
                     onClick={() => setSectionTermsScope("TERM_2_ONLY")}
-                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
-                      sectionTermsScope === "TERM_2_ONLY"
-                        ? "border-purple-500 bg-white text-purple-900 ring-1 ring-purple-500 shadow-xs"
-                        : "border-slate-200 bg-white/70 text-slate-700 hover:bg-white"
-                    }`}
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${sectionTermsScope === "TERM_2_ONLY"
+                      ? "border-purple-500 bg-white text-purple-900 ring-1 ring-purple-500 shadow-xs"
+                      : "border-slate-200 bg-white/70 text-slate-700 hover:bg-white"
+                      }`}
                   >
                     Term 2 Only
                   </button>
@@ -1407,8 +1416,8 @@ export function ClassGroupPage() {
                     <label
                       key={subject.id}
                       className={`inline-flex items-center gap-2 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${isChecked
-                          ? "border-blue-500 bg-blue-50 text-blue-700 shadow-sm"
-                          : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                        ? "border-blue-500 bg-blue-50 text-blue-700 shadow-sm"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                         }`}
                     >
                       <input
@@ -1616,8 +1625,8 @@ export function ClassGroupPage() {
                           )
                         }
                         className={`rounded-xl px-2.5 py-1 text-xs font-semibold transition ${active
-                            ? "bg-blue-600 text-white shadow-sm"
-                            : "bg-white text-slate-700 border border-slate-200 hover:border-slate-300"
+                          ? "bg-blue-600 text-white shadow-sm"
+                          : "bg-white text-slate-700 border border-slate-200 hover:border-slate-300"
                           }`}
                       >
                         {sub.name}
@@ -1671,7 +1680,9 @@ export function SectionPage() {
   const { sectionId } = useParams();
   const [data, setData] = useState<SectionDetail | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"students" | "teachers" | "subjects" | "exams" | "attendance" | "timetable" | "documents">("students");
+  const [tab, setTab] = useState<"students" | "fees" | "teachers" | "subjects" | "exams" | "attendance" | "timetable">("students");
+  const [studentSearch, setStudentSearch] = useState("");
+  const [studentStatusFilter, setStudentStatusFilter] = useState<"ACTIVE" | "TRANSFERRED_OUT" | "ALL">("ACTIVE");
   const [showSubjectAssign, setShowSubjectAssign] = useState(false);
   const [selectedSubjectIds, setSelectedSubjectIds] = useState<string[]>([]);
   const [assignTermsScope, setAssignTermsScope] = useState<"BOTH_TERMS" | "TERM_1_ONLY" | "TERM_2_ONLY">("BOTH_TERMS");
@@ -1908,9 +1919,12 @@ export function SectionPage() {
     }
   }
 
-  async function loadSection() {
+  async function loadSection(syncDefaultFilter = false) {
     const section = await api<SectionDetail>(`/api/v1/sections/${sectionId}`);
     setData(section);
+    if (syncDefaultFilter) {
+      setStudentStatusFilter(section.isHistorical ? "ALL" : "ACTIVE");
+    }
     setTeacherSubjectIds((current) => current.filter((id) => section.subjects.some((subject) => subject.id === id)));
     try {
       const teacherRows = await api<Array<{ id: string; name: string; publicId: string }>>("/api/v1/teachers");
@@ -1925,7 +1939,7 @@ export function SectionPage() {
   }
 
   useEffect(() => {
-    loadSection()
+    loadSection(true)
       .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not load section."));
   }, [sectionId]);
 
@@ -2147,8 +2161,17 @@ export function SectionPage() {
               <Users className="h-4 w-4" />
             </div>
             <div>
-              <div className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">{data.totals.students}</div>
-              <div className="text-[10px] sm:text-[11px] font-semibold text-slate-500">{data.isHistorical ? "Historical Students" : "Enrolled Students"}</div>
+              <div className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
+                {data.isHistorical ? (data.totals.totalHistorical ?? data.totals.students) : (data.totals.activeStudents ?? data.totals.students)}
+              </div>
+              <div className="text-[10px] sm:text-[11px] font-semibold text-slate-500">
+                {data.isHistorical ? "Historical Students" : "Enrolled Students"}
+                {(data.totals.transferredOutStudents ?? 0) > 0 && (
+                  <span className="ml-1 text-amber-700 font-bold">
+                    · {data.totals.transferredOutStudents} transferred out
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -2199,13 +2222,13 @@ export function SectionPage() {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200/80 pb-2">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-xs flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={() => setTab("students")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${tab === "students"
-              ? "bg-blue-600 text-white shadow-2xs"
-              : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${tab === "students"
+            ? "bg-blue-600 text-white shadow-xs"
+            : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
             }`}
         >
           <Users className="h-3.5 w-3.5" />
@@ -2214,16 +2237,28 @@ export function SectionPage() {
             className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${tab === "students" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
               }`}
           >
-            {data.totals.students}
+            {data.isHistorical ? (data.totals.totalHistorical ?? data.totals.students) : (data.totals.activeStudents ?? data.totals.students)}
           </span>
         </button>
 
         <button
           type="button"
+          onClick={() => setTab("fees")}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${tab === "fees"
+            ? "bg-[#0F766E] text-white shadow-xs"
+            : "text-slate-600 hover:bg-teal-50/70 hover:text-[#0F766E]"
+            }`}
+        >
+          <Wallet className="h-3.5 w-3.5" />
+          <span>Fees & Payments</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setTab("subjects")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${tab === "subjects"
-              ? "bg-blue-600 text-white shadow-2xs"
-              : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${tab === "subjects"
+            ? "bg-blue-600 text-white shadow-xs"
+            : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
             }`}
         >
           <BookOpen className="h-3.5 w-3.5" />
@@ -2239,9 +2274,9 @@ export function SectionPage() {
         <button
           type="button"
           onClick={() => setTab("teachers")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${tab === "teachers"
-              ? "bg-blue-600 text-white shadow-2xs"
-              : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${tab === "teachers"
+            ? "bg-blue-600 text-white shadow-xs"
+            : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
             }`}
         >
           <GraduationCap className="h-3.5 w-3.5" />
@@ -2257,9 +2292,9 @@ export function SectionPage() {
         <button
           type="button"
           onClick={() => setTab("exams")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${tab === "exams"
-              ? "bg-blue-600 text-white shadow-2xs"
-              : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${tab === "exams"
+            ? "bg-blue-600 text-white shadow-xs"
+            : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
             }`}
         >
           <Award className="h-3.5 w-3.5" />
@@ -2275,9 +2310,9 @@ export function SectionPage() {
         <button
           type="button"
           onClick={() => setTab("attendance")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${tab === "attendance"
-              ? "bg-blue-600 text-white shadow-2xs"
-              : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${tab === "attendance"
+            ? "bg-blue-600 text-white shadow-xs"
+            : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
             }`}
         >
           <Calendar className="h-3.5 w-3.5" />
@@ -2287,33 +2322,20 @@ export function SectionPage() {
         <button
           type="button"
           onClick={() => setTab("timetable")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${tab === "timetable"
-              ? "bg-blue-600 text-white shadow-2xs"
-              : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${tab === "timetable"
+            ? "bg-blue-600 text-white shadow-xs"
+            : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
             }`}
         >
           <Clock className="h-3.5 w-3.5" />
           <span>Timetable</span>
         </button>
-
-        <button
-          type="button"
-          onClick={() => setTab("documents")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${tab === "documents"
-              ? "bg-blue-600 text-white shadow-2xs"
-              : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200/80"
-            }`}
-        >
-          <FileText className="h-3.5 w-3.5" />
-          <span>Documents</span>
-          <span
-            className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${tab === "documents" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
-              }`}
-          >
-            {data.documents?.length ?? 0}
-          </span>
-        </button>
       </div>
+
+      {/* Tab: Fees & Payments */}
+      {tab === "fees" ? (
+        <SectionFeeOverviewPanel sectionId={data.id} />
+      ) : null}
 
       {error ? (
         <div className="flex items-center gap-2 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-medium text-rose-700">
@@ -2324,17 +2346,91 @@ export function SectionPage() {
 
       {/* Tab 1: Students */}
       {tab === "students" ? (() => {
+        const sq = studentSearch.trim().toLowerCase();
+        const activeRosterCount =
+          data.totals.activeStudents ??
+          data.students.filter((st) => st.enrollmentStatus === "ACTIVE" && !st.isExternalTransfer).length;
+        const transferredOutCount =
+          data.totals.transferredOutStudents ??
+          data.students.filter((st) => Boolean(st.isExternalTransfer || (st.enrollmentStatus === "TRANSFERRED" && st.externalTransfer))).length;
+        const totalHistoricalCount = data.totals.totalHistorical ?? data.students.length;
+
+        const statusFilteredRoster = data.students.filter((st) => {
+          if (studentStatusFilter === "ACTIVE") {
+            return st.enrollmentStatus === "ACTIVE" && !st.isExternalTransfer;
+          }
+          if (studentStatusFilter === "TRANSFERRED_OUT") {
+            return Boolean(st.isExternalTransfer || (st.enrollmentStatus === "TRANSFERRED" && st.externalTransfer));
+          }
+          return true;
+        });
+
+        const filteredRoster = statusFilteredRoster.filter((st) => {
+          if (!sq) return true;
+          const hay = `${st.name} ${st.permanentId} ${st.rollNumber} ${st.parent ?? ""} ${st.externalTransfer?.destinationSchoolName ?? ""}`.toLowerCase();
+          return hay.includes(sq);
+        });
         return (
           <div className="space-y-4">
             <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+              <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm sm:text-base font-bold text-slate-900">Enrolled Students</h2>
-                  <p className="text-[11px] text-slate-500">Active roster for Section {data.name}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {studentStatusFilter === "ACTIVE"
+                      ? `Active roster for Section ${data.name}`
+                      : studentStatusFilter === "TRANSFERRED_OUT"
+                        ? `Externally transferred students from Section ${data.name}`
+                        : `All active and historical students for Section ${data.name}`}
+                  </p>
                 </div>
-                <span className="rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
-                  {data.students.length} Students
-                </span>
+                <div className="flex flex-wrap items-center gap-2.5 flex-1 sm:flex-initial justify-end">
+                  <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50/80 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setStudentStatusFilter("ACTIVE")}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${studentStatusFilter === "ACTIVE"
+                        ? "bg-white text-blue-700 shadow-2xs border border-slate-200/80"
+                        : "text-slate-600 hover:text-slate-900"
+                        }`}
+                    >
+                      Active ({activeRosterCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStudentStatusFilter("TRANSFERRED_OUT")}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${studentStatusFilter === "TRANSFERRED_OUT"
+                        ? "bg-white text-amber-800 shadow-2xs border border-amber-200"
+                        : "text-slate-600 hover:text-slate-900"
+                        }`}
+                    >
+                      Transferred Out ({transferredOutCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStudentStatusFilter("ALL")}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${studentStatusFilter === "ALL"
+                        ? "bg-white text-slate-900 shadow-2xs border border-slate-200/80"
+                        : "text-slate-600 hover:text-slate-900"
+                        }`}
+                    >
+                      All Students ({totalHistoricalCount})
+                    </button>
+                  </div>
+                  <div className="relative flex-1 sm:w-64">
+                    <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={studentSearch}
+                      onChange={(e) => setStudentSearch(e.target.value)}
+                      placeholder="Search student, ID, roll, or parent..."
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-3 py-1.5 text-xs text-slate-800 outline-none focus:bg-white focus:border-blue-500"
+                    />
+                  </div>
+                  <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 shrink-0">
+                    {filteredRoster.length} / {statusFilteredRoster.length}
+                  </span>
+                </div>
               </div>
 
               <div className="overflow-x-auto">
@@ -2353,7 +2449,19 @@ export function SectionPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
-                    {data.students.map((student) => {
+                    {filteredRoster.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="py-8 text-center text-xs text-slate-400">
+                          {sq
+                            ? `No students match "${studentSearch}".`
+                            : studentStatusFilter === "TRANSFERRED_OUT"
+                              ? "No externally transferred students in this section."
+                              : studentStatusFilter === "ACTIVE"
+                                ? "No active enrolled students in this section."
+                                : "No students found in this section."}
+                        </td>
+                      </tr>
+                    ) : filteredRoster.map((student) => {
                       const isTopT1 = student.term1Average != null && student.term1Average >= 90;
                       const isTopT2 = student.term2Average != null && student.term2Average >= 90;
                       const isTopAnnual = student.annualAverage != null && student.annualAverage >= 90;
@@ -2425,11 +2533,10 @@ export function SectionPage() {
                               </span>
                             ) : student.annualAverage != null ? (
                               <span
-                                className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                                  student.annualAverage >= 50
-                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                    : "bg-rose-50 text-rose-700 border border-rose-200"
-                                }`}
+                                className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-bold ${student.annualAverage >= 50
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : "bg-rose-50 text-rose-700 border border-rose-200"
+                                  }`}
                               >
                                 {student.annualAverage}%
                               </span>
@@ -2438,8 +2545,25 @@ export function SectionPage() {
                             )}
                           </td>
                           <td className="py-2.5 px-3">
-                            <span
-                              className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold ${student.enrollmentStatus === "PROMOTED"
+                            {student.isExternalTransfer || (student.enrollmentStatus === "TRANSFERRED" && student.externalTransfer) ? (
+                              <div className="space-y-0.5">
+                                <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                  TRANSFERRED OUT
+                                </span>
+                                {student.externalTransfer?.transferDate && (
+                                  <div className="text-[10px] text-slate-500">
+                                    Date: {new Date(student.externalTransfer.transferDate).toLocaleDateString()}
+                                  </div>
+                                )}
+                                {student.externalTransfer?.destinationSchoolName && (
+                                  <div className="text-[10px] text-slate-500 truncate max-w-[180px]" title={student.externalTransfer.destinationSchoolName}>
+                                    To: {student.externalTransfer.destinationSchoolName}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <span
+                                className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold ${student.enrollmentStatus === "PROMOTED"
                                   ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                   : student.enrollmentStatus === "ALUMNI"
                                     ? "bg-purple-50 text-purple-700 border border-purple-200"
@@ -2448,10 +2572,11 @@ export function SectionPage() {
                                       : student.enrollmentStatus === "TRANSFERRED"
                                         ? "bg-sky-50 text-sky-700 border border-sky-200"
                                         : "bg-blue-50 text-blue-700 border border-blue-200"
-                                }`}
-                            >
-                              {student.enrollmentStatus || "ACTIVE"}
-                            </span>
+                                  }`}
+                              >
+                                {student.enrollmentStatus || "ACTIVE"}
+                              </span>
+                            )}
                           </td>
                           <td className="py-2.5 px-4 text-right">
                             <Link
@@ -2576,8 +2701,8 @@ export function SectionPage() {
                     <label
                       key={subject.id}
                       className={`flex items-center gap-3 rounded-xl border p-3 cursor-pointer transition ${selected
-                          ? "border-blue-500 bg-blue-50 text-blue-700 shadow-sm"
-                          : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                        ? "border-blue-500 bg-blue-50 text-blue-700 shadow-sm"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                         }`}
                     >
                       <input
@@ -2731,11 +2856,10 @@ export function SectionPage() {
                   <button
                     type="button"
                     onClick={() => setAssignTermsScope("BOTH_TERMS")}
-                    className={`p-2.5 rounded-xl border text-left transition font-semibold text-xs flex items-center justify-between ${
-                      assignTermsScope === "BOTH_TERMS"
-                        ? "border-emerald-500 bg-white text-emerald-950 ring-1 ring-emerald-500 shadow-xs"
-                        : "border-slate-200 bg-white/70 hover:bg-white text-slate-700"
-                    }`}
+                    className={`p-2.5 rounded-xl border text-left transition font-semibold text-xs flex items-center justify-between ${assignTermsScope === "BOTH_TERMS"
+                      ? "border-emerald-500 bg-white text-emerald-950 ring-1 ring-emerald-500 shadow-xs"
+                      : "border-slate-200 bg-white/70 hover:bg-white text-slate-700"
+                      }`}
                   >
                     <div className="flex items-center gap-2">
                       <span className="h-2 w-2 rounded-full bg-emerald-500" />
@@ -2746,11 +2870,10 @@ export function SectionPage() {
                   <button
                     type="button"
                     onClick={() => setAssignTermsScope("TERM_1_ONLY")}
-                    className={`p-2.5 rounded-xl border text-left transition font-semibold text-xs flex items-center justify-between ${
-                      assignTermsScope === "TERM_1_ONLY"
-                        ? "border-sky-500 bg-white text-sky-950 ring-1 ring-sky-500 shadow-xs"
-                        : "border-slate-200 bg-white/70 hover:bg-white text-slate-700"
-                    }`}
+                    className={`p-2.5 rounded-xl border text-left transition font-semibold text-xs flex items-center justify-between ${assignTermsScope === "TERM_1_ONLY"
+                      ? "border-sky-500 bg-white text-sky-950 ring-1 ring-sky-500 shadow-xs"
+                      : "border-slate-200 bg-white/70 hover:bg-white text-slate-700"
+                      }`}
                   >
                     <div className="flex items-center gap-2">
                       <span className="h-2 w-2 rounded-full bg-sky-500" />
@@ -2761,11 +2884,10 @@ export function SectionPage() {
                   <button
                     type="button"
                     onClick={() => setAssignTermsScope("TERM_2_ONLY")}
-                    className={`p-2.5 rounded-xl border text-left transition font-semibold text-xs flex items-center justify-between ${
-                      assignTermsScope === "TERM_2_ONLY"
-                        ? "border-purple-500 bg-white text-purple-950 ring-1 ring-purple-500 shadow-xs"
-                        : "border-slate-200 bg-white/70 hover:bg-white text-slate-700"
-                    }`}
+                    className={`p-2.5 rounded-xl border text-left transition font-semibold text-xs flex items-center justify-between ${assignTermsScope === "TERM_2_ONLY"
+                      ? "border-purple-500 bg-white text-purple-950 ring-1 ring-purple-500 shadow-xs"
+                      : "border-slate-200 bg-white/70 hover:bg-white text-slate-700"
+                      }`}
                   >
                     <div className="flex items-center gap-2">
                       <span className="h-2 w-2 rounded-full bg-purple-500" />
@@ -2785,8 +2907,8 @@ export function SectionPage() {
                     <div
                       key={subject.id}
                       className={`rounded-2xl border p-3 transition ${selected
-                          ? "border-blue-500 bg-blue-50/40 shadow-sm ring-1 ring-blue-500"
-                          : "border-slate-200 bg-white hover:border-slate-300"
+                        ? "border-blue-500 bg-blue-50/40 shadow-sm ring-1 ring-blue-500"
+                        : "border-slate-200 bg-white hover:border-slate-300"
                         }`}
                     >
                       <label className="flex cursor-pointer items-center gap-3">
@@ -2913,12 +3035,12 @@ export function SectionPage() {
                       subject.termsScope && subject.termsScope !== "NONE"
                         ? subject.termsScope
                         : subject.inTerm1 && subject.inTerm2
-                        ? "BOTH_TERMS"
-                        : subject.inTerm1
-                        ? "TERM_1_ONLY"
-                        : subject.inTerm2
-                        ? "TERM_2_ONLY"
-                        : "BOTH_TERMS";
+                          ? "BOTH_TERMS"
+                          : subject.inTerm1
+                            ? "TERM_1_ONLY"
+                            : subject.inTerm2
+                              ? "TERM_2_ONLY"
+                              : "BOTH_TERMS";
                     const isUpdating = updatingSubjectTermId === subject.id;
                     const isDeleting = deletingSubjectId === subject.id;
 
@@ -3120,11 +3242,10 @@ export function SectionPage() {
                         if (isEditingMatrix) cancelMatrixEdit();
                         setBroadsheetTerm("TERM_1");
                       }}
-                      className={`rounded-md px-3 py-1 transition ${
-                        broadsheetTerm === "TERM_1"
-                          ? "bg-white text-blue-700 font-bold shadow-2xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
+                      className={`rounded-md px-3 py-1 transition ${broadsheetTerm === "TERM_1"
+                        ? "bg-white text-blue-700 font-bold shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                        }`}
                     >
                       Term 1
                     </button>
@@ -3134,11 +3255,10 @@ export function SectionPage() {
                         if (isEditingMatrix) cancelMatrixEdit();
                         setBroadsheetTerm("TERM_2");
                       }}
-                      className={`rounded-md px-3 py-1 transition ${
-                        broadsheetTerm === "TERM_2"
-                          ? "bg-white text-blue-700 font-bold shadow-2xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
+                      className={`rounded-md px-3 py-1 transition ${broadsheetTerm === "TERM_2"
+                        ? "bg-white text-blue-700 font-bold shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                        }`}
                     >
                       Term 2
                     </button>
@@ -3236,7 +3356,7 @@ export function SectionPage() {
                     <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-slate-600">
                       <th className="py-2.5 px-3 w-12 text-center">Roll #</th>
                       <th className="py-2.5 px-4 min-w-[180px]">Student</th>
-                      
+
                       {/* Dynamic Columns for Every Subject */}
                       {matrixSubjects.map((sub) => (
                         <th
@@ -3273,8 +3393,8 @@ export function SectionPage() {
                     {(data.studentResults ?? []).filter((r) =>
                       resultsSearch
                         ? r.name.toLowerCase().includes(resultsSearch.toLowerCase()) ||
-                          String(r.rollNumber).includes(resultsSearch) ||
-                          r.permanentId.toLowerCase().includes(resultsSearch.toLowerCase())
+                        String(r.rollNumber).includes(resultsSearch) ||
+                        r.permanentId.toLowerCase().includes(resultsSearch.toLowerCase())
                         : true
                     ).map((res) => {
                       const termObj = broadsheetTerm === "TERM_1" ? res.term1 : res.term2;
@@ -3307,9 +3427,8 @@ export function SectionPage() {
                       return (
                         <tr
                           key={res.enrollmentId}
-                          className={`transition ${
-                            isTopAchiever ? "bg-amber-50/40 hover:bg-amber-50/70" : "hover:bg-slate-50/60"
-                          }`}
+                          className={`transition ${isTopAchiever ? "bg-amber-50/40 hover:bg-amber-50/70" : "hover:bg-slate-50/60"
+                            }`}
                         >
                           <td className="py-2.5 px-3 text-center font-bold text-slate-800 font-mono">
                             {res.rollNumber ?? "—"}
@@ -3381,13 +3500,12 @@ export function SectionPage() {
                                   </span>
                                 ) : mark !== null && mark !== undefined ? (
                                   <span
-                                    className={`inline-block font-bold text-xs sm:text-sm px-2 py-0.5 rounded-md ${
-                                      mark >= 90
-                                        ? "bg-amber-100 text-amber-950 font-black border border-amber-300 shadow-2xs"
-                                        : mark < 50
+                                    className={`inline-block font-bold text-xs sm:text-sm px-2 py-0.5 rounded-md ${mark >= 90
+                                      ? "bg-amber-100 text-amber-950 font-black border border-amber-300 shadow-2xs"
+                                      : mark < 50
                                         ? "bg-rose-50 text-rose-700 border border-rose-200 font-bold"
                                         : "text-slate-800"
-                                    }`}
+                                      }`}
                                   >
                                     {mark}
                                   </span>
@@ -3432,11 +3550,10 @@ export function SectionPage() {
                               </span>
                             ) : res.overall.average != null ? (
                               <span
-                                className={`inline-block rounded-md px-2 py-0.5 text-xs font-black ${
-                                  res.overall.average >= 50
-                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                    : "bg-rose-50 text-rose-700 border border-rose-200"
-                                }`}
+                                className={`inline-block rounded-md px-2 py-0.5 text-xs font-black ${res.overall.average >= 50
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : "bg-rose-50 text-rose-700 border border-rose-200"
+                                  }`}
                               >
                                 {res.overall.average}%
                               </span>
@@ -3448,13 +3565,12 @@ export function SectionPage() {
                           {/* Outcome */}
                           <td className="py-2.5 px-3 text-center">
                             <span
-                              className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                                res.outcome === "Passed"
-                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
-                                  : res.outcome === "Retained"
+                              className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold ${res.outcome === "Passed"
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
+                                : res.outcome === "Retained"
                                   ? "bg-amber-50 text-amber-700 border border-amber-100"
                                   : "bg-slate-100 text-slate-600"
-                              }`}
+                                }`}
                             >
                               {res.outcome}
                             </span>
@@ -3505,8 +3621,8 @@ export function SectionPage() {
                     <div className="flex items-center gap-2">
                       <span
                         className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold ${exam.isPublished
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : "bg-amber-50 text-amber-700 border border-amber-200"
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : "bg-amber-50 text-amber-700 border border-amber-200"
                           }`}
                       >
                         {exam.isPublished ? "Published" : "Draft / Pending"}
@@ -3620,12 +3736,12 @@ export function SectionPage() {
                       <td className="py-2.5 px-4 text-right">
                         <span
                           className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold ${sess.status === "PRESENT"
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
-                              : sess.status === "LATE"
-                                ? "bg-amber-50 text-amber-700 border border-amber-100"
-                                : sess.status === "EXCUSED"
-                                  ? "bg-blue-50 text-blue-700 border border-blue-100"
-                                  : "bg-rose-50 text-rose-700 border border-rose-100"
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
+                            : sess.status === "LATE"
+                              ? "bg-amber-50 text-amber-700 border border-amber-100"
+                              : sess.status === "EXCUSED"
+                                ? "bg-blue-50 text-blue-700 border border-blue-100"
+                                : "bg-rose-50 text-rose-700 border border-rose-100"
                             }`}
                         >
                           {sess.status}
@@ -3720,65 +3836,6 @@ export function SectionPage() {
         </div>
       ) : null}
 
-      {/* Tab 7: Documents & Reports */}
-      {tab === "documents" ? (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900">Archived Documents & Reports</h3>
-                <p className="text-[11px] text-slate-500">Student documents, transcripts, and section reports</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                <span>Print Report</span>
-              </button>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/75 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-2.5 px-4">Document Title</th>
-                    <th className="py-2.5 px-3">Category</th>
-                    <th className="py-2.5 px-3">Student</th>
-                    <th className="py-2.5 px-3">File Name</th>
-                    <th className="py-2.5 px-4 text-right">Archived Date</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {(data.documents ?? []).map((doc) => (
-                    <tr key={doc.id} className="hover:bg-slate-50/60 transition">
-                      <td className="py-2.5 px-4 font-bold text-slate-900">{doc.title}</td>
-                      <td className="py-2.5 px-3">
-                        <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                          {doc.kind}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-800 font-medium">{doc.studentName}</td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500">{doc.originalName}</td>
-                      <td className="py-2.5 px-4 text-right text-[11px] text-slate-500">{doc.createdAt}</td>
-                    </tr>
-                  ))}
-                  {!data.documents?.length && (
-                    <tr>
-                      <td colSpan={5} className="py-12 text-center text-slate-400">
-                        <FileText className="mx-auto h-8 w-8 text-slate-300" />
-                        <p className="mt-2 text-sm font-semibold text-slate-600">No documents archived for this section.</p>
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
       {/* Student Marks Breakdown Modal */}
       {selectedStudentForMarks ? (
         <div
@@ -3803,9 +3860,8 @@ export function SectionPage() {
                     <span>·</span>
                     <span>Roll #{selectedStudentForMarks.rollNumber ?? "—"}</span>
                     <span>·</span>
-                    <span className={`font-bold ${
-                      selectedStudentForMarks.outcome === "Passed" ? "text-emerald-600" : "text-amber-600"
-                    }`}>
+                    <span className={`font-bold ${selectedStudentForMarks.outcome === "Passed" ? "text-emerald-600" : "text-amber-600"
+                      }`}>
                       {selectedStudentForMarks.outcome}
                     </span>
                   </div>
@@ -3977,9 +4033,8 @@ export function SectionPage() {
                           {isEditing ? (pct != null ? `${pct}%` : "—") : (sub.percentage != null ? `${sub.percentage}%` : "—")}
                         </td>
                         <td className="py-2 px-3 text-right">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                            sub.published ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${sub.published ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                            }`}>
                             {sub.published ? "Published" : "Pending"}
                           </span>
                         </td>
@@ -4115,9 +4170,8 @@ export function SectionPage() {
                           {isEditing ? (pct != null ? `${pct}%` : "—") : (sub.percentage != null ? `${sub.percentage}%` : "—")}
                         </td>
                         <td className="py-2 px-3 text-right">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                            sub.published ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${sub.published ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                            }`}>
                             {sub.published ? "Published" : "Pending"}
                           </span>
                         </td>

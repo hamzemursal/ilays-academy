@@ -683,6 +683,8 @@ promotionRouter.post("/promotions", async (req, res, next) => {
             studentNumber,
             rollNumber,
             status: "ACTIVE",
+            admittedOn: toYear.startDate,
+            enrollmentStartDate: toYear.startDate,
           },
         });
         await tx.enrollment.update({
@@ -1015,7 +1017,7 @@ promotionRouter.get("/alumni/:studentId", async (req, res, next) => {
       email: (await prisma.user.findFirst({ where: { role: "STUDENT", personKey: student.permanentId }, select: { email: true } }))?.email || null,
       hasLogin: Boolean(await prisma.user.findFirst({ where: { role: "STUDENT", personKey: student.permanentId } })),
       photoUrl: studentPhotoPath(student.id, student.photoUrl, student.photoStorageKey),
-      startedAt: history[0]?.admittedOn ?? null,
+      startedAt: student.admissionDate ?? history[0]?.admittedOn ?? null,
       rollNumber: viewer === "destination" && ownsCurrent && current ? current.rollNumber : completionRoll,
       gender: student.gender === "MALE" ? "Male" : "Female",
       status: student.status,

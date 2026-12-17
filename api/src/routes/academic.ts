@@ -182,6 +182,17 @@ academicRouter.post("/academic-years", async (req, res, next) => {
       where: { schoolId_name: { schoolId: school.id, name: body.data.name } },
     });
     if (duplicate) throw new HttpError(409, "This academic year already exists.");
+    const overlapping = await prisma.academicYear.findFirst({
+      where: {
+        schoolId: school.id,
+        startDate: { lte: endDate },
+        endDate: { gte: startDate },
+      },
+      select: { name: true },
+    });
+    if (overlapping) {
+      throw new HttpError(409, `Academic year dates overlap with existing year (${overlapping.name}).`);
+    }
     const year = await prisma.$transaction(async (tx) => {
       if (body.data.isCurrent) {
         await tx.academicYear.updateMany({ where: { schoolId: school.id }, data: { isCurrent: false } });
@@ -233,8 +244,24 @@ academicRouter.patch("/academic-years/:id", async (req, res, next) => {
     if (body.data.endDate) updateData.endDate = new Date(body.data.endDate);
     if (typeof body.data.isCurrent === "boolean") updateData.isCurrent = body.data.isCurrent;
 
-    if (updateData.startDate && updateData.endDate && updateData.endDate <= updateData.startDate) {
+    const nextStart = updateData.startDate ?? year.startDate;
+    const nextEnd = updateData.endDate ?? year.endDate;
+    if (nextEnd <= nextStart) {
       throw new HttpError(400, "The end date must be after the start date.");
+    }
+    if (updateData.startDate || updateData.endDate) {
+      const overlapping = await prisma.academicYear.findFirst({
+        where: {
+          schoolId: school.id,
+          id: { not: year.id },
+          startDate: { lte: nextEnd },
+          endDate: { gte: nextStart },
+        },
+        select: { name: true },
+      });
+      if (overlapping) {
+        throw new HttpError(409, `Academic year dates overlap with existing year (${overlapping.name}).`);
+      }
     }
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -583,6 +610,15 @@ academicRouter.get("/sections/:id", async (req, res, next) => {
             student: {
               include: { guardians: { include: { guardian: true }, take: 1 } },
             },
+            externalTransfer: {
+              select: {
+                id: true,
+                status: true,
+                confirmedAt: true,
+                destinationSchoolName: true,
+                certificateNumber: true,
+              },
+            },
           },
         },
       },
@@ -861,6 +897,12 @@ academicRouter.get("/sections/:id", async (req, res, next) => {
       };
     });
 
+    const activeStudentsCount = section.enrollments.filter((e) => e.status === "ACTIVE").length;
+    const transferredOutStudentsCount = section.enrollments.filter(
+      (e) => e.status === "TRANSFERRED" && e.externalTransfer?.status === "CONFIRMED",
+    ).length;
+    const totalHistoricalCount = section.enrollments.length;
+
     res.json({
       id: section.id,
       name: section.name,
@@ -875,7 +917,10 @@ academicRouter.get("/sections/:id", async (req, res, next) => {
       isHistorical,
       readOnly: isHistorical,
       totals: {
-        students: section.enrollments.length,
+        students: activeStudentsCount,
+        activeStudents: activeStudentsCount,
+        transferredOutStudents: transferredOutStudentsCount,
+        totalHistorical: totalHistoricalCount,
         teachers: teachers.length,
         subjects: subjects.length,
         attendanceRate,
@@ -888,6 +933,10 @@ academicRouter.get("/sections/:id", async (req, res, next) => {
         const t1 = exam?.term1;
         const t2 = exam?.term2;
         const ov = exam?.overall;
+        const confirmedExternalTransfer =
+          enrollment.status === "TRANSFERRED" && enrollment.externalTransfer?.status === "CONFIRMED"
+            ? enrollment.externalTransfer
+            : null;
         return {
           id: enrollment.student.id,
           enrollmentId: enrollment.id,
@@ -899,6 +948,16 @@ academicRouter.get("/sections/:id", async (req, res, next) => {
           studentNumber: enrollment.studentNumber,
           enrollmentStatus: enrollment.status,
           status: enrollment.status,
+          isExternalTransfer: Boolean(confirmedExternalTransfer),
+          externalTransfer: confirmedExternalTransfer
+            ? {
+                transferDate: confirmedExternalTransfer.confirmedAt
+                  ? confirmedExternalTransfer.confirmedAt.toISOString()
+                  : null,
+                destinationSchoolName: confirmedExternalTransfer.destinationSchoolName ?? null,
+                certificateNumber: confirmedExternalTransfer.certificateNumber,
+              }
+            : null,
           parent: guardian ? `${guardian.firstName} ${guardian.lastName}` : null,
           parentPhone: guardian?.phone ?? null,
           term1Average: t1?.average ?? null,

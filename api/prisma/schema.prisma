@@ -229,6 +229,7 @@ model AcademicYear {
   terms     Term[]
   classes     ClassGroup[]
   enrollments Enrollment[]
+  feeStructures ClassFeeStructure[]
   createdAt   DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
@@ -270,6 +271,8 @@ model ClassGroup {
   subjects       ClassSubject[]
   enrollments    Enrollment[]
   examClasses    ExamClass[]
+  feeStructures  ClassFeeStructure[]
+  sectionOverrides SectionFeeOverride[]
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
@@ -284,6 +287,7 @@ model Section {
   enrollments  Enrollment[]
   subjects     SectionSubject[]
   examSections ExamSection[]
+  feeOverrides SectionFeeOverride[]
   createdAt    DateTime     @default(now())
 
   @@unique([classGroupId, name])
@@ -304,6 +308,7 @@ model Student {
   grandfatherName  String
   gender           Gender
   dateOfBirth      DateTime
+  admissionDate    DateTime?
   phone            String?
   nationalId       String?            @unique
   previousSchoolId String?
@@ -511,6 +516,7 @@ model Enrollment {
   rollNumber     Int
   status         EnrollmentStatus @default(ACTIVE)
   admittedOn     DateTime         @default(now())
+  enrollmentStartDate DateTime?
   student        Student          @relation(fields: [studentId], references: [id])
   school         School           @relation(fields: [schoolId], references: [id])
   academicYear   AcademicYear     @relation(fields: [academicYearId], references: [id])
@@ -519,6 +525,7 @@ model Enrollment {
   results        SubjectResult[]
   attendance     AttendanceRecord[]
   fees           StudentFee[]
+  feeArrangements StudentFeeArrangement[]
   conductReports ConductReport[]
   externalTransfer ExternalTransfer?
   externalExamRecords ExternalExamRecord[]
@@ -536,6 +543,8 @@ enum FeeType {
   EXAM
   UNIFORM
   BOOKS
+  DISCIPLINARY_FINE
+  EXTERNAL_TRANSFER
   OTHER
 }
 
@@ -547,34 +556,151 @@ enum FeeStatus {
 }
 
 model StudentFee {
-  id             String     @id @default(cuid())
-  schoolId       String
-  enrollmentId   String
-  academicYearId String
-  type           FeeType
-  title          String
-  amount         Int
-  paidAmount     Int        @default(0)
-  status         FeeStatus  @default(UNPAID)
-  enrollment     Enrollment @relation(fields: [enrollmentId], references: [id])
-  payments       Payment[]
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+  id                      String                 @id @default(cuid())
+  organizationId          String?
+  schoolId                String
+  originSchoolId          String?
+  collectionOwnerSchoolId String?
+  enrollmentId            String
+  academicYearId          String
+  invoiceNumber           String?
+  type                    FeeType
+  title                   String
+  billingMonth            String?
+  examFeeEventId          String?
+  feeConfigSnapshot       Json?
+  amount                  Int
+  discountAmount          Int                    @default(0)
+  paidAmount              Int                    @default(0)
+  amountCents             Int                    @default(0)
+  discountCents           Int                    @default(0)
+  paidCents               Int                    @default(0)
+  dueDate                 DateTime?
+  status                  FeeStatus              @default(UNPAID)
+  enrollment              Enrollment             @relation(fields: [enrollmentId], references: [id])
+  examFeeEvent            ExamFeeEvent?          @relation(fields: [examFeeEventId], references: [id], onDelete: SetNull)
+  payments                Payment[]
+  transferRecords         FeeTransferRecord[]
+  approvalRequests        FeeApprovalRequest[]
+  emergencyOverrides      EmergencyFeeOverride[]
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+
+  @@unique([examFeeEventId, enrollmentId])
+  @@index([collectionOwnerSchoolId, academicYearId])
+  @@index([collectionOwnerSchoolId, academicYearId, status, dueDate])
+  @@index([originSchoolId, academicYearId])
+  @@index([enrollmentId, academicYearId])
+}
+
+model ClassFeeStructure {
+  id                   String       @id @default(cuid())
+  schoolId             String
+  academicYearId       String
+  classGroupId         String
+  monthlyFee           Int
+  admissionFee         Int          @default(0)
+  examFee              Int          @default(0)
+  term1ExamFeeCents    Int          @default(0)
+  term2ExamFeeCents    Int          @default(0)
+  otherFees            Json?
+  chargeableMonths     String[]     @default(["JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER", "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE"])
+  chargeAdmissionMonth Boolean      @default(true)
+  dueDayOfMonth        Int            @default(5)
+  setupStatus          FeeSetupStatus @default(ACTIVE)
+  effectiveFrom        DateTime?
+  updatedByUserId      String?
+  academicYear         AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  classGroup           ClassGroup   @relation(fields: [classGroupId], references: [id], onDelete: Cascade)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  @@unique([schoolId, academicYearId, classGroupId])
+  @@index([schoolId, academicYearId])
+}
+
+model SectionFeeOverride {
+  id                   String     @id @default(cuid())
+  schoolId             String
+  academicYearId       String
+  classGroupId         String
+  sectionId            String
+  monthlyFee           Int?
+  admissionFee         Int?
+  examFee              Int?
+  term1ExamFeeCents    Int?
+  term1ExamExcluded    Boolean    @default(false)
+  term2ExamFeeCents    Int?
+  term2ExamExcluded    Boolean    @default(false)
+  otherFees            Json?
+  chargeableMonths     String[]   @default([])
+  useCustomMonths      Boolean    @default(false)
+  chargeAdmissionMonth Boolean?
+  effectiveFrom        DateTime?
+  reason               String?
+  updatedByUserId      String?
+  section              Section    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  classGroup           ClassGroup @relation(fields: [classGroupId], references: [id], onDelete: Cascade)
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  @@unique([sectionId, academicYearId])
+  @@index([schoolId, academicYearId])
+}
+
+enum StudentFeeArrangementType {
+  FREE_EDUCATION
+  PARTIAL_DISCOUNT
+  SPECIAL_FEE
+  TEMP_FREE
+  WAIVER
+}
+
+model StudentFeeArrangement {
+  id                         String                    @id @default(cuid())
+  schoolId                   String
+  enrollmentId               String
+  studentId                  String
+  arrangementType            StudentFeeArrangementType
+  discountPercent            Int?
+  discountAmount             Int?
+  specialMonthlyFee          Int?
+  respectNonChargeableMonths Boolean                   @default(true)
+  effectiveFrom              DateTime                  @default(now())
+  effectiveTo                DateTime?
+  reason                     String
+  approvedByUserId           String
+  isActive                   Boolean                   @default(true)
+  enrollment                 Enrollment                @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  createdAt                  DateTime                  @default(now())
+  updatedAt                  DateTime                  @updatedAt
+
+  @@index([enrollmentId, isActive])
+  @@index([schoolId, studentId])
 }
 
 model Payment {
-  id               String     @id @default(cuid())
+  id               String              @id @default(cuid())
+  organizationId   String?
   studentFeeId     String
   amount           Int
+  amountCents      Int                 @default(0)
+  idempotencyKey   String?
   receiptNumber    String
+  paymentMethod    String              @default("CASH")
+  transactionRef   String?
   note             String?
   recordedByUserId String
   voidedAt         DateTime?
   voidReason       String?
-  studentFee       StudentFee @relation(fields: [studentFeeId], references: [id])
-  createdAt        DateTime   @default(now())
+  studentFee       StudentFee          @relation(fields: [studentFeeId], references: [id])
+  allocations      PaymentAllocation[]
+  reversal         PaymentReversal?
+  createdAt        DateTime            @default(now())
 
   @@unique([receiptNumber])
+  @@unique([organizationId, idempotencyKey])
+  @@index([studentFeeId, voidedAt])
 }
 
 enum TransferStatus {
@@ -631,6 +757,12 @@ model ExternalTransfer {
   cancelReason          String?
   reversedAt            DateTime?
   reversalReason        String?
+  feeId                 String?
+  feeAmountCents        Int                    @default(0)
+  feeWaived             Boolean                @default(false)
+  feeWaiverReason       String?
+  feeWaivedByUserId     String?
+  feeWaivedAt           DateTime?
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
 
@@ -1469,6 +1601,7 @@ model EmployeeAssignment {
   originalEmployeeCode   String
   allClasses             Boolean            @default(true)
   assignedClassIds       String[]           @default([])
+  assignedSectionIds     String[]           @default([])
 
   employee               Employee?          @relation(fields: [employeeId], references: [id], onDelete: SetNull)
   school                 School             @relation(fields: [schoolId], references: [id], onDelete: Restrict)
@@ -1799,6 +1932,415 @@ model SuperAdminAlternativeRecoveryRequest {
 
   @@index([targetUserId, status])
   @@index([status, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// EMP Fees Module: Ledger, Multi-Tender Allocations, Reversals, Transfers,
+// Multi-Stage Approvals, Emergency Overrides, Reconciliation & Auto Billing
+// ---------------------------------------------------------------------------
+
+enum FeeSetupStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model PaymentAllocation {
+  id             String   @id @default(cuid())
+  organizationId String
+  schoolId       String
+  paymentId      String
+  paymentMethod  String
+  amountCents    Int
+  reversedCents  Int      @default(0)
+  transactionRef String?
+  isVoided       Boolean  @default(false)
+  payment        Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+
+  @@index([paymentId])
+  @@index([schoolId, paymentMethod])
+}
+
+model PaymentReversal {
+  id                String   @id @default(cuid())
+  organizationId    String
+  schoolId          String
+  paymentId         String   @unique
+  studentFeeId      String
+  reversedCents     Int
+  reason            String
+  reversedByUserId  String
+  journalEntryId    String?
+  payment           Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  createdAt         DateTime @default(now())
+
+  @@index([studentFeeId, createdAt])
+}
+
+enum FeeTransferStatus {
+  TRANSFER_REQUESTED
+  PENDING_ACCEPTANCE
+  ACCEPTED
+  REJECTED
+  CANCELLED
+}
+
+model FeeTransferRecord {
+  id                    String            @id @default(cuid())
+  organizationId        String
+  transferRequestId     String?
+  studentId             String
+  studentFeeId          String
+  fromSchoolId          String
+  toSchoolId            String
+  originalAmountCents   Int
+  paidAtSourceCents     Int
+  transferredDebtCents  Int
+  status                FeeTransferStatus @default(PENDING_ACCEPTANCE)
+  initiatedByUserId     String
+  acceptedByUserId      String?
+  acceptedAt            DateTime?
+  rejectedByUserId      String?
+  rejectedAt            DateTime?
+  reason                String?
+  studentFee            StudentFee        @relation(fields: [studentFeeId], references: [id], onDelete: Restrict)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  @@index([transferRequestId])
+  @@index([studentId, status])
+  @@index([fromSchoolId, toSchoolId, status])
+  @@index([studentFeeId, status])
+}
+
+enum FeeApprovalType {
+  SPECIAL_DISCOUNT
+  SIBLING_DISCOUNT
+  FREE_EDUCATION
+  REMAINING_BALANCE_DISCOUNT
+  INDIVIDUAL_DISCOUNT
+  MID_MONTH_WAIVER
+}
+
+enum FeeApprovalStatus {
+  PENDING_SCHOOL_ADMIN
+  PENDING_CENTRAL_ACCOUNTANT
+  PENDING_SUPER_ADMIN
+  APPROVED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+
+model FeeApprovalRequest {
+  id                     String            @id @default(cuid())
+  organizationId         String
+  schoolId               String
+  studentId              String
+  enrollmentId           String
+  studentFeeId           String?
+  requestType            FeeApprovalType
+  status                 FeeApprovalStatus
+  requestedAmountCents   Int?
+  requestedPercent       Int?
+  reason                 String
+  effectiveFrom          DateTime          @default(now())
+  expiresAt              DateTime?
+  expiryNotifiedAt       DateTime?
+  requestedByUserId      String
+  requestedByRole        String
+  schoolAdminUserId      String?
+  schoolAdminAt          DateTime?
+  centralAccountantId    String?
+  centralAccountantAt    DateTime?
+  superAdminUserId       String?
+  superAdminAt           DateTime?
+  rejectedByUserId       String?
+  rejectedAt             DateTime?
+  rejectionReason        String?
+  auditTrail             Json              @default("[]")
+  studentFee             StudentFee?       @relation(fields: [studentFeeId], references: [id], onDelete: SetNull)
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  @@index([organizationId, status])
+  @@index([schoolId, status])
+  @@index([studentId, status])
+  @@index([expiresAt, status])
+}
+
+model SiblingDiscountPolicy {
+  id                String   @id @default(cuid())
+  organizationId    String
+  minSiblings       Int      @default(2)
+  discountPercent   Int      @default(10)
+  maxDiscountCents  Int?
+  isActive          Boolean  @default(true)
+  updatedByUserId   String
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([organizationId, minSiblings])
+  @@index([organizationId, isActive])
+}
+
+model EmergencyFeeOverride {
+  id                 String      @id @default(cuid())
+  organizationId     String
+  schoolId           String
+  studentId          String
+  studentFeeId       String?
+  overrideType       String
+  amountCents        Int
+  reason             String
+  effectiveFrom      DateTime    @default(now())
+  expiresAt          DateTime?
+  overriddenByUserId String
+  journalEntryId     String?
+  studentFee         StudentFee? @relation(fields: [studentFeeId], references: [id], onDelete: SetNull)
+  createdAt          DateTime    @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([schoolId, studentId])
+}
+
+enum MidMonthDecisionType {
+  CHARGE_FULL
+  WAIVE_FIRST_MONTH
+  SPECIAL_DISCOUNT
+}
+
+model MidMonthAdmissionDecision {
+  id                  String               @id @default(cuid())
+  organizationId      String
+  schoolId            String
+  enrollmentId        String               @unique
+  studentId           String
+  academicYearId      String
+  billingMonth        String
+  decision            MidMonthDecisionType
+  originalAmountCents Int
+  chargedAmountCents  Int
+  waivedAmountCents   Int
+  reason              String
+  decidedByUserId     String
+  approvalRequestId   String?
+  createdAt           DateTime             @default(now())
+
+  @@index([schoolId, academicYearId])
+}
+
+model FeeBillingRun {
+  id                 String   @id @default(cuid())
+  organizationId     String
+  schoolId           String
+  academicYearId     String?
+  billingMonth       String
+  runType            String   @default("MONTHLY_TUITION")
+  status             String   @default("COMPLETED")
+  invoicesCreated    Int      @default(0)
+  invoicesSkipped    Int      @default(0)
+  catchUpRun         Boolean  @default(false)
+  errorMessage       String?
+  startedAt          DateTime @default(now())
+  completedAt        DateTime?
+
+  @@index([schoolId, billingMonth, runType])
+}
+
+enum ReconciliationStatus {
+  DRAFT
+  SUBMITTED
+  VERIFIED
+  DISCREPANCY
+}
+
+model ReconciliationBatch {
+  id                String               @id @default(cuid())
+  organizationId    String
+  schoolId          String
+  periodStart       DateTime
+  periodEnd         DateTime
+  paymentMethod     String?
+  systemTotalCents  Int                  @default(0)
+  claimedTotalCents Int                  @default(0)
+  varianceCents     Int                  @default(0)
+  status            ReconciliationStatus @default(DRAFT)
+  submittedByUserId String?
+  verifiedByUserId  String?
+  notes             String?
+  items             ReconciliationItem[]
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@index([organizationId, status])
+  @@index([schoolId, periodStart])
+}
+
+model ReconciliationItem {
+  id              String              @id @default(cuid())
+  batchId         String
+  paymentId       String?
+  externalRef     String?
+  systemCents     Int                 @default(0)
+  externalCents   Int                 @default(0)
+  varianceCents   Int                 @default(0)
+  status          String              @default("MATCHED")
+  note            String?
+  batch           ReconciliationBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  createdAt       DateTime            @default(now())
+
+  @@index([batchId])
+}
+
+enum LedgerAccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum JournalEntryStatus {
+  POSTED
+  REVERSED
+}
+
+model LedgerAccount {
+  id             String            @id @default(cuid())
+  organizationId String
+  schoolId       String?
+  code           String
+  name           String
+  type           LedgerAccountType
+  isActive       Boolean           @default(true)
+  lines          JournalEntryLine[]
+  createdAt      DateTime          @default(now())
+
+  @@index([organizationId, code])
+  @@index([schoolId, code])
+}
+
+model JournalEntry {
+  id                String             @id @default(cuid())
+  organizationId    String
+  schoolId          String
+  entryNumber       String
+  sourceType        String
+  sourceId          String
+  description       String
+  status            JournalEntryStatus @default(POSTED)
+  reversedEntryId   String?
+  postedByUserId    String
+  postedAt          DateTime           @default(now())
+  lines             JournalEntryLine[]
+
+  @@unique([organizationId, entryNumber])
+  @@unique([sourceType, sourceId, schoolId])
+  @@index([schoolId, postedAt])
+}
+
+model JournalEntryLine {
+  id          String        @id @default(cuid())
+  entryId     String
+  accountId   String
+  debitCents  Int           @default(0)
+  creditCents Int           @default(0)
+  memo        String?
+  entry       JournalEntry  @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  account     LedgerAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([entryId])
+  @@index([accountId])
+}
+
+// ---------------------------------------------------------------------------
+// Phase 1 Additions: Event-Based Exam Fees & Full/Partial Reversal Approvals
+// ---------------------------------------------------------------------------
+
+model ExamFeeEvent {
+  id                String             @id @default(cuid())
+  organizationId    String
+  schoolId          String
+  academicYearId    String
+  name              String
+  term              String             @default("TERM_1")
+  examType          String             @default("TERM_EXAM")
+  description       String?
+  amountCents       Int?
+  useSectionPricing Boolean            @default(true)
+  examDate          DateTime?
+  dueDate           DateTime?
+  publishedAt       DateTime?
+  publishedByUserId String?
+  targetClassIds    String[]           @default([])
+  targetSectionIds  String[]           @default([])
+  targetStudentIds  String[]           @default([])
+  status            String             @default("ACTIVE")
+  createdByUserId   String
+  exemptions        ExamFeeExemption[]
+  invoices          StudentFee[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([schoolId, academicYearId, term])
+}
+
+model ExamFeeExemption {
+  id               String       @id @default(cuid())
+  eventId          String
+  studentId        String
+  reason           String
+  exemptedByUserId String
+  event            ExamFeeEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt        DateTime     @default(now())
+
+  @@unique([eventId, studentId])
+}
+
+enum PaymentReversalStatus {
+  REQUESTED
+  PENDING_SCHOOL_ADMIN
+  PENDING_CENTRAL_ACCOUNTANT
+  APPROVED
+  POSTED
+  REJECTED
+  CANCELLED
+}
+
+model PaymentReversalRequest {
+  id                   String                @id @default(cuid())
+  organizationId       String
+  schoolId             String
+  paymentId            String
+  studentFeeId         String
+  allocationId         String?
+  originalPaymentCents Int
+  previouslyReversedCents Int                @default(0)
+  requestedAmountCents Int
+  reason               String
+  status               PaymentReversalStatus @default(PENDING_SCHOOL_ADMIN)
+  requestedByUserId    String
+  requestedByRole      String
+  schoolAdminUserId    String?
+  schoolAdminAt        DateTime?
+  centralAccountantId  String?
+  centralAccountantAt  DateTime?
+  postedByUserId       String?
+  postedAt             DateTime?
+  rejectedByUserId     String?
+  rejectedAt           DateTime?
+  rejectionReason      String?
+  journalEntryId       String?
+  auditTrail           Json                  @default("[]")
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  @@index([organizationId, status])
+  @@index([schoolId, status])
+  @@index([paymentId, status])
 }
 
 

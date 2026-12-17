@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ParentFeesDashboard } from "../components/ParentFeesDashboard";
 import {
   ArrowLeft,
   ArrowRightLeft,
@@ -3123,6 +3124,10 @@ function OverallResultCard({
 }
 
 export function ParentFeesPage() {
+  return <ParentFeesDashboard />;
+}
+
+function LegacyParentFeesPage() {
   const [children, setChildren] = useState<Child[]>([]);
   const [fees, setFees] = useState<Array<{
     id: string;
@@ -4262,11 +4267,61 @@ export function ParentChildPage() {
         )}
       </section>
       <section>
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h3 className="text-sm font-semibold text-slate-900">Fees</h3>
-          {fees.length ? fees.map((fee) => (
-            <p key={fee.id} className="mt-2 text-sm text-slate-700">{fee.title} · {fee.school} · {fee.year} · {fee.status} · balance {fee.balance.toLocaleString()}</p>
-          )) : <p className="mt-2 text-sm text-slate-500">No fee records yet.</p>}
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Fees &amp; Billing Summary</h3>
+              <p className="text-xs text-slate-500">Recent invoices and balances for this child ({fees.length} record(s))</p>
+            </div>
+            <Link
+              to="/parent/fees"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition"
+            >
+              Open Full Fees Portal
+            </Link>
+          </div>
+          {fees.length ? (
+            <div className="overflow-x-auto max-h-80 overflow-y-auto rounded-xl border border-slate-100">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500 border-b border-slate-100 sticky top-0">
+                  <tr>
+                    <th className="px-3.5 py-2.5">Fee Item</th>
+                    <th className="px-3.5 py-2.5">Branch</th>
+                    <th className="px-3.5 py-2.5">Academic Year</th>
+                    <th className="px-3.5 py-2.5 text-right">Balance</th>
+                    <th className="px-3.5 py-2.5 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {fees.map((fee) => (
+                    <tr key={fee.id} className="hover:bg-slate-50/70">
+                      <td className="px-3.5 py-2.5 font-semibold text-slate-900">{fee.title}</td>
+                      <td className="px-3.5 py-2.5 text-slate-600">{fee.school}</td>
+                      <td className="px-3.5 py-2.5 font-medium text-slate-600">{fee.year}</td>
+                      <td className={`px-3.5 py-2.5 text-right font-bold ${fee.balance > 0 ? "text-rose-600" : "text-emerald-700"}`}>
+                        ${fee.balance.toLocaleString()}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-center">
+                        <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
+                          fee.status === "PAID"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : fee.status === "PARTIALLY_PAID" || fee.status === "PARTIAL"
+                              ? "bg-amber-50 text-amber-700 border-amber-200"
+                              : fee.status === "WAIVED"
+                                ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                                : "bg-rose-50 text-rose-700 border-rose-200"
+                        }`}>
+                          {fee.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="py-4 text-center text-xs text-slate-500">No fee records yet.</p>
+          )}
         </article>
       </section>
 

@@ -265,6 +265,13 @@ export function TransfersPage() {
   const [extActionBusy, setExtActionBusy] = useState(false);
   const [extDownloadingDoc, setExtDownloadingDoc] = useState<"tc" | "transcript" | null>(null);
   const [extShowConfirmModal, setExtShowConfirmModal] = useState(false);
+  const [extFeeAmountUsd, setExtFeeAmountUsd] = useState("25");
+  const [extFeeDueDate, setExtFeeDueDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [extFeeDesc, setExtFeeDesc] = useState("");
+  const [extFeeWaiveReason, setExtFeeWaiveReason] = useState("");
+  const [extFeeBusy, setExtFeeBusy] = useState(false);
+  const [extPayAmountUsd, setExtPayAmountUsd] = useState("");
+  const [extPayMethod, setExtPayMethod] = useState<"CASH" | "ZAAD" | "EDAHAB" | "SAHAL" | "BANK_TRANSFER" | "OTHER">("CASH");
 
   // Transferred Students Directory state (Phase 4)
   const [dirItems, setDirItems] = useState<ExternalTransferItem[]>([]);
@@ -2272,6 +2279,206 @@ export function TransfersPage() {
                   )}
                 </div>
 
+                {/* EXTERNAL TRANSFER FEE CARD */}
+                {extDraft && extDraft.status !== "CANCELLED" && (
+                  <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                        External Transfer Fee (Optional Charge / Exemption)
+                      </div>
+                      {(extDraft as any).feeWaived ? (
+                        <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                          EXEMPTED / WAIVED
+                        </span>
+                      ) : (extDraft as any).externalTransferFee ? (
+                        <span className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-[10px] font-bold text-teal-700">
+                          {(extDraft as any).externalTransferFee.invoiceNumber} · {(extDraft as any).externalTransferFee.status}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
+                          Not Charged
+                        </span>
+                      )}
+                    </div>
+
+                    {(extDraft as any).feeWaived ? (
+                      <p className="text-xs text-slate-600">
+                        External Transfer Fee has been exempted. Reason: <strong>{(extDraft as any).feeWaiverReason}</strong>
+                      </p>
+                    ) : (extDraft as any).externalTransferFee ? (
+                      <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="font-bold text-slate-900">{(extDraft as any).externalTransferFee.title}</p>
+                            <p className="text-[11px] text-slate-500">
+                              Charged: <strong>${(((extDraft as any).externalTransferFee.amountCents ?? 0) / 100).toFixed(2)}</strong> · Paid:{" "}
+                              <strong className="text-emerald-700">${(((extDraft as any).externalTransferFee.paidCents ?? 0) / 100).toFixed(2)}</strong> · Balance:{" "}
+                              <strong className="text-rose-600">
+                                ${((Math.max(((extDraft as any).externalTransferFee.amountCents ?? 0) - ((extDraft as any).externalTransferFee.paidCents ?? 0), 0)) / 100).toFixed(2)}
+                              </strong>
+                            </p>
+                          </div>
+                        </div>
+                        {(extDraft as any).externalTransferFee.status !== "WAIVED" && (extDraft as any).externalTransferFee.status !== "PAID" && (
+                          <div className="grid gap-3 sm:grid-cols-2 pt-2 border-t border-slate-200/80">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="number"
+                                min="0.01"
+                                step="0.01"
+                                value={extPayAmountUsd}
+                                onChange={(e) => setExtPayAmountUsd(e.target.value)}
+                                placeholder={`Full or partial ($${((Math.max(((extDraft as any).externalTransferFee.amountCents ?? 0) - ((extDraft as any).externalTransferFee.paidCents ?? 0), 0)) / 100).toFixed(2)})`}
+                                className="w-36 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold"
+                              />
+                              <select
+                                value={extPayMethod}
+                                onChange={(e) => setExtPayMethod(e.target.value as any)}
+                                className="rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold"
+                              >
+                                <option value="CASH">CASH</option>
+                                <option value="ZAAD">ZAAD</option>
+                                <option value="EDAHAB">E-Dahab</option>
+                                <option value="SAHAL">SAHAL</option>
+                                <option value="BANK_TRANSFER">Bank</option>
+                                <option value="OTHER">Other</option>
+                              </select>
+                              <button
+                                type="button"
+                                disabled={extFeeBusy || Number(extPayAmountUsd) <= 0}
+                                onClick={async () => {
+                                  if (!extSelectedStudent) return;
+                                  const fee = (extDraft as any).externalTransferFee;
+                                  const amountCents = Math.round(Number(extPayAmountUsd) * 100);
+                                  setExtFeeBusy(true);
+                                  setError("");
+                                  try {
+                                    const p = await api<{ receiptNumber: string }>(`/api/v1/fees/${fee.id}/payments`, {
+                                      method: "POST",
+                                      body: JSON.stringify({
+                                        allocations: [{ paymentMethod: extPayMethod, amountCents }],
+                                        idempotencyKey: `ext_${fee.id}_${Date.now()}`,
+                                      }),
+                                    });
+                                    const refreshed = await api<ExternalTransferItem>(`/api/v1/transfers/external/${extSelectedStudent.enrollmentId}`);
+                                    setExtDraft(refreshed);
+                                    setExtPayAmountUsd("");
+                                    setMessage(`Payment of $${(amountCents / 100).toFixed(2)} recorded. Receipt #${p.receiptNumber}`);
+                                  } catch (e) {
+                                    setError(e instanceof Error ? e.message : "Could not collect payment.");
+                                  } finally {
+                                    setExtFeeBusy(false);
+                                  }
+                                }}
+                                className="rounded-xl bg-[#0F766E] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
+                              >
+                                Collect (Full / Partial)
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                value={extFeeWaiveReason}
+                                onChange={(e) => setExtFeeWaiveReason(e.target.value)}
+                                placeholder="Exemption reason (min 5 chars)..."
+                                className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs"
+                              />
+                              <button
+                                type="button"
+                                disabled={extFeeBusy || extFeeWaiveReason.trim().length < 5}
+                                onClick={async () => {
+                                  if (!extSelectedStudent) return;
+                                  setExtFeeBusy(true);
+                                  setError("");
+                                  try {
+                                    await api(`/api/v1/transfers/external/${extSelectedStudent.enrollmentId}/fee`, {
+                                      method: "POST",
+                                      body: JSON.stringify({ action: "EXEMPT", reason: extFeeWaiveReason.trim() }),
+                                    });
+                                    const refreshed = await api<ExternalTransferItem>(`/api/v1/transfers/external/${extSelectedStudent.enrollmentId}`);
+                                    setExtDraft(refreshed);
+                                    setMessage("External Transfer Fee exempted with audit log.");
+                                  } catch (e) {
+                                    setError(e instanceof Error ? e.message : "Failed to exempt External Transfer Fee.");
+                                  } finally {
+                                    setExtFeeBusy(false);
+                                  }
+                                }}
+                                className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50 cursor-pointer"
+                              >
+                                Exempt Fee
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="grid gap-3 sm:grid-cols-4 items-end">
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600">Amount (USD)</label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="0.01"
+                            value={extFeeAmountUsd}
+                            onChange={(e) => setExtFeeAmountUsd(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600">Due Date</label>
+                          <input
+                            type="date"
+                            value={extFeeDueDate}
+                            onChange={(e) => setExtFeeDueDate(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600">Description (Optional)</label>
+                          <input
+                            type="text"
+                            value={extFeeDesc}
+                            onChange={(e) => setExtFeeDesc(e.target.value)}
+                            placeholder="External Transfer Fee"
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          disabled={extFeeBusy || Number(extFeeAmountUsd) <= 0}
+                          onClick={async () => {
+                            if (!extSelectedStudent) return;
+                            setExtFeeBusy(true);
+                            setError("");
+                            try {
+                              await api(`/api/v1/transfers/external/${extSelectedStudent.enrollmentId}/fee`, {
+                                method: "POST",
+                                body: JSON.stringify({
+                                  action: "CHARGE",
+                                  amountCents: Math.round(Number(extFeeAmountUsd) * 100),
+                                  dueDate: extFeeDueDate || undefined,
+                                  description: extFeeDesc.trim() || undefined,
+                                }),
+                              });
+                              const refreshed = await api<ExternalTransferItem>(`/api/v1/transfers/external/${extSelectedStudent.enrollmentId}`);
+                              setExtDraft(refreshed);
+                              setMessage("External Transfer Fee invoice created.");
+                            } catch (e) {
+                              setError(e instanceof Error ? e.message : "Failed to apply External Transfer Fee.");
+                            } finally {
+                              setExtFeeBusy(false);
+                            }
+                          }}
+                          className="rounded-xl bg-[#0F766E] px-4 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50"
+                        >
+                          Apply Transfer Fee
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* DOCUMENT PREPARATION & DOWNLOAD CARD */}
                 {extDraft && extDraft.status !== "CANCELLED" && (
                   <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
@@ -2519,6 +2726,12 @@ export function TransfersPage() {
                                 Return Student
                               </button>
                             )}
+                            <Link
+                              to={`/school/students/${item.studentId}`}
+                              className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100"
+                            >
+                              View / Edit Profile
+                            </Link>
                             <button
                               type="button"
                               onClick={() => setDirDetailItem(item)}

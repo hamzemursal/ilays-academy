@@ -1,5 +1,6 @@
 import { Prisma, type LevelCode, type SchoolType } from "@prisma/client";
 import { HttpError } from "../middleware/error.js";
+import { nextGuardianPublicId, nextStudentPermanentId } from "./globalIds.js";
 import { levelsForSchool } from "./levels.js";
 import { prisma } from "./prisma.js";
 import { parseGender, parseLevel, parseSheetDate, phoneKey, splitParentName, studentIdentityKey, type StudentSheetRow } from "./studentSheet.js";
@@ -128,12 +129,12 @@ async function importOne(
     parent = matched.guardian;
     if (!parent) {
       parent = await prisma.$transaction(async (tx) => {
-        const sequence = await nextValue(tx, `guardian:${school.organizationId}`);
+        const publicId = await nextGuardianPublicId(tx);
         return tx.guardian.create({
           data: {
             organizationId: school.organizationId,
             registeredSchoolId: school.id,
-            publicId: `PAR-${String(sequence).padStart(5, "0")}`,
+            publicId,
             firstName: split.firstName,
             lastName: split.lastName,
             phone: row.parentPhone.trim(),
@@ -151,8 +152,7 @@ async function importOne(
   let saved: { studentId: string; rollNumber: number; academicYearId: string };
   try {
     saved = await prisma.$transaction(async (tx) => {
-      const sequence = await nextValue(tx, `student:${school.organizationId}:${yearMark}:${band}`);
-      const permanentId = `STU-${yearMark}-${band}-${String(sequence).padStart(6, "0")}`;
+      const permanentId = await nextStudentPermanentId(tx, yearMark, band);
       const studentNumber = await nextStudentNumber(tx, school.id);
       const rollNumber = await nextRollNumber(tx, section.id);
       const student = await tx.student.create({

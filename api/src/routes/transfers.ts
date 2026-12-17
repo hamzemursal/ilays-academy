@@ -6,6 +6,7 @@ import { loadExaminations, type PublishedMark } from "../lib/examAverages.js";
 import { generateTransferCertificateDocx, generateStudentTranscriptDocx, type TranscriptYearData } from "../lib/externalTransferDocx.js";
 import { enrollClass8InForm1 } from "../lib/form1Enrollment.js";
 import { syncGuardiansOfStudent } from "../lib/guardianLifecycle.js";
+import { postJournalEntry } from "../lib/ledger.js";
 import { levelLabel } from "../lib/levels.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
@@ -407,7 +408,84 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
           academicYearId: body.data.toAcademicYearId!,
           section: { id: formSection.id, classGroupId: formSection.classGroupId },
         });
-        await tx.transferRequest.update({
+        // Transfer unpaid/partially-paid fee collection ownership from source branch to destination branch
+      const sourceBranchId = source!.schoolId;
+      const sourceEnrollmentId = source!.id;
+      if (sourceBranchId !== school.id && !isReturn) {
+        const openFees = await tx.studentFee.findMany({
+          where: {
+            enrollmentId: sourceEnrollmentId,
+            status: { in: ["UNPAID", "PARTIALLY_PAID"] },
+            OR: [
+              { collectionOwnerSchoolId: sourceBranchId },
+              { collectionOwnerSchoolId: null, schoolId: sourceBranchId },
+            ],
+          },
+        });
+        for (const fee of openFees) {
+          const amountCents = fee.amountCents > 0 ? fee.amountCents : fee.amount * 100;
+          const discountCents = fee.discountCents > 0 ? fee.discountCents : fee.discountAmount * 100;
+          const paidAtSourceCents = fee.paidCents > 0 ? fee.paidCents : fee.paidAmount * 100;
+          const transferredDebtCents = Math.max(amountCents - discountCents - paidAtSourceCents, 0);
+          if (transferredDebtCents <= 0) continue;
+
+          await tx.studentFee.update({
+            where: { id: fee.id },
+            data: {
+              organizationId: fee.organizationId ?? school.organizationId,
+              originSchoolId: fee.originSchoolId ?? fee.schoolId,
+              collectionOwnerSchoolId: school.id,
+            },
+          });
+
+          const ftr = await tx.feeTransferRecord.create({
+            data: {
+              organizationId: school.organizationId,
+              transferRequestId: request.id,
+              studentId: request.studentId,
+              studentFeeId: fee.id,
+              fromSchoolId: sourceBranchId,
+              toSchoolId: school.id,
+              originalAmountCents: amountCents,
+              paidAtSourceCents,
+              transferredDebtCents,
+              status: "ACCEPTED",
+              initiatedByUserId: request.requestedByUserId,
+              acceptedByUserId: req.authUser!.id,
+              acceptedAt: decidedAt,
+              reason: request.note,
+            },
+          });
+
+          // Inter-branch clearing: Branch A transfers AR to Inter-Branch Receivable; Branch B records AR + Inter-Branch Payable
+          await postJournalEntry(tx, {
+            organizationId: school.organizationId,
+            schoolId: sourceBranchId,
+            sourceType: "FEE_TRANSFER_OUT",
+            sourceId: ftr.id,
+            description: `Transfer out unpaid fee ${fee.invoiceNumber || fee.id} ($${(transferredDebtCents / 100).toFixed(2)}) to ${school.name}`,
+            postedByUserId: req.authUser!.id,
+            lines: [
+              { accountCode: "1190", debitCents: transferredDebtCents, memo: `Due from ${school.code}` },
+              { accountCode: "1100", creditCents: transferredDebtCents, memo: fee.invoiceNumber || fee.id },
+            ],
+          });
+          await postJournalEntry(tx, {
+            organizationId: school.organizationId,
+            schoolId: school.id,
+            sourceType: "FEE_TRANSFER_IN",
+            sourceId: ftr.id,
+            description: `Transfer in unpaid fee ${fee.invoiceNumber || fee.id} ($${(transferredDebtCents / 100).toFixed(2)}) from ${sourceBranchId}`,
+            postedByUserId: req.authUser!.id,
+            lines: [
+              { accountCode: "1100", debitCents: transferredDebtCents, memo: fee.invoiceNumber || fee.id },
+              { accountCode: "2190", creditCents: transferredDebtCents, memo: `Due to origin branch` },
+            ],
+          });
+        }
+      }
+
+      await tx.transferRequest.update({
           where: { id: request.id },
           data: {
             status: "COMPLETED",
@@ -755,6 +833,83 @@ transfersRouter.post("/transfer-requests/:id/approve", requireAuth, requireRole(
           },
         });
       }
+      // Transfer unpaid/partially-paid fee collection ownership from source branch to destination branch
+      const sourceBranchId = source!.schoolId;
+      const sourceEnrollmentId = source!.id;
+      if (sourceBranchId !== school.id && !isReturn) {
+        const openFees = await tx.studentFee.findMany({
+          where: {
+            enrollmentId: sourceEnrollmentId,
+            status: { in: ["UNPAID", "PARTIALLY_PAID"] },
+            OR: [
+              { collectionOwnerSchoolId: sourceBranchId },
+              { collectionOwnerSchoolId: null, schoolId: sourceBranchId },
+            ],
+          },
+        });
+        for (const fee of openFees) {
+          const amountCents = fee.amountCents > 0 ? fee.amountCents : fee.amount * 100;
+          const discountCents = fee.discountCents > 0 ? fee.discountCents : fee.discountAmount * 100;
+          const paidAtSourceCents = fee.paidCents > 0 ? fee.paidCents : fee.paidAmount * 100;
+          const transferredDebtCents = Math.max(amountCents - discountCents - paidAtSourceCents, 0);
+          if (transferredDebtCents <= 0) continue;
+
+          await tx.studentFee.update({
+            where: { id: fee.id },
+            data: {
+              organizationId: fee.organizationId ?? school.organizationId,
+              originSchoolId: fee.originSchoolId ?? fee.schoolId,
+              collectionOwnerSchoolId: school.id,
+            },
+          });
+
+          const ftr = await tx.feeTransferRecord.create({
+            data: {
+              organizationId: school.organizationId,
+              transferRequestId: request.id,
+              studentId: request.studentId,
+              studentFeeId: fee.id,
+              fromSchoolId: sourceBranchId,
+              toSchoolId: school.id,
+              originalAmountCents: amountCents,
+              paidAtSourceCents,
+              transferredDebtCents,
+              status: "ACCEPTED",
+              initiatedByUserId: request.requestedByUserId,
+              acceptedByUserId: req.authUser!.id,
+              acceptedAt: decidedAt,
+              reason: request.note,
+            },
+          });
+
+          // Inter-branch clearing: Branch A transfers AR to Inter-Branch Receivable; Branch B records AR + Inter-Branch Payable
+          await postJournalEntry(tx, {
+            organizationId: school.organizationId,
+            schoolId: sourceBranchId,
+            sourceType: "FEE_TRANSFER_OUT",
+            sourceId: ftr.id,
+            description: `Transfer out unpaid fee ${fee.invoiceNumber || fee.id} ($${(transferredDebtCents / 100).toFixed(2)}) to ${school.name}`,
+            postedByUserId: req.authUser!.id,
+            lines: [
+              { accountCode: "1190", debitCents: transferredDebtCents, memo: `Due from ${school.code}` },
+              { accountCode: "1100", creditCents: transferredDebtCents, memo: fee.invoiceNumber || fee.id },
+            ],
+          });
+          await postJournalEntry(tx, {
+            organizationId: school.organizationId,
+            schoolId: school.id,
+            sourceType: "FEE_TRANSFER_IN",
+            sourceId: ftr.id,
+            description: `Transfer in unpaid fee ${fee.invoiceNumber || fee.id} ($${(transferredDebtCents / 100).toFixed(2)}) from ${sourceBranchId}`,
+            postedByUserId: req.authUser!.id,
+            lines: [
+              { accountCode: "1100", debitCents: transferredDebtCents, memo: fee.invoiceNumber || fee.id },
+              { accountCode: "2190", creditCents: transferredDebtCents, memo: `Due to origin branch` },
+            ],
+          });
+        }
+      }
+
       await tx.transferRequest.update({
         where: { id: request.id },
         data: {
@@ -962,11 +1117,199 @@ transfersRouter.get(["/external/:enrollmentId", "/transfers/external/:enrollment
       throw new HttpError(404, "External transfer draft was not found for this enrollment.");
     }
 
-    res.json(draft);
+    const externalTransferFee = draft.feeId
+      ? await prisma.studentFee.findUnique({
+          where: { id: draft.feeId },
+          select: {
+            id: true,
+            invoiceNumber: true,
+            type: true,
+            title: true,
+            amountCents: true,
+            discountCents: true,
+            paidCents: true,
+            status: true,
+            dueDate: true,
+          },
+        })
+      : null;
+
+    res.json({ ...draft, externalTransferFee });
   } catch (error) {
     next(error);
   }
 });
+
+transfersRouter.post(
+  ["/external/:enrollmentId/fee", "/transfers/external/:enrollmentId/fee"],
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const school = await schoolOfAdmin(req.authUser!.id);
+      const enrollmentId = String(req.params.enrollmentId);
+      const body = z
+        .object({
+          action: z.enum(["CHARGE", "EXEMPT"]),
+          amountCents: z.number().int().min(100).max(100_000_00).optional(),
+          dueDate: z.string().date().optional().nullable(),
+          description: z.string().trim().min(3).max(200).optional(),
+          reason: z.string().trim().min(5).max(300).optional(),
+        })
+        .safeParse(req.body);
+
+      if (!body.success) {
+        throw new HttpError(400, body.error.issues[0]?.message || "Invalid external transfer fee request.");
+      }
+
+      const transfer = await prisma.externalTransfer.findFirst({
+        where: { enrollmentId, schoolId: school.id },
+        include: { enrollment: { include: { student: true } } },
+      });
+      if (!transfer) {
+        throw new HttpError(404, "External transfer record not found for this enrollment.");
+      }
+      if (transfer.status === "CANCELLED" || transfer.status === "REVERSED") {
+        throw new HttpError(400, "Cannot apply or waive a fee on a cancelled or reversed transfer.");
+      }
+
+      if (body.data.action === "CHARGE") {
+        const amountCents = body.data.amountCents ?? 0;
+        if (amountCents <= 0) {
+          throw new HttpError(400, "A positive External Transfer Fee amount is required.");
+        }
+        if (transfer.feeId) {
+          throw new HttpError(409, "An External Transfer Fee invoice already exists for this transfer.");
+        }
+        const title = body.data.description || `External Transfer Fee (${transfer.certificateNumber})`;
+        const dueDate = body.data.dueDate ? new Date(`${body.data.dueDate}T00:00:00.000Z`) : new Date();
+
+        const created = await prisma.$transaction(async (tx) => {
+          const seq = await nextValue(tx, `invoice:${school.id}`);
+          const invoiceNumber = `EXT-INV-${school.code}-${String(seq).padStart(5, "0")}`;
+          const fee = await tx.studentFee.create({
+            data: {
+              organizationId: school.organizationId,
+              schoolId: school.id,
+              originSchoolId: school.id,
+              collectionOwnerSchoolId: school.id,
+              enrollmentId: transfer.enrollmentId,
+              academicYearId: transfer.enrollment.academicYearId,
+              invoiceNumber,
+              type: "EXTERNAL_TRANSFER",
+              title,
+              amount: Math.round(amountCents / 100),
+              amountCents,
+              dueDate,
+              status: "UNPAID",
+            },
+          });
+
+          await tx.externalTransfer.update({
+            where: { id: transfer.id },
+            data: {
+              feeId: fee.id,
+              feeAmountCents: amountCents,
+              feeWaived: false,
+              feeWaiverReason: null,
+              feeWaivedByUserId: null,
+              feeWaivedAt: null,
+            },
+          });
+
+          await postJournalEntry(tx, {
+            organizationId: school.organizationId,
+            schoolId: school.id,
+            sourceType: "INVOICE",
+            sourceId: fee.id,
+            description: `External Transfer Fee ${invoiceNumber}: ${title}`,
+            postedByUserId: req.authUser!.id,
+            lines: [
+              { accountCode: "1100", debitCents: amountCents, memo: invoiceNumber },
+              { accountCode: "4040", creditCents: amountCents, memo: title },
+            ],
+          });
+
+          return fee;
+        });
+
+        await writeAudit({
+          schoolId: school.id,
+          actorUserId: req.authUser!.id,
+          action: "EXTERNAL_TRANSFER_FEE_CHARGED",
+          entityType: "StudentFee",
+          entityId: created.id,
+          summary: `External Transfer Fee (${created.invoiceNumber}) of $${(amountCents / 100).toFixed(2)} charged for ${transfer.enrollment.student.firstName} ${transfer.enrollment.student.fatherName}.`,
+        });
+
+        return res.status(201).json({ ok: true, fee: created });
+      }
+
+      // EXEMPT action
+      const reason = body.data.reason?.trim() || "";
+      if (reason.length < 5) {
+        throw new HttpError(400, "A mandatory reason (minimum 5 characters) is required to exempt External Transfer Fee.");
+      }
+
+      await prisma.$transaction(async (tx) => {
+        if (transfer.feeId) {
+          const existingFee = await tx.studentFee.findUnique({ where: { id: transfer.feeId } });
+          if (existingFee && existingFee.status !== "WAIVED") {
+            const remainingCents = Math.max(
+              (existingFee.amountCents > 0 ? existingFee.amountCents : existingFee.amount * 100) -
+                (existingFee.paidCents > 0 ? existingFee.paidCents : existingFee.paidAmount * 100),
+              0
+            );
+            await tx.studentFee.update({
+              where: { id: existingFee.id },
+              data: {
+                discountAmount: existingFee.amount,
+                discountCents: existingFee.amountCents > 0 ? existingFee.amountCents : existingFee.amount * 100,
+                status: "WAIVED",
+              },
+            });
+            if (remainingCents > 0) {
+              await postJournalEntry(tx, {
+                organizationId: school.organizationId,
+                schoolId: school.id,
+                sourceType: "ADJUSTMENT",
+                sourceId: existingFee.id,
+                description: `External Transfer Fee Waived (${existingFee.invoiceNumber ?? existingFee.id}): ${reason}`,
+                postedByUserId: req.authUser!.id,
+                lines: [
+                  { accountCode: "4040", debitCents: remainingCents, memo: reason },
+                  { accountCode: "1100", creditCents: remainingCents, memo: existingFee.invoiceNumber ?? existingFee.id },
+                ],
+              });
+            }
+          }
+        }
+        await tx.externalTransfer.update({
+          where: { id: transfer.id },
+          data: {
+            feeWaived: true,
+            feeWaiverReason: reason,
+            feeWaivedByUserId: req.authUser!.id,
+            feeWaivedAt: new Date(),
+          },
+        });
+      });
+
+      await writeAudit({
+        schoolId: school.id,
+        actorUserId: req.authUser!.id,
+        action: "EXTERNAL_TRANSFER_FEE_EXEMPTED",
+        entityType: "ExternalTransfer",
+        entityId: transfer.id,
+        summary: `External Transfer Fee exempted for ${transfer.enrollment.student.firstName} ${transfer.enrollment.student.fatherName}. Reason: ${reason}`,
+      });
+
+      res.json({ ok: true, waived: true, reason });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 transfersRouter.post(["/external/:enrollmentId/cancel", "/transfers/external/:enrollmentId/cancel"], requireAuth, requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
   try {

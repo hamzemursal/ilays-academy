@@ -1,5 +1,6 @@
 import { useEffect, useState, Fragment, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { StudentFinancialProfilePanel } from "../components/ClassSectionFeeWidgets";
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -935,6 +936,7 @@ export function NewStudentPage() {
     grandfatherName: "",
     gender: "",
     dateOfBirth: "",
+    admissionDate: new Date().toISOString().slice(0, 10),
     phone: "",
     email: "",
     nationalId: "",
@@ -961,6 +963,17 @@ export function NewStudentPage() {
   });
   const [notes, setNotes] = useState("");
   const [isTransfer, setIsTransfer] = useState(false);
+  const [arrangementType, setArrangementType] = useState<"NORMAL" | "FREE_EDUCATION" | "PARTIAL_DISCOUNT" | "SPECIAL_FEE">("NORMAL");
+  const [discountPercent, setDiscountPercent] = useState("");
+  const [discountAmount, setDiscountAmount] = useState("");
+  const [specialMonthlyFee, setSpecialMonthlyFee] = useState("");
+  const [arrangementReason, setArrangementReason] = useState("");
+  const [admissionFeeDecision, setAdmissionFeeDecision] = useState<"UNPAID" | "PAID_NOW" | "WAIVED">("UNPAID");
+  const [admissionPaymentMethod, setAdmissionPaymentMethod] = useState<"CASH" | "ZAAD" | "EDAHAB" | "SAHAL" | "BANK_TRANSFER" | "OTHER">("CASH");
+  const [admissionTransactionRef, setAdmissionTransactionRef] = useState("");
+  const [firstMonthDecision, setFirstMonthDecision] = useState<"CHARGE_FULL" | "WAIVE_FIRST_MONTH" | "SPECIAL_DISCOUNT">("CHARGE_FULL");
+  const [firstMonthChargedAmount, setFirstMonthChargedAmount] = useState("");
+  const [firstMonthReason, setFirstMonthReason] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
   const [error, setError] = useState("");
@@ -1010,6 +1023,10 @@ export function NewStudentPage() {
         }
         guardianPayload = guardian;
       }
+      if (form.admissionDate && form.dateOfBirth && form.admissionDate < form.dateOfBirth) {
+        setError("Admission date cannot be earlier than the student's date of birth.");
+        return;
+      }
       const localPhone = form.phone.trim();
       const phone = localPhone ? (localPhone.startsWith("+") ? localPhone : `+252${localPhone.replace(/\s/g, "")}`) : "";
       const created = await api<{ id: string }>("/api/v1/students", {
@@ -1026,6 +1043,19 @@ export function NewStudentPage() {
           leavingYear: isTransfer ? previous.leavingYear : "",
           transferCertificateNo: isTransfer ? previous.transferNo : "",
           notes,
+          feeSetup: {
+            arrangementType,
+            discountPercent: arrangementType === "PARTIAL_DISCOUNT" && discountPercent ? Number(discountPercent) : null,
+            discountAmount: arrangementType === "PARTIAL_DISCOUNT" && discountAmount ? Number(discountAmount) : null,
+            specialMonthlyFee: arrangementType === "SPECIAL_FEE" && specialMonthlyFee ? Number(specialMonthlyFee) : null,
+            arrangementReason: arrangementReason.trim() || undefined,
+            admissionFeeDecision,
+            admissionPaymentMethod: admissionFeeDecision === "PAID_NOW" ? admissionPaymentMethod : undefined,
+            admissionTransactionRef: admissionFeeDecision === "PAID_NOW" ? admissionTransactionRef.trim() || undefined : undefined,
+            firstMonthDecision,
+            firstMonthChargedAmount: firstMonthDecision === "SPECIAL_DISCOUNT" && firstMonthChargedAmount ? Number(firstMonthChargedAmount) : null,
+            firstMonthReason: firstMonthReason.trim() || undefined,
+          },
         }),
       });
       if (photoFile) {
@@ -1085,6 +1115,9 @@ export function NewStudentPage() {
           </label>
           <label className="text-sm font-medium text-slate-700">Date of birth <span className="text-rose-500">*</span>
             <input className={inputClass} type="date" value={form.dateOfBirth} onChange={(event) => setField("dateOfBirth", event.target.value)} required />
+          </label>
+          <label className="text-sm font-medium text-slate-700">Admission Date <span className="text-rose-500">*</span>
+            <input className={inputClass} type="date" value={form.admissionDate} onChange={(event) => setField("admissionDate", event.target.value)} required />
           </label>
           <label className="text-sm font-medium text-slate-700">NIRA (optional)
             <input className={inputClass} placeholder="Enter NIRA number" value={form.nationalId} onChange={(event) => setField("nationalId", event.target.value)} />
@@ -1210,6 +1243,104 @@ export function NewStudentPage() {
             <label className="text-sm font-medium text-slate-700">NIRA (optional)<input className={inputClass} placeholder="Leave empty if you do not have it" value={guardian.nationalId} onChange={(event) => setGuardian({ ...guardian, nationalId: event.target.value })} /></label>
           </div>
         ) : null}
+      </FormCard>
+
+      <FormCard
+        icon={<Wallet className="h-5 w-5" />}
+        title="Fee Plan & Admission Fee (Auto-Synced with Section)"
+        subtitle="Automatically syncs this student with the selected section's fee setup upon enrollment (editable later)."
+      >
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className="text-sm font-medium text-slate-700">Student Fee Plan
+            <select
+              className={inputClass}
+              value={arrangementType}
+              onChange={(e) => setArrangementType(e.target.value as any)}
+            >
+              <option value="NORMAL">Normal Section Fee (Standard)</option>
+              <option value="FREE_EDUCATION">Free Education (100% Exempt / Bilaash)</option>
+              <option value="PARTIAL_DISCOUNT">Partial Discount (Reduced Fee)</option>
+              <option value="SPECIAL_FEE">Special Monthly Fee</option>
+            </select>
+          </label>
+
+          <label className="text-sm font-medium text-slate-700">Admission Fee Status
+            <select
+              className={inputClass}
+              value={admissionFeeDecision}
+              onChange={(e) => setAdmissionFeeDecision(e.target.value as any)}
+            >
+              <option value="UNPAID">Not Paid Yet (Create Unpaid Invoice)</option>
+              <option value="PAID_NOW">Paid Now at Admission (Issue Receipt)</option>
+              <option value="WAIVED">Waived / Exempted (No Admission Charge)</option>
+            </select>
+          </label>
+
+          {arrangementType === "PARTIAL_DISCOUNT" && (
+            <>
+              <label className="text-sm font-medium text-slate-700">Discount Percentage (%)
+                <input type="number" min="1" max="100" className={inputClass} placeholder="e.g. 50" value={discountPercent} onChange={(e) => setDiscountPercent(e.target.value)} />
+              </label>
+              <label className="text-sm font-medium text-slate-700">Or Fixed Monthly Discount (USD)
+                <input type="number" min="1" className={inputClass} placeholder="e.g. 20" value={discountAmount} onChange={(e) => setDiscountAmount(e.target.value)} />
+              </label>
+            </>
+          )}
+
+          {arrangementType === "SPECIAL_FEE" && (
+            <label className="text-sm font-medium text-slate-700">Special Monthly Fee (USD)
+              <input type="number" min="0" className={inputClass} placeholder="e.g. 30" value={specialMonthlyFee} onChange={(e) => setSpecialMonthlyFee(e.target.value)} required />
+            </label>
+          )}
+
+          {arrangementType !== "NORMAL" && (
+            <label className="text-sm font-medium text-slate-700 md:col-span-2">Arrangement Reason
+              <input className={inputClass} placeholder="e.g. Orphan scholarship / Staff child / Partial aid" value={arrangementReason} onChange={(e) => setArrangementReason(e.target.value)} />
+            </label>
+          )}
+
+          {admissionFeeDecision === "PAID_NOW" && (
+            <>
+              <label className="text-sm font-medium text-slate-700">Admission Payment Method
+                <select className={inputClass} value={admissionPaymentMethod} onChange={(e) => setAdmissionPaymentMethod(e.target.value as any)}>
+                  <option value="CASH">USD Cash</option>
+                  <option value="ZAAD">ZAAD</option>
+                  <option value="EDAHAB">E-Dahab</option>
+                  <option value="SAHAL">SAHAL</option>
+                  <option value="BANK_TRANSFER">Bank Transfer</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </label>
+              <label className="text-sm font-medium text-slate-700">Reference # (Optional)
+                <input className={inputClass} placeholder="Mobile money / bank ref" value={admissionTransactionRef} onChange={(e) => setAdmissionTransactionRef(e.target.value)} />
+              </label>
+            </>
+          )}
+
+          <label className="text-sm font-medium text-slate-700">Enrollment Month Tuition Decision
+            <select
+              className={inputClass}
+              value={firstMonthDecision}
+              onChange={(e) => setFirstMonthDecision(e.target.value as any)}
+            >
+              <option value="CHARGE_FULL">Charge Full Monthly Fee</option>
+              <option value="WAIVE_FIRST_MONTH">Waive Enrollment Month (Pending Approval)</option>
+              <option value="SPECIAL_DISCOUNT">Reduced First Month Fee (Pending Approval)</option>
+            </select>
+          </label>
+
+          {firstMonthDecision === "SPECIAL_DISCOUNT" && (
+            <label className="text-sm font-medium text-slate-700">First Month Charged Amount (USD)
+              <input type="number" min="0" className={inputClass} placeholder="e.g. 25" value={firstMonthChargedAmount} onChange={(e) => setFirstMonthChargedAmount(e.target.value)} required />
+            </label>
+          )}
+
+          {firstMonthDecision !== "CHARGE_FULL" && (
+            <label className="text-sm font-medium text-slate-700 md:col-span-2">First Month Waiver / Discount Reason
+              <input className={inputClass} placeholder="e.g. Joined late in month" value={firstMonthReason} onChange={(e) => setFirstMonthReason(e.target.value)} required />
+            </label>
+          )}
+        </div>
       </FormCard>
 
       <FormCard
@@ -3325,176 +3456,176 @@ export function StudentProfilePage() {
             )}
           </section>
           {profile.enrollments.map((enrollment) => {
-                        const exam = enrollment.examination;
-                        const markNames = [...new Set([...(exam?.term1.subjects ?? []), ...(exam?.term2.subjects ?? [])].map((subject) => subject.name))].sort((left, right) => left.localeCompare(right));
-                        const outcome = enrollment.outcome ?? { code: enrollment.status, label: enrollment.status, detail: "" };
-                        return (
-                          <div key={enrollment.id} className="space-y-3">
-                            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                              <div className="flex flex-wrap items-start justify-between gap-3">
-                                <div>
-                                  <h3 className="text-lg font-semibold text-slate-950">{enrollment.academicYear.name} · {enrollment.level} · Section {enrollment.section.name}</h3>
-                                  <p className="mt-1 text-sm text-slate-500">{enrollment.schoolName}</p>
-                                </div>
-                                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${outcomeTone(outcome.code)}`}>{outcome.label}</span>
-                              </div>
-                              {outcome.detail ? <p className="mt-3 text-sm text-slate-600">{outcome.detail}</p> : null}
-                              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                                <article className="rounded-xl border border-blue-100 bg-blue-50 px-3 py-3">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
-                                      {exam?.term1.source === "EXTERNAL" ? "Term 1 (Previous School)" : "Term 1 average"}
-                                    </p>
-                                    {exam?.term1.source === "EXTERNAL" ? (
-                                      <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold text-indigo-800">External</span>
-                                    ) : null}
-                                  </div>
-                                  <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">
-                                    {exam?.term1.notProvided ? "Not Provided" : averageText(exam?.term1.average ?? null)}
-                                  </p>
-                                  <p className="mt-1 text-xs text-slate-500">
-                                    {exam?.term1.notProvided
-                                      ? "No Term 1 marks recorded"
-                                      : exam && exam.term1.possible > 0
-                                      ? `${exam.term1.obtained} / ${exam.term1.possible} · ${exam.term1.source === "EXTERNAL" ? (exam.term1.originSchool ?? "Previous School") : statusCaption(exam.term1.status)}`
-                                      : statusCaption(exam?.term1.status)}
-                                  </p>
-                                </article>
-                                <article className="rounded-xl border border-violet-100 bg-violet-50 px-3 py-3">
-                                  <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">Term 2 average</p>
-                                  <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">{averageText(exam?.term2.average ?? null)}</p>
-                                  <p className="mt-1 text-xs text-slate-500">{exam && exam.term2.possible > 0 ? `${exam.term2.obtained} / ${exam.term2.possible} · ${statusCaption(exam.term2.status)}` : statusCaption(exam?.term2.status)}</p>
-                                </article>
-                                <article className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-3">
-                                  <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-                                    {exam?.overall.evaluationBasis === "TERM_2_ONLY" ? "Evaluation basis" : "Year average"}
-                                  </p>
-                                  <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">
-                                    {exam?.overall.evaluationBasis === "TERM_2_ONLY"
-                                      ? "Term 2 Only"
-                                      : averageText(
-                                          exam?.overall.average ?? (
-                                            exam?.term1.average != null && exam?.term2.average != null && !exam?.term1.notProvided
-                                              ? Math.round(((exam.term1.average + exam.term2.average) / 2) * 100) / 100
-                                              : null
-                                          )
-                                        )}
-                                  </p>
-                                  <p className="mt-1 text-xs text-slate-500">
-                                    {exam?.overall.evaluationBasis === "TERM_2_ONLY"
-                                      ? "No Term 1 marks recorded"
-                                      : exam && exam.overall.possible > 0
-                                      ? `${exam.overall.obtained} / ${exam.overall.possible} · ${statusCaption(exam.overall.status)}`
-                                      : statusCaption(exam?.overall.status)}
-                                  </p>
-                                </article>
-                              </div>
-                              {enrollment.promotionDecision?.isSpecialDecision ? (
-                                <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-950">
-                                  <p className="font-bold">Promoted — Special Approval (Term 2 Only)</p>
-                                  {enrollment.promotionDecision.decisionReason ? (
-                                    <p className="mt-0.5 text-[11px]">Reason: {enrollment.promotionDecision.decisionReason}{enrollment.promotionDecision.authorizedByName ? ` · Approved by ${enrollment.promotionDecision.authorizedByName}` : ""}</p>
-                                  ) : null}
-                                </div>
-                              ) : null}
-                            </section>
-                            <div className="grid gap-4 xl:grid-cols-2">
-                              <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                                <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-                                  <div className="flex items-start gap-3">
-                                    <span className="grid h-9 w-9 place-items-center rounded-lg bg-blue-50 text-blue-600"><BookOpen className="h-5 w-5" /></span>
-                                    <div>
-                                      <h3 className="font-semibold text-slate-950">Subjects & Teachers</h3>
-                                      <p className="text-xs text-slate-500">Subjects enrolled for {enrollment.academicYear.name} ({enrollment.level} {enrollment.section.name}) and their assigned teachers.</p>
-                                    </div>
-                                  </div>
-                                  <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600">{enrollment.subjects.length} subjects</span>
-                                </div>
-                                <div className="overflow-x-auto">
-                                  <table className="min-w-full text-left text-sm">
-                                    <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-400">
-                                      <tr><th className="px-5 py-3">#</th><th className="px-3 py-3">Subject</th><th className="px-3 py-3">Teacher</th><th className="px-3 py-3">Actions</th></tr>
-                                    </thead>
-                                    <tbody>
-                                      {enrollment.subjects.map((subject, index) => (
-                                        <tr key={subject.id} className="border-t border-slate-100">
-                                          <td className="px-5 py-4 text-slate-400">{index + 1}</td>
-                                          <td className="px-3 py-4 font-semibold text-slate-900">{subject.name}</td>
-                                          <td className="px-3 py-4">
-                                            {subject.teacher
-                                              ? <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">{subject.teacher}</span>
-                                              : <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-500">No teacher assigned</span>}
-                                          </td>
-                                          <td className="px-3 py-4">
-                                            {!subject.teacher ? (
-                                              <button
-                                                type="button"
-                                                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100"
-                                                onClick={() => void openTeacherAssignment(enrollment.section.id, subject.id, subject.name)}
-                                              >
-                                                <Pencil className="h-3.5 w-3.5" /> Assign
-                                              </button>
-                                            ) : <span className="text-xs text-slate-400">Assigned</span>}
-                                          </td>
-                                        </tr>
-                                      ))}
-                                    </tbody>
-                                  </table>
-                                  {!enrollment.subjects.length ? <p className="px-5 py-8 text-sm text-slate-500">No subjects assigned to this section.</p> : null}
-                                </div>
-                              </article>
+            const exam = enrollment.examination;
+            const markNames = [...new Set([...(exam?.term1.subjects ?? []), ...(exam?.term2.subjects ?? [])].map((subject) => subject.name))].sort((left, right) => left.localeCompare(right));
+            const outcome = enrollment.outcome ?? { code: enrollment.status, label: enrollment.status, detail: "" };
+            return (
+              <div key={enrollment.id} className="space-y-3">
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-semibold text-slate-950">{enrollment.academicYear.name} · {enrollment.level} · Section {enrollment.section.name}</h3>
+                      <p className="mt-1 text-sm text-slate-500">{enrollment.schoolName}</p>
+                    </div>
+                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${outcomeTone(outcome.code)}`}>{outcome.label}</span>
+                  </div>
+                  {outcome.detail ? <p className="mt-3 text-sm text-slate-600">{outcome.detail}</p> : null}
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <article className="rounded-xl border border-blue-100 bg-blue-50 px-3 py-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                          {exam?.term1.source === "EXTERNAL" ? "Term 1 (Previous School)" : "Term 1 average"}
+                        </p>
+                        {exam?.term1.source === "EXTERNAL" ? (
+                          <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold text-indigo-800">External</span>
+                        ) : null}
+                      </div>
+                      <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">
+                        {exam?.term1.notProvided ? "Not Provided" : averageText(exam?.term1.average ?? null)}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {exam?.term1.notProvided
+                          ? "No Term 1 marks recorded"
+                          : exam && exam.term1.possible > 0
+                            ? `${exam.term1.obtained} / ${exam.term1.possible} · ${exam.term1.source === "EXTERNAL" ? (exam.term1.originSchool ?? "Previous School") : statusCaption(exam.term1.status)}`
+                            : statusCaption(exam?.term1.status)}
+                      </p>
+                    </article>
+                    <article className="rounded-xl border border-violet-100 bg-violet-50 px-3 py-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">Term 2 average</p>
+                      <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">{averageText(exam?.term2.average ?? null)}</p>
+                      <p className="mt-1 text-xs text-slate-500">{exam && exam.term2.possible > 0 ? `${exam.term2.obtained} / ${exam.term2.possible} · ${statusCaption(exam.term2.status)}` : statusCaption(exam?.term2.status)}</p>
+                    </article>
+                    <article className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                        {exam?.overall.evaluationBasis === "TERM_2_ONLY" ? "Evaluation basis" : "Year average"}
+                      </p>
+                      <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">
+                        {exam?.overall.evaluationBasis === "TERM_2_ONLY"
+                          ? "Term 2 Only"
+                          : averageText(
+                            exam?.overall.average ?? (
+                              exam?.term1.average != null && exam?.term2.average != null && !exam?.term1.notProvided
+                                ? Math.round(((exam.term1.average + exam.term2.average) / 2) * 100) / 100
+                                : null
+                            )
+                          )}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {exam?.overall.evaluationBasis === "TERM_2_ONLY"
+                          ? "No Term 1 marks recorded"
+                          : exam && exam.overall.possible > 0
+                            ? `${exam.overall.obtained} / ${exam.overall.possible} · ${statusCaption(exam.overall.status)}`
+                            : statusCaption(exam?.overall.status)}
+                      </p>
+                    </article>
+                  </div>
+                  {enrollment.promotionDecision?.isSpecialDecision ? (
+                    <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-950">
+                      <p className="font-bold">Promoted — Special Approval (Term 2 Only)</p>
+                      {enrollment.promotionDecision.decisionReason ? (
+                        <p className="mt-0.5 text-[11px]">Reason: {enrollment.promotionDecision.decisionReason}{enrollment.promotionDecision.authorizedByName ? ` · Approved by ${enrollment.promotionDecision.authorizedByName}` : ""}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </section>
+                <div className="grid gap-4 xl:grid-cols-2">
+                  <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                      <div className="flex items-start gap-3">
+                        <span className="grid h-9 w-9 place-items-center rounded-lg bg-blue-50 text-blue-600"><BookOpen className="h-5 w-5" /></span>
+                        <div>
+                          <h3 className="font-semibold text-slate-950">Subjects & Teachers</h3>
+                          <p className="text-xs text-slate-500">Subjects enrolled for {enrollment.academicYear.name} ({enrollment.level} {enrollment.section.name}) and their assigned teachers.</p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600">{enrollment.subjects.length} subjects</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="min-w-full text-left text-sm">
+                        <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-400">
+                          <tr><th className="px-5 py-3">#</th><th className="px-3 py-3">Subject</th><th className="px-3 py-3">Teacher</th><th className="px-3 py-3">Actions</th></tr>
+                        </thead>
+                        <tbody>
+                          {enrollment.subjects.map((subject, index) => (
+                            <tr key={subject.id} className="border-t border-slate-100">
+                              <td className="px-5 py-4 text-slate-400">{index + 1}</td>
+                              <td className="px-3 py-4 font-semibold text-slate-900">{subject.name}</td>
+                              <td className="px-3 py-4">
+                                {subject.teacher
+                                  ? <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">{subject.teacher}</span>
+                                  : <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-500">No teacher assigned</span>}
+                              </td>
+                              <td className="px-3 py-4">
+                                {!subject.teacher ? (
+                                  <button
+                                    type="button"
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100"
+                                    onClick={() => void openTeacherAssignment(enrollment.section.id, subject.id, subject.name)}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" /> Assign
+                                  </button>
+                                ) : <span className="text-xs text-slate-400">Assigned</span>}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {!enrollment.subjects.length ? <p className="px-5 py-8 text-sm text-slate-500">No subjects assigned to this section.</p> : null}
+                    </div>
+                  </article>
 
-                              <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                                <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-                                  <div className="flex items-start gap-3">
-                                    <span className="grid h-9 w-9 place-items-center rounded-lg bg-blue-50 text-blue-600"><ClipboardList className="h-5 w-5" /></span>
-                                    <div>
-                                      <h3 className="font-semibold text-slate-950">Exams & Term Status</h3>
-                                      <p className="text-xs text-slate-500">Publication status for each subject&apos;s results.</p>
-                                    </div>
-                                  </div>
-                                  <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600">2 terms</span>
-                                </div>
-                                <div className="overflow-x-auto">
-                                  <table className="min-w-full text-left text-sm">
-                                    <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-400">
-                                      <tr><th className="px-5 py-3">#</th><th className="px-3 py-3">Subject</th><th className="px-3 py-3">Term 1</th><th className="px-3 py-3">Term 2</th></tr>
-                                    </thead>
-                                    <tbody>
-                                      {(markNames.length ? markNames : enrollment.subjects.map((subject) => subject.name)).map((name, index) => {
-                                        const subject = enrollment.subjects.find((item) => item.name === name);
-                                        const termMark = (term: "term1" | "term2") => exam?.[term].subjects.find((item) => item.name === name);
-                                        return (
-                                          <tr key={name} className="border-t border-slate-100">
-                                            <td className="px-5 py-4 text-slate-400">{index + 1}</td>
-                                            <td className="px-3 py-4 font-semibold text-slate-900">{name}</td>
-                                            {(["term1", "term2"] as const).map((termCode) => {
-                                              const fromExam = termMark(termCode);
-                                              const stored = subject?.terms.find((item) => item.term === (termCode === "term1" ? "TERM_1" : "TERM_2"));
-                                              const pending = fromExam ? fromExam.pending : !stored || stored.result === "Not published yet";
-                                              const absent = Boolean(fromExam?.absent);
-                                              const label = fromExam ? (fromExam.absent ? "Absent" : fromExam.pending ? "Not published" : fromExam.marks == null ? "—" : String(fromExam.marks)) : pending ? "Not published" : stored?.result;
-                                              return (
-                                                <td key={termCode} className="px-3 py-4">
-                                                  <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium ${pending || absent ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
-                                                    <span className={`h-1.5 w-1.5 rounded-full ${pending || absent ? "bg-amber-400" : "bg-emerald-500"}`} />
-                                                    {label}
-                                                  </span>
-                                                </td>
-                                              );
-                                            })}
-                                          </tr>
-                                        );
-                                      })}
-                                    </tbody>
-                                  </table>
-                                  {!markNames.length && !enrollment.subjects.length ? <p className="px-5 py-8 text-sm text-slate-500">No exam subjects available.</p> : null}
-                                </div>
-                              </article>
-                            </div>
-                          </div>
-                        );
-                      })}
+                  <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                      <div className="flex items-start gap-3">
+                        <span className="grid h-9 w-9 place-items-center rounded-lg bg-blue-50 text-blue-600"><ClipboardList className="h-5 w-5" /></span>
+                        <div>
+                          <h3 className="font-semibold text-slate-950">Exams & Term Status</h3>
+                          <p className="text-xs text-slate-500">Publication status for each subject&apos;s results.</p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600">2 terms</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="min-w-full text-left text-sm">
+                        <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-400">
+                          <tr><th className="px-5 py-3">#</th><th className="px-3 py-3">Subject</th><th className="px-3 py-3">Term 1</th><th className="px-3 py-3">Term 2</th></tr>
+                        </thead>
+                        <tbody>
+                          {(markNames.length ? markNames : enrollment.subjects.map((subject) => subject.name)).map((name, index) => {
+                            const subject = enrollment.subjects.find((item) => item.name === name);
+                            const termMark = (term: "term1" | "term2") => exam?.[term].subjects.find((item) => item.name === name);
+                            return (
+                              <tr key={name} className="border-t border-slate-100">
+                                <td className="px-5 py-4 text-slate-400">{index + 1}</td>
+                                <td className="px-3 py-4 font-semibold text-slate-900">{name}</td>
+                                {(["term1", "term2"] as const).map((termCode) => {
+                                  const fromExam = termMark(termCode);
+                                  const stored = subject?.terms.find((item) => item.term === (termCode === "term1" ? "TERM_1" : "TERM_2"));
+                                  const pending = fromExam ? fromExam.pending : !stored || stored.result === "Not published yet";
+                                  const absent = Boolean(fromExam?.absent);
+                                  const label = fromExam ? (fromExam.absent ? "Absent" : fromExam.pending ? "Not published" : fromExam.marks == null ? "—" : String(fromExam.marks)) : pending ? "Not published" : stored?.result;
+                                  return (
+                                    <td key={termCode} className="px-3 py-4">
+                                      <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium ${pending || absent ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
+                                        <span className={`h-1.5 w-1.5 rounded-full ${pending || absent ? "bg-amber-400" : "bg-emerald-500"}`} />
+                                        {label}
+                                      </span>
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                      {!markNames.length && !enrollment.subjects.length ? <p className="px-5 py-8 text-sm text-slate-500">No exam subjects available.</p> : null}
+                    </div>
+                  </article>
+                </div>
+              </div>
+            );
+          })}
         </div>
       ) : null}
 
@@ -3640,6 +3771,7 @@ export function StudentProfilePage() {
 
       {tab === "Fees" ? (
         <div className="space-y-4">
+          <StudentFinancialProfilePanel studentId={profile.id} />
           {profile.fees.length ? (
             <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
               {profile.fees.map((fee) => {

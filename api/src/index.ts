@@ -1,5 +1,6 @@
 import { createApp } from "./app.js";
 import { config } from "./config.js";
+import { startMonthlyBillingScheduler } from "./jobs/monthlyFeeBilling.js";
 import { bootstrapSuperAdmin } from "./lib/bootstrapSuperAdmin.js";
 import { prisma } from "./lib/prisma.js";
 
@@ -7,6 +8,7 @@ async function main() {
   await bootstrapSuperAdmin();
   const server = createApp().listen(config.port, () => {
     console.log(`API listening on http://localhost:${config.port}`);
+    startMonthlyBillingScheduler();
   });
 
   const shutdown = async (signal: string) => {

@@ -230,8 +230,9 @@ export function ResultsBoardPage() {
   const [tick, setTick] = useState(0);
   const excelInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Search & Pagination in matrix
+  // Search, Selection & Pagination in matrix
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedEnrollmentIds, setSelectedEnrollmentIds] = useState<string[]>([]);
   const [pageSize, setPageSize] = useState<number>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
 
@@ -347,16 +348,11 @@ export function ResultsBoardPage() {
   }, [currentClass, sectionName]);
 
   const sectionSubjects = useMemo(() => {
-    if (!currentClass) return [];
-    const hasExplicit = Boolean(sectionAssignment?.subjectIds && sectionAssignment.subjectIds.length > 0);
-    return (currentClass.subjects ?? []).filter((subject) => {
-      if (subject.status === "REMOVED") return false;
-      if (!subject.subjectId) return false;
-      if (hasExplicit) {
-        return sectionAssignment!.subjectIds.includes(subject.subjectId);
-      }
-      return true;
-    });
+    if (!currentClass || !sectionAssignment) return [];
+    const allowedIds = new Set(sectionAssignment.subjectIds ?? []);
+    return (currentClass.subjects ?? []).filter(
+      (subject) => subject.status !== "REMOVED" && (subject.subjectId ? allowedIds.has(subject.subjectId) : false)
+    );
   }, [currentClass, sectionAssignment]);
 
   // Total possible marks across all subjects in this section
@@ -376,13 +372,55 @@ export function ResultsBoardPage() {
   // Students enrolled in this specific class & section
   const sectionPeople = useMemo(() => {
     const people = new Map<string, { name: string; permanentId: string; roll: number }>();
-    sectionSubjects.forEach((subject) => {
+    const sourceSubjects = sectionSubjects.length > 0 ? sectionSubjects : (currentClass?.subjects ?? []);
+    sourceSubjects.forEach((subject) => {
       subject.rows.filter((row) => row.section === sectionName).forEach((row) => {
         people.set(row.enrollmentId, { name: row.student, permanentId: row.permanentId, roll: row.rollNumber });
       });
     });
     return [...people.entries()].sort((a, b) => a[1].roll - b[1].roll);
-  }, [sectionSubjects, sectionName]);
+  }, [sectionSubjects, currentClass, sectionName]);
+
+  useEffect(() => {
+    setSelectedEnrollmentIds([]);
+  }, [classId, sectionName, exam?.id]);
+
+  const pendingApprovalRowIds = useMemo(() => {
+    const selectedSet = new Set(selectedEnrollmentIds);
+    const filterBySelection = selectedSet.size > 0;
+    const ids: string[] = [];
+    for (const subj of sectionSubjects) {
+      for (const row of subj.rows) {
+        if (row.section !== sectionName) continue;
+        if (filterBySelection && !selectedSet.has(row.enrollmentId)) continue;
+        if (row.state === "SUBMITTED" && row.id && !row.issue) {
+          ids.push(row.id);
+        }
+      }
+    }
+    return ids;
+  }, [sectionSubjects, sectionName, selectedEnrollmentIds]);
+
+  async function handleApproveSelectedOrAll() {
+    if (!pendingApprovalRowIds.length) {
+      setError("No pending submitted marks found to approve in this selection.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      for (const id of pendingApprovalRowIds) {
+        await api(`/api/v1/result-sheets/${id}/verify`, { method: "POST" });
+      }
+      setNotice(`Approved ${pendingApprovalRowIds.length} mark entry(ies) for ${currentClass?.label ?? "Class"} · Section ${sectionName}. Ready to publish!`);
+      setSelectedEnrollmentIds([]);
+      setTick((t) => t + 1);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Failed to approve selected marks.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const hasExistingMatrixMarks = useMemo(() => {
     return sectionPeople.some(([enrollmentId]) =>
@@ -1098,6 +1136,21 @@ export function ResultsBoardPage() {
               </span>
             </div>
 
+            {pendingApprovalRowIds.length > 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleApproveSelectedOrAll()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-500 shadow-sm transition-all disabled:opacity-50 shrink-0"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                <span>{selectedEnrollmentIds.length > 0 ? "Approve Selected" : "Approve All"}</span>
+                <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-extrabold">
+                  {pendingApprovalRowIds.length}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               disabled={!exam || busy || readyCount === 0}
@@ -1234,47 +1287,21 @@ export function ResultsBoardPage() {
         </div>
       )}
 
-      {/* 2. SUBJECTS IN THIS EXAM BAR (Matches Image 2) */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 mr-2">
-            <BookOpen className="h-4 w-4 text-indigo-600" />
-            <span className="text-xs font-bold text-slate-800">
-              Subjects in this Exam ({sectionSubjects.length})
+      {/* 2. UNIFIED SECTION TOOLBAR (SINGLE CLEAN VIEW) */}
+      {exam && classId && sectionName && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-extrabold text-slate-900">
+              <BookOpen className="h-4 w-4 text-indigo-600" />
+              {currentClass?.label ?? "Class"} · Section {sectionName}
             </span>
-          </div>
-
-          {sectionSubjects.map((s) => {
-            const isBoth = s.termsScope === "BOTH_TERMS" || (!s.termsScope && s.inTerm1 && s.inTerm2);
-            const isT1 = s.termsScope === "TERM_1_ONLY" || (s.inTerm1 && !s.inTerm2);
-            const isT2 = s.termsScope === "TERM_2_ONLY" || (!s.inTerm1 && s.inTerm2);
-
-            return (
-              <span
-                key={s.id}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50/80 px-2.5 py-1 text-xs font-semibold text-indigo-700 border border-indigo-100"
-              >
-                <span>{s.name}</span>
-                <span className="text-[10px] font-normal text-indigo-500">({s.maxMarks})</span>
-                <span
-                  className={`rounded-md px-1.5 py-0.2 text-[9px] font-bold ${isBoth
-                    ? "bg-emerald-100 text-emerald-800"
-                    : isT1
-                      ? "bg-sky-100 text-sky-800"
-                      : isT2
-                        ? "bg-purple-100 text-purple-800"
-                        : "bg-indigo-100 text-indigo-800"
-                    }`}
-                >
-                  {isBoth ? "T1 & T2" : isT1 ? "Term 1" : isT2 ? "Term 2" : "Active"}
-                </span>
-              </span>
-            );
-          })}
-
-          {/* QUICK ADD / RESTORE MISSING CURRICULUM SUBJECT TO EXAM */}
-          {missingExamSubjects.length > 0 && (
-            <div className="flex items-center">
+            <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-bold text-slate-700">
+              Total Students: {sectionPeople.length}
+            </span>
+            <span className="rounded-lg bg-indigo-50 px-2.5 py-1 font-bold text-indigo-700 border border-indigo-100">
+              Subjects: {sectionSubjects.length}
+            </span>
+            {missingExamSubjects.length > 0 && (
               <select
                 defaultValue=""
                 disabled={busy}
@@ -1284,72 +1311,66 @@ export function ResultsBoardPage() {
                     e.target.value = "";
                   }
                 }}
-                className="rounded-xl border border-indigo-200 bg-indigo-50/50 px-2.5 py-1 text-xs font-bold text-indigo-700 shadow-2xs hover:bg-indigo-100/70 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                className="rounded-xl border border-indigo-200 bg-indigo-50/50 px-2.5 py-1 text-xs font-bold text-indigo-700 focus:outline-none"
               >
-                <option value="" disabled>+ Add Subject to Exam...</option>
+                <option value="" disabled>+ Add Section Subject...</option>
                 {missingExamSubjects.map((s) => (
                   <option key={s.id} value={s.id}>+ {s.name}</option>
                 ))}
               </select>
-            </div>
-          )}
+            )}
+          </div>
 
-          {!sectionSubjects.length && (
-            <span className="text-xs italic text-slate-400">No subjects configured for this section</span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {activeTab === "results_matrix" && exam && sectionSubjects.length > 0 && sectionPeople.length > 0 && (
-            hasExistingMatrixMarks && !isMatrixEditing ? (
-              <div className="flex items-center gap-2">
-                {allMatrixPublished && (
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
-                    <CheckCheck className="h-3.5 w-3.5" /> Published
-                  </span>
-                )}
+          <div className="flex flex-wrap items-center gap-2">
+            {sectionPeople.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedEnrollmentIds((prev) =>
+                    prev.length === paginatedPeople.length ? [] : paginatedPeople.map(([id]) => id)
+                  )
+                }
+                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                {selectedEnrollmentIds.length === paginatedPeople.length && paginatedPeople.length > 0 ? "Deselect All" : "Select All"}
+              </button>
+            )}
+            {exam && sectionSubjects.length > 0 && sectionPeople.length > 0 && (
+              hasExistingMatrixMarks && !isMatrixEditing ? (
+                <div className="flex items-center gap-2">
+                  {allMatrixPublished && (
+                    <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
+                      <CheckCheck className="h-3.5 w-3.5" /> Published
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError("");
+                      setIsMatrixEditing(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-500 transition-colors"
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit Marks
+                  </button>
+                </div>
+              ) : hasExistingMatrixMarks && isMatrixEditing ? (
                 <button
                   type="button"
                   onClick={() => {
+                    setIsMatrixEditing(false);
+                    setMatrixDrafts({});
                     setError("");
-                    setIsMatrixEditing(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-500 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
                 >
-                  <Pencil className="h-3.5 w-3.5" /> Edit Marks
+                  <X className="h-3.5 w-3.5" /> Cancel Edit
                 </button>
-              </div>
-            ) : hasExistingMatrixMarks && isMatrixEditing ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMatrixEditing(false);
-                  setMatrixDrafts({});
-                  setError("");
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                <X className="h-3.5 w-3.5" /> Cancel Edit
-              </button>
-            ) : null
-          )}
-          <button
-            type="button"
-            onClick={() => setActiveTab(activeTab === "results_matrix" ? "subjects_table" : "results_matrix")}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-sm"
-          >
-            {activeTab === "results_matrix" ? (
-              <>
-                <BookOpen className="h-3.5 w-3.5 text-slate-500" /> Manage Subjects Table
-              </>
-            ) : (
-              <>
-                <Layers className="h-3.5 w-3.5 text-indigo-600" /> Back to Matrix Grid
-              </>
+              ) : null
             )}
-          </button>
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
       {loading ? (
         <div className="grid place-items-center py-20">
@@ -1755,43 +1776,113 @@ export function ResultsBoardPage() {
           </div>
         </section>
       ) : (
-        /* 5. PRIMARY WORKSPACE: MULTI-SUBJECT LIVE MARKS MATRIX */
+        /* 5. PRIMARY WORKSPACE: UNIFIED RESPONSIVE MARKS & RESULTS */
         <section className="space-y-3">
-          {sectionPeople.length > 0 && sectionSubjects.length > 0 && (
-            <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-xs ${sectionPublishSummary.unpublishedSubjects.length > 0
-              ? "border-amber-200 bg-amber-50/70 text-amber-900"
-              : "border-emerald-200 bg-emerald-50/70 text-emerald-900"
-              }`}>
-              {sectionPublishSummary.unpublishedSubjects.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-amber-800">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    Unpublished Marks ({sectionPublishSummary.unpublishedStudentsCount} student{sectionPublishSummary.unpublishedStudentsCount === 1 ? "" : "s"}):
-                  </span>
-                  {sectionPublishSummary.unpublishedSubjects.map((sub) => (
-                    <span
-                      key={sub.id}
-                      className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-bold text-amber-800"
-                    >
-                      {sub.name} · {sub.unpublishedCount} unpublished
+          {/* Mobile Cards View */}
+          <div className="grid gap-3 md:hidden">
+            {paginatedPeople.map(([enrollmentId, person]) => {
+              const studentDraft = matrixDrafts[enrollmentId] ?? {};
+              let totalObtained = 0;
+              let enteredSubjectsCount = 0;
+              let allApproved = true;
+              let allPublished = true;
+              sectionSubjects.forEach((s) => {
+                const cell = studentDraft[s.id];
+                const originalRow = s.rows.find((r) => r.enrollmentId === enrollmentId && r.section === sectionName);
+                if (originalRow?.state !== "PUBLISHED") allPublished = false;
+                if (originalRow?.state !== "VERIFIED" && originalRow?.state !== "PUBLISHED") allApproved = false;
+                if (cell?.isAbsent) enteredSubjectsCount++;
+                else if (cell?.marks !== "" && cell?.marks != null) {
+                  const num = Number(cell.marks);
+                  if (Number.isFinite(num)) { totalObtained += num; enteredSubjectsCount++; }
+                } else if (originalRow?.isAbsent) enteredSubjectsCount++;
+                else if (originalRow?.marks != null) { totalObtained += originalRow.marks; enteredSubjectsCount++; }
+              });
+              const pct = enteredSubjectsCount > 0 && totalMaxMarks > 0 ? (totalObtained / totalMaxMarks) * 100 : null;
+              const { grade, color: gradeColor } = calculateGrade(pct);
+              const checked = selectedEnrollmentIds.includes(enrollmentId);
+              return (
+                <div key={enrollmentId} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setSelectedEnrollmentIds((prev) =>
+                            e.target.checked ? [...prev, enrollmentId] : prev.filter((id) => id !== enrollmentId)
+                          )
+                        }
+                        className="mt-1 h-4 w-4 rounded accent-indigo-600"
+                      />
+                      <div>
+                        <p className="font-extrabold text-slate-900 text-sm">{person.name}</p>
+                        <p className="text-[11px] font-mono text-slate-500">ID: {person.permanentId} · Roll {person.roll}</p>
+                      </div>
+                    </label>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${allPublished && enteredSubjectsCount === sectionSubjects.length ? "bg-emerald-50 text-emerald-700 border-emerald-200" : allApproved && enteredSubjectsCount === sectionSubjects.length ? "bg-indigo-50 text-indigo-700 border-indigo-200" : "bg-amber-50 text-amber-800 border-amber-200"}`}>
+                      {allPublished && enteredSubjectsCount === sectionSubjects.length ? "Published" : allApproved && enteredSubjectsCount === sectionSubjects.length ? "Approved" : "Pending"}
                     </span>
-                  ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {sectionSubjects.map((s) => {
+                      const cell = studentDraft[s.id];
+                      const originalRow = s.rows.find((r) => r.enrollmentId === enrollmentId && r.section === sectionName);
+                      const isAbsent = cell?.isAbsent ?? Boolean(originalRow?.isAbsent);
+                      const val = cell?.marks !== undefined ? cell.marks : (originalRow?.marks != null ? String(originalRow.marks) : "");
+                      const maxCap = Math.min(100, s.maxMarks || 100);
+                      return (
+                        <div key={s.id} className="rounded-xl border border-slate-100 bg-slate-50/70 p-2">
+                          <div className="text-[10px] font-bold text-slate-500 truncate">{s.name} ({s.maxMarks})</div>
+                          {matrixEditable ? (
+                            <input
+                              type="number"
+                              min={0}
+                              max={maxCap}
+                              disabled={isAbsent}
+                              value={isAbsent ? "" : val}
+                              onChange={(e) => {
+                                const text = e.target.value;
+                                const check = validateMarkInput(text, maxCap);
+                                if (!check.valid) { setError(check.message ?? `Marks must be 0-${maxCap}`); return; }
+                                setError("");
+                                setMatrixDrafts((prev) => ({ ...prev, [enrollmentId]: { ...(prev[enrollmentId] ?? {}), [s.id]: { marks: text, isAbsent: false } } }));
+                              }}
+                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-center text-xs font-bold"
+                            />
+                          ) : (
+                            <div className="mt-0.5 text-sm font-black text-slate-900">{isAbsent ? "ABS" : val || "—"}</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-xs">
+                    <span>Total: <strong>{enteredSubjectsCount > 0 ? `${totalObtained}/${totalMaxMarks}` : "—"}</strong> ({pct != null ? `${pct.toFixed(1)}%` : "—"})</span>
+                    <span className={`rounded-lg px-2 py-0.5 font-bold border ${gradeColor}`}>{grade}</span>
+                  </div>
                 </div>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  All {sectionPeople.length} students & {sectionSubjects.length} subjects in Section {sectionName} are Published.
-                </span>
-              )}
-            </div>
-          )}
+              );
+            })}
+          </div>
 
-          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="hidden md:block overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-sm">
                 <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
                   <tr>
-                    <th className="px-4 py-3.5 w-12 text-slate-400">#</th>
+                    <th className="px-3 py-3.5 w-10 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label="Select all students"
+                        checked={paginatedPeople.length > 0 && selectedEnrollmentIds.length === paginatedPeople.length}
+                        onChange={(e) =>
+                          setSelectedEnrollmentIds(e.target.checked ? paginatedPeople.map(([id]) => id) : [])
+                        }
+                        className="h-4 w-4 rounded accent-indigo-600"
+                      />
+                    </th>
+                    <th className="px-3 py-3.5 w-12 text-slate-400">#</th>
                     <th className="px-4 py-3.5 min-w-[200px]">Student Details</th>
                     {sectionSubjects.map((s) => {
                       const isBoth = s.termsScope === "BOTH_TERMS" || (!s.termsScope && s.inTerm1 && s.inTerm2);
@@ -1803,12 +1894,12 @@ export function ResultsBoardPage() {
                       });
 
                       return (
-                        <th key={s.id} className="px-3 py-3 text-center min-w-[110px]">
-                          <span className="font-extrabold text-slate-900 block truncate max-w-[120px]">{s.name}</span>
-                          <div className="flex items-center justify-center gap-1 mt-0.5">
-                            <span className="text-[10px] text-slate-400 font-normal">({s.maxMarks})</span>
+                        <th key={s.id} className="px-3 py-3 text-center min-w-[125px] whitespace-nowrap">
+                          <span className="font-extrabold text-slate-900 block truncate max-w-[140px] mx-auto">{s.name}</span>
+                          <div className="flex items-center justify-center gap-1 mt-1 whitespace-nowrap">
+                            <span className="text-[10px] text-slate-500 font-semibold">Max {s.maxMarks}</span>
                             <span
-                              className={`rounded px-1 text-[9px] font-bold ${isBoth
+                              className={`rounded px-1.5 py-0.5 text-[9px] font-bold whitespace-nowrap ${isBoth
                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                 : isT1
                                   ? "bg-sky-50 text-sky-700 border border-sky-200"
@@ -1817,15 +1908,13 @@ export function ResultsBoardPage() {
                                     : "bg-slate-100 text-slate-600"
                                 }`}
                             >
-                              {isBoth ? "T1 & T2" : isT1 ? "Term 1" : isT2 ? "Term 2" : ""}
+                              {isBoth ? "T1 & T2" : isT1 ? "T1" : isT2 ? "T2" : ""}
                             </span>
                             {hasUnpublishedInSubject && (
                               <span
                                 title="This subject has unpublished marks"
-                                className="rounded bg-amber-100 px-1 text-[9px] font-bold text-amber-800 border border-amber-200"
-                              >
-                                Unpub
-                              </span>
+                                className="h-2 w-2 rounded-full bg-amber-500 inline-block"
+                              />
                             )}
                           </div>
                         </th>
@@ -1879,7 +1968,20 @@ export function ResultsBoardPage() {
 
                     return (
                       <tr key={enrollmentId} className="hover:bg-indigo-50/20 transition-colors">
-                        <td className="px-4 py-3.5 text-xs font-bold text-slate-400">{person.roll || rowNumber}</td>
+                        <td className="px-3 py-3.5 text-center">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${person.name}`}
+                            checked={selectedEnrollmentIds.includes(enrollmentId)}
+                            onChange={(e) =>
+                              setSelectedEnrollmentIds((prev) =>
+                                e.target.checked ? [...prev, enrollmentId] : prev.filter((id) => id !== enrollmentId)
+                              )
+                            }
+                            className="h-4 w-4 rounded accent-indigo-600"
+                          />
+                        </td>
+                        <td className="px-3 py-3.5 text-xs font-bold text-slate-400">{person.roll || rowNumber}</td>
                         <td className="px-4 py-3.5">
                           <p className="font-extrabold text-slate-900">{person.name}</p>
                           <p className="text-[11px] font-mono text-slate-500">ID: {person.permanentId} {person.roll ? `· Roll: ${person.roll}` : ""}</p>

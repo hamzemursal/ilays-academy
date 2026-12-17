@@ -198,33 +198,13 @@ async function syncExamScope(
       create: { classGroupId: subject.classGroupId, subjectId: subject.subjectId },
     });
 
-    // Link SectionSubject for each section belonging to this class group
+    // Resolve maxMarks from existing SectionSubject(s) without auto-assigning subjects to sections
     const classSections = sections.filter((s) => s.classGroupId === subject.classGroupId);
     let subjectMaxMarks = Math.min(100, Math.max(1, generalMax));
     for (const cs of classSections) {
       const existingSectionSub = cs.subjects.find((ss) => ss.subjectId === subject.subjectId);
       if (existingSectionSub) {
         subjectMaxMarks = Math.min(100, Math.max(1, existingSectionSub.maxMarks ?? 100));
-      } else {
-        await prisma.sectionSubject.upsert({
-          where: { sectionId_subjectId: { sectionId: cs.id, subjectId: subject.subjectId } },
-          update: {},
-          create: { sectionId: cs.id, subjectId: subject.subjectId, maxMarks: subjectMaxMarks },
-        });
-      }
-
-      if (subject.teacherId) {
-        await prisma.teacherAssignment.upsert({
-          where: { sectionId_subjectId: { sectionId: cs.id, subjectId: subject.subjectId } },
-          update: { teacherId: subject.teacherId },
-          create: {
-            teacherId: subject.teacherId,
-            schoolId,
-            academicYearId,
-            sectionId: cs.id,
-            subjectId: subject.subjectId,
-          },
-        });
       }
     }
 
@@ -2386,13 +2366,20 @@ resultsRouter.get("/my-assignments", requireAuth, requireRole("TEACHER"), async 
       where: { sectionId: { in: sections.map((section) => section.id) }, exam: { schoolId: account.schoolId } },
       include: { exam: { include: { subjects: { where: { status: { not: "REMOVED" } } } } } },
     });
+    const sectionSubjects = await prisma.sectionSubject.findMany({
+      where: { sectionId: { in: sections.map((section) => section.id) } },
+      select: { sectionId: true, subjectId: true, termsScope: true },
+    });
     res.json(
       teacher.assignments.flatMap((item) => {
         const section = sections.find((row) => row.id === item.sectionId);
         const subject = subjects.find((row) => row.id === item.subjectId);
-        if (!section || !subject) return [];
+        const ss = sectionSubjects.find((row) => row.sectionId === item.sectionId && row.subjectId === item.subjectId);
+        if (!section || !subject || !ss) return [];
         return examSections.flatMap((examSection) => {
           if (examSection.sectionId !== item.sectionId) return [];
+          if (ss.termsScope === "TERM_1_ONLY" && examSection.exam.term === "TERM_2") return [];
+          if (ss.termsScope === "TERM_2_ONLY" && examSection.exam.term === "TERM_1") return [];
           const onExam = examSection.exam.subjects.some((row) => row.classGroupId === section.classGroupId && row.subjectId === item.subjectId && row.status !== "REMOVED");
           if (!onExam) return [];
           const termName = examSection.exam.term === "TERM_2" ? "Term 2" : "Term 1";

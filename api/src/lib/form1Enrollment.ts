@@ -73,6 +73,10 @@ export async function enrollClass8InForm1(
   } else {
     await tx.student.update({ where: { id: input.student.id }, data: { status: "ACTIVE" } });
   }
+  const targetAy = await tx.academicYear.findUnique({
+    where: { id: input.academicYearId },
+    select: { startDate: true },
+  });
   const enrollment = await tx.enrollment.create({
     data: {
       studentId: input.student.id,
@@ -83,6 +87,9 @@ export async function enrollClass8InForm1(
       studentNumber,
       rollNumber,
       status: "ACTIVE",
+      ...(targetAy?.startDate
+        ? { admittedOn: targetAy.startDate, enrollmentStartDate: targetAy.startDate }
+        : {}),
     },
   });
   return { enrollment, secondaryPermanentId, rollNumber, studentNumber };

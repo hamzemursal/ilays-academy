@@ -429,6 +429,7 @@ export function Shell({
                   { to: "/student/dashboard", label: "Xogta & Natiijooyinka", icon: "dashboard" },
                   { to: "/student/conduct", label: "Anshaxa & Horumarka", icon: "conduct" },
                   { to: "/student/attendance", label: "Joogitaanka", icon: "attendance" },
+                  { to: "/student/fees", label: "Kharashaadka", icon: "finance" },
                   { to: "/student/branch-contact", label: "Branch Contact", icon: "phone" },
                   { to: "/student/announcements", label: "Ogeysiisyada", icon: "announcements" },
                   { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },

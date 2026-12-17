@@ -22,10 +22,12 @@ import { NewStudentPage, StudentProfilePage, StudentsPage } from "./pages/Studen
 import { AlumniSectionTransferPage } from "./pages/AlumniSectionTransferPage";
 import { AlumniPage, AlumniProfilePage, PromotionHistoryPage, PromotionPage } from "./pages/PromotionPages";
 import { FeesPage } from "./pages/FeesPage";
+import { FeesSetupPanel } from "./components/FeesSetupPanel";
 import { ParentChildPage, ParentDashboard, ParentAttendancePage, ParentFeesPage, ParentResultsPage, SchoolParentProfilePage, SchoolParentsPage } from "./pages/ParentPages";
 import { TransfersPage } from "./pages/TransferPages";
 import { ExamsPage, StudentBranchContactPage, StudentResultsPage } from "./pages/ResultsPages";
 import { StudentAttendancePage } from "./pages/StudentAttendancePage";
+import { StudentFeesPage } from "./pages/StudentFeesPage";
 import { TeacherAssignmentsPage, TeacherDashboard, TeacherExamsPage, TeacherMarksPage, TeacherProfilePage as MyTeacherProfile, TeacherSchoolsPage } from "./pages/TeacherPortalPages";
 import { ResultsBoardPage } from "./pages/MarksPages";
 import { AnnouncementsInboxPage, SchoolAnnouncementsPage, SuperAdminAnnouncementsPage } from "./pages/AnnouncementPages";
@@ -134,6 +136,7 @@ export function App() {
       <Route path="/parent/children/:studentId" element={<Protected user={user} role="PARENT" title="Child profile"><ParentChildPage /></Protected>} />
       <Route path="/parent/fees" element={<Protected user={user} role="PARENT" title="Fees"><ParentFeesPage /></Protected>} />
       <Route path="/school/fees" element={<Protected user={user} role="SCHOOL_ADMIN" title="Fees"><FeesPage /></Protected>} />
+      <Route path="/superadmin/fees-setup" element={<Protected user={user} role="SUPER_ADMIN" title="Branch Fee Structures Oversight"><FeesSetupPanel /></Protected>} />
       <Route path="/school/settings" element={<Protected user={user} role="SCHOOL_ADMIN" title="Settings"><SchoolSettingsPage /></Protected>} />
       <Route path="/superadmin/announcements" element={<Protected user={user} role="SUPER_ADMIN" title="Announcements"><SuperAdminAnnouncementsPage /></Protected>} />
       <Route path="/superadmin/recovery-admin" element={<Protected user={user} role="SUPER_ADMIN" title="Account Recovery"><SuperAdminRecoveryConsolePage /></Protected>} />
@@ -145,6 +148,7 @@ export function App() {
       <Route path="/student/dashboard" element={<Protected user={user} role="STUDENT" title="Dashboard"><StudentResultsPage /></Protected>} />
       <Route path="/student/conduct" element={<Protected user={user} role="STUDENT" title="Conduct & Merits"><StudentConductPage /></Protected>} />
       <Route path="/student/attendance" element={<Protected user={user} role="STUDENT" title="Attendance"><StudentAttendancePage /></Protected>} />
+      <Route path="/student/fees" element={<Protected user={user} role="STUDENT" title="Fees Summary"><StudentFeesPage /></Protected>} />
       <Route path="/student/branch-contact" element={<Protected user={user} role="STUDENT" title="Branch Contact"><StudentBranchContactPage /></Protected>} />
       <Route path="/student/announcements" element={<Protected user={user} role="STUDENT" title="Announcements"><AnnouncementsInboxPage /></Protected>} />
       <Route path="/superadmin" element={<PortalIndex user={user} role="SUPER_ADMIN" to="/superadmin/dashboard" />} />
