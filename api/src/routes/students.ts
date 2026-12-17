@@ -191,6 +191,8 @@ studentsRouter.get("/placement", async (req, res, next) => {
         id: year.id,
         name: year.name,
         isCurrent: year.isCurrent,
+        startDate: year.startDate.toISOString(),
+        endDate: year.endDate.toISOString(),
         classes: year.classes.map((item) => ({
           id: item.id,
           level: item.level,
@@ -745,7 +747,13 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
     const placementSections = active
       ? await prisma.section.findMany({
         where: { classGroup: { academicYearId: active.academicYearId, schoolId: school.id } },
-        include: { classGroup: true },
+        include: {
+        classGroup: {
+          include: {
+            academicYear: { select: { startDate: true, endDate: true, isCurrent: true } },
+          },
+        },
+      },
         orderBy: { name: "asc" },
       })
       : [];
@@ -990,7 +998,13 @@ studentsRouter.post("/students/:id/placement", requireRole("SCHOOL_ADMIN"), asyn
     if (!enrollment) throw new HttpError(404, "This student has no active enrollment to correct.");
     const section = await prisma.section.findFirst({
       where: { id: body.data.sectionId, classGroup: { schoolId: school.id, academicYearId: enrollment.academicYearId } },
-      include: { classGroup: true },
+      include: {
+        classGroup: {
+          include: {
+            academicYear: { select: { startDate: true, endDate: true, isCurrent: true } },
+          },
+        },
+      },
     });
     if (!section) throw new HttpError(400, "Choose a class in this student's current academic year. Create the class and section first.");
     if (section.id === enrollment.sectionId) {
@@ -1450,7 +1464,13 @@ studentsRouter.post("/students", requireRole("SCHOOL_ADMIN"), async (req, res, n
         id: body.data.sectionId,
         classGroup: { academicYearId: body.data.academicYearId, schoolId: school.id },
       },
-      include: { classGroup: true },
+      include: {
+        classGroup: {
+          include: {
+            academicYear: { select: { startDate: true, endDate: true, isCurrent: true } },
+          },
+        },
+      },
     });
     if (!section) throw new HttpError(400, "Choose a section from the selected academic year.");
     const studentNira = body.data.nationalId || null;
@@ -1490,7 +1510,9 @@ studentsRouter.post("/students", requireRole("SCHOOL_ADMIN"), async (req, res, n
       const dobDate = new Date(body.data.dateOfBirth);
       const admittedOnDate = body.data.admissionDate
         ? new Date(`${body.data.admissionDate}T00:00:00.000Z`)
-        : new Date();
+        : section.classGroup.academicYear.isCurrent
+          ? new Date()
+          : section.classGroup.academicYear.startDate;
       if (Number.isNaN(admittedOnDate.getTime()) || admittedOnDate.getTime() < dobDate.getTime()) {
         throw new HttpError(400, "Admission date must be a valid date on or after the student's date of birth.");
       }

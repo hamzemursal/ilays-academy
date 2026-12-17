@@ -144,6 +144,9 @@ function ProfileField({ label, value, wide, tone }: { label: string; value: stri
 type Placement = {
   id: string;
   name: string;
+  isCurrent?: boolean;
+  startDate?: string;
+  endDate?: string;
   classes: Array<{ id: string; label: string; sections: Array<{ id: string; name: string }> }>;
 };
 
@@ -238,6 +241,7 @@ export function StudentsPage() {
   const [draft, setDraft] = useState<ListFilters>({ yearId: "", classId: "ALL", sectionId: "ALL", status: "ALL" });
   const [applied, setApplied] = useState<ListFilters>({ yearId: "", classId: "ALL", sectionId: "ALL", status: "ALL" });
   const [error, setError] = useState("");
+  const [admissionDateEdited, setAdmissionDateEdited] = useState(false);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [photoPreview, setPhotoPreview] = useState<{ url: string; name: string } | null>(null);
@@ -977,6 +981,7 @@ export function NewStudentPage() {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
   const [error, setError] = useState("");
+  const [admissionDateEdited, setAdmissionDateEdited] = useState(false);
 
   useEffect(() => {
     api<Array<{ id: string; name: string; code: string }>>("/api/v1/previous-schools").then(setPreviousSchools).catch(() => setPreviousSchools([]));
@@ -989,6 +994,15 @@ export function NewStudentPage() {
 
   const year = placement.find((item) => item.id === yearId);
   const classGroup = year?.classes.find((item) => item.id === classId);
+
+  useEffect(() => {
+    if (!year || admissionDateEdited) return;
+    const defaultDate =
+      year.isCurrent === false && year.startDate
+        ? year.startDate.slice(0, 10)
+        : new Date().toISOString().slice(0, 10);
+    setForm((current) => ({ ...current, admissionDate: defaultDate }));
+  }, [year?.id, year?.isCurrent, year?.startDate, admissionDateEdited]);
 
   useEffect(() => {
     if (parentMode !== "search" || guardianId || guardianQuery.trim().length < 2) {
@@ -1117,7 +1131,16 @@ export function NewStudentPage() {
             <input className={inputClass} type="date" value={form.dateOfBirth} onChange={(event) => setField("dateOfBirth", event.target.value)} required />
           </label>
           <label className="text-sm font-medium text-slate-700">Admission Date <span className="text-rose-500">*</span>
-            <input className={inputClass} type="date" value={form.admissionDate} onChange={(event) => setField("admissionDate", event.target.value)} required />
+            <input
+              className={inputClass}
+              type="date"
+              value={form.admissionDate}
+              onChange={(event) => {
+                setAdmissionDateEdited(true);
+                setField("admissionDate", event.target.value);
+              }}
+              required
+            />
           </label>
           <label className="text-sm font-medium text-slate-700">NIRA (optional)
             <input className={inputClass} placeholder="Enter NIRA number" value={form.nationalId} onChange={(event) => setField("nationalId", event.target.value)} />
@@ -1565,6 +1588,7 @@ export function StudentProfilePage() {
   const [tab, setTab] = useState<(typeof tabs)[number]>("Profile");
   const [showLinkGuardian, setShowLinkGuardian] = useState(false);
   const [error, setError] = useState("");
+  const [admissionDateEdited, setAdmissionDateEdited] = useState(false);
   const [message, setMessage] = useState("");
   const [passwordLink, setPasswordLink] = useState<{ url: string; email?: string } | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
