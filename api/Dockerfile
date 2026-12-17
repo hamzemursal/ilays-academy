@@ -61,4 +61,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD curl -f http://localhost:4000/api/v1/health || exit 1
 
 ENTRYPOINT ["dumb-init", "--"]
-CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/index.js"]
+CMD ["sh", "-c", "(./node_modules/.bin/prisma migrate resolve --rolled-back 20261210222000_fees_ledger_approvals_transfers >/dev/null 2>&1 || true) && ./node_modules/.bin/prisma migrate deploy && node dist/index.js"]
