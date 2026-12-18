@@ -92,6 +92,7 @@ model Organization {
   accountants      Accountant[]
   salaryContracts  SalaryContract[]
   employeeDocuments EmployeeDocument[]
+  studentRegistrationDrafts StudentRegistrationDraft[]
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 }
@@ -163,6 +164,7 @@ model School {
   employeeDocuments   EmployeeDocument[]
   employeeLeaves      EmployeeLeave[]
   employeeEvaluations EmployeeEvaluation[]
+  studentRegistrationDrafts StudentRegistrationDraft[]
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
@@ -311,6 +313,11 @@ model Student {
   admissionDate    DateTime?
   phone            String?
   nationalId       String?            @unique
+  nationality      String?
+  placeOfBirth     String?
+  address          String?
+  emergencyContactName  String?
+  emergencyContactPhone String?
   previousSchoolId String?
   previousSchoolName String?
   previousClass    String?
@@ -334,6 +341,23 @@ model Student {
   externalExamRecords ExternalExamRecord[]
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
+}
+
+model StudentRegistrationDraft {
+  id              String       @id @default(cuid())
+  organizationId  String
+  schoolId        String
+  createdByUserId String
+  title           String
+  payload         Json
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  school          School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  createdByUser   User         @relation("StudentDraftCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([schoolId, createdByUserId, updatedAt])
+  @@index([organizationId, schoolId])
 }
 
 enum DocumentStatus {
@@ -1094,6 +1118,7 @@ model User {
   notifications              Notification[]
   notificationPreference     NotificationPreference?
   pushSubscriptions          PushSubscription[]
+  studentRegistrationDrafts  StudentRegistrationDraft[] @relation("StudentDraftCreator")
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 }

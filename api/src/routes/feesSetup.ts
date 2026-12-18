@@ -929,12 +929,12 @@ feesSetupRouter.get(
       ]);
 
       const effectiveConfig = structure ? resolveEffectiveBaseFee(structure, sectionOverride) : null;
-      const scopedEnrollments =
+      const allInvoices = student.enrollments.flatMap((e) => e.fees);
+      const invoices =
         req.authUser!.role === "SUPER_ADMIN"
-          ? student.enrollments
-          : student.enrollments.filter((e) => e.schoolId === currentEnr.schoolId);
+          ? allInvoices
+          : allInvoices.filter((f) => (f.collectionOwnerSchoolId ?? f.schoolId) === currentEnr.schoolId);
 
-      const invoices = scopedEnrollments.flatMap((e) => e.fees);
       const payments = invoices.flatMap((f) =>
         f.payments.map((p) => ({
           ...p,
@@ -946,7 +946,8 @@ feesSetupRouter.get(
       let totalExpected = 0;
       let totalPaid = 0;
       for (const f of invoices) {
-        totalExpected += f.status === "WAIVED" ? 0 : Math.max(f.amount - f.discountAmount, 0);
+        if (f.status === "CANCELLED" || f.status === "WAIVED") continue;
+        totalExpected += Math.max(f.amount - f.discountAmount, 0);
         totalPaid += f.paidAmount;
       }
 

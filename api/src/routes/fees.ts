@@ -3,6 +3,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { writeAudit } from "../lib/audit.js";
 import { feeTypeToRevenueCode, methodToAssetAccountCode, postJournalEntry, reverseJournalEntry } from "../lib/ledger.js";
+import { recordInvoicePayment } from "../lib/feesPayment.js";
 import { generateMonthlyInvoicesForEnrollment } from "../lib/feesSetup.js";
 import { levelLabel } from "../lib/levels.js";
 import { runMonthlyFeeBilling } from "../jobs/monthlyFeeBilling.js";
@@ -304,17 +305,19 @@ feesRouter.post("/fees/:id/payments", requireAuth, requireRole("SCHOOL_ADMIN", "
     }).safeParse(req.body);
     if (!body.success) throw new HttpError(400, "Valid payment amount or allocations are required.");
 
-    const allocations = body.data.allocations && body.data.allocations.length > 0
-      ? body.data.allocations.map((a) => ({
-        paymentMethod: a.paymentMethod === "E_DAHAB" ? "EDAHAB" : a.paymentMethod,
-        amountCents: a.amountCents,
-        transactionRef: a.transactionRef?.trim() || null,
-      }))
-      : [{
-        paymentMethod: (body.data.paymentMethod === "E_DAHAB" ? "EDAHAB" : body.data.paymentMethod) || "CASH",
-        amountCents: body.data.amountCents ?? ((body.data.amount ?? 0) * 100),
-        transactionRef: body.data.transactionRef?.trim() || null,
-      }];
+    const allocations = (
+      body.data.allocations && body.data.allocations.length > 0
+        ? body.data.allocations.map((a) => ({
+          paymentMethod: (a.paymentMethod === "E_DAHAB" ? "EDAHAB" : a.paymentMethod) as "CASH" | "ZAAD" | "EDAHAB" | "SAHAL" | "BANK_TRANSFER" | "OTHER",
+          amountCents: a.amountCents,
+          transactionRef: a.transactionRef?.trim() || null,
+        }))
+        : [{
+          paymentMethod: ((body.data.paymentMethod === "E_DAHAB" ? "EDAHAB" : body.data.paymentMethod) || "CASH") as "CASH" | "ZAAD" | "EDAHAB" | "SAHAL" | "BANK_TRANSFER" | "OTHER",
+          amountCents: body.data.amountCents ?? ((body.data.amount ?? 0) * 100),
+          transactionRef: body.data.transactionRef?.trim() || null,
+        }]
+    );
 
     const totalPaymentCents = allocations.reduce((sum, a) => sum + a.amountCents, 0);
     if (totalPaymentCents <= 0) {
@@ -325,140 +328,21 @@ feesRouter.post("/fees/:id/payments", requireAuth, requireRole("SCHOOL_ADMIN", "
       body.data.idempotencyKey ||
       (typeof req.headers["idempotency-key"] === "string" ? req.headers["idempotency-key"].trim() : undefined);
 
-    if (idempotencyKey) {
-      const replay = await prisma.payment.findUnique({
-        where: {
-          organizationId_idempotencyKey: {
-            organizationId: school.organizationId,
-            idempotencyKey,
-          },
-        },
-        include: { allocations: true },
-      });
-      if (replay) {
-        return res.status(200).json({ ...replay, idempotentReplay: true });
-      }
-    }
-
     const feeId = String(req.params.id);
-    const payment = await prisma.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<Array<{
-        id: string;
-        schoolId: string;
-        originSchoolId: string | null;
-        collectionOwnerSchoolId: string | null;
-        amount: number;
-        discountAmount: number;
-        paidAmount: number;
-        amountCents: number;
-        discountCents: number;
-        paidCents: number;
-        status: string;
-        invoiceNumber: string | null;
-      }>>`
-        SELECT "id", "schoolId", "originSchoolId", "collectionOwnerSchoolId",
-               "amount", "discountAmount", "paidAmount",
-               "amountCents", "discountCents", "paidCents", "status", "invoiceNumber"
-        FROM "StudentFee"
-        WHERE "id" = ${feeId}
-        FOR UPDATE
-      `;
+    const { payment, idempotentReplay } = await prisma.$transaction((tx) =>
+      recordInvoicePayment(tx, {
+        feeId,
+        school: { id: school.id, code: school.code, organizationId: school.organizationId },
+        actorUserId: req.authUser!.id,
+        allocations,
+        note: body.data.note,
+        idempotencyKey,
+      }),
+    );
 
-      const fee = locked[0];
-      if (!fee) throw new HttpError(404, "Fee was not found.");
-
-      const ownerSchoolId = fee.collectionOwnerSchoolId ?? fee.schoolId;
-      if (ownerSchoolId !== school.id) {
-        throw new HttpError(
-          403,
-          "Collection ownership for this invoice belongs to another branch."
-        );
-      }
-      if (fee.status === "WAIVED") {
-        throw new HttpError(400, "A waived fee cannot receive payments.");
-      }
-
-      const amountCents = fee.amountCents > 0 ? fee.amountCents : fee.amount * 100;
-      const discountCents = fee.discountCents > 0 ? fee.discountCents : fee.discountAmount * 100;
-      const currentPaidCents = fee.paidCents > 0 ? fee.paidCents : fee.paidAmount * 100;
-      const netDueCents = Math.max(amountCents - discountCents, 0);
-      const balanceCents = Math.max(netDueCents - currentPaidCents, 0);
-
-      if (totalPaymentCents > balanceCents) {
-        throw new HttpError(
-          409,
-          `Payment (${(totalPaymentCents / 100).toFixed(2)}) exceeds remaining balance (${(balanceCents / 100).toFixed(2)}).`
-        );
-      }
-
-      const sequence = await nextValue(tx, `receipt:${school.id}`);
-      const receiptNumber = `RCP-${school.code}-${String(sequence).padStart(5, "0")}`;
-      const primaryMethod = allocations.length > 1 ? "MIXED" : allocations[0].paymentMethod;
-      const primaryRef = allocations.length === 1 ? allocations[0].transactionRef : null;
-
-      const created = await tx.payment.create({
-        data: {
-          organizationId: school.organizationId,
-          studentFeeId: fee.id,
-          amount: Math.round(totalPaymentCents / 100),
-          amountCents: totalPaymentCents,
-          idempotencyKey: idempotencyKey || null,
-          receiptNumber,
-          paymentMethod: primaryMethod,
-          transactionRef: primaryRef,
-          note: body.data.note,
-          recordedByUserId: req.authUser!.id,
-          allocations: {
-            create: allocations.map((a) => ({
-              organizationId: school.organizationId,
-              schoolId: school.id,
-              paymentMethod: a.paymentMethod,
-              amountCents: a.amountCents,
-              transactionRef: a.transactionRef,
-            })),
-          },
-        },
-        include: { allocations: true },
-      });
-
-      const newPaidCents = currentPaidCents + totalPaymentCents;
-      const newPaidAmount = Math.round(newPaidCents / 100);
-      const newStatus = feeStatus(netDueCents, newPaidCents, false);
-
-      await tx.studentFee.update({
-        where: { id: fee.id },
-        data: {
-          paidCents: newPaidCents,
-          paidAmount: newPaidAmount,
-          status: newStatus,
-        },
-      });
-
-      // Post balanced double-entry JournalEntry
-      const debitLines = allocations.map((a) => ({
-        accountCode: methodToAssetAccountCode(a.paymentMethod),
-        debitCents: a.amountCents,
-        memo: `${receiptNumber} (${a.paymentMethod}${a.transactionRef ? ` #${a.transactionRef}` : ""})`,
-      }));
-      await postJournalEntry(tx, {
-        organizationId: school.organizationId,
-        schoolId: school.id,
-        sourceType: "PAYMENT",
-        sourceId: created.id,
-        description: `Payment ${receiptNumber} for ${fee.invoiceNumber || fee.id}`,
-        postedByUserId: req.authUser!.id,
-        lines: [
-          ...debitLines,
-          {
-            accountCode: "1100",
-            creditCents: totalPaymentCents,
-            memo: `AR settlement ${fee.invoiceNumber || fee.id}`,
-          },
-        ],
-      });
-
-      return created;
-    });
+    if (idempotentReplay) {
+      return res.status(200).json({ ...payment, idempotentReplay: true });
+    }
 
     await writeAudit({
       schoolId: school.id,

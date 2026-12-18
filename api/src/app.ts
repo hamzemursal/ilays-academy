@@ -11,6 +11,7 @@ import { authRouter } from "./routes/auth.js";
 import { superadminRecoveryRouter } from "./routes/superadminRecovery.js";
 import { dashboardRouter } from "./routes/dashboard.js";
 import { studentsRouter } from "./routes/students.js";
+import { studentDraftsRouter } from "./routes/studentDrafts.js";
 import { resultsRouter } from "./routes/results.js";
 import { teachersRouter } from "./routes/teachers.js";
 import { teacherPortalRouter } from "./routes/teacherPortal.js";
@@ -113,6 +114,7 @@ export function createApp() {
   app.use("/api/v1", resultsRouter);
   app.use("/api/v1", academicRouter);
   app.use("/api/v1", studentsRouter);
+  app.use("/api/v1", studentDraftsRouter);
   app.use("/api/v1", teachersRouter);
   app.use("/api/v1", teacherPortalRouter);
   app.use("/api/v1", transfersRouter);

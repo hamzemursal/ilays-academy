@@ -1,6 +1,7 @@
 import { useEffect, useState, Fragment, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { StudentFinancialProfilePanel } from "../components/ClassSectionFeeWidgets";
+import { NewStudentRegistrationForm } from "../components/NewStudentRegistrationForm";
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -726,11 +727,11 @@ export function StudentsPage() {
 
         {/* Standard Data Table (Visible on sm+ and when table view selected on mobile) */}
         <div className={`overflow-x-auto ${mobileView === "cards" ? "hidden sm:block" : "block"}`}>
-          <table className="w-full min-w-[920px] text-left text-sm">
+          <table className="w-full text-left text-sm">
             <thead className="bg-slate-50/80 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-100">
               <tr>
-                {["Profile", "Student ID", "Roll no.", "Name", "Class / Form", "Section", "Parent / Contact", "Enrollment status", "Actions"].map((heading) => (
-                  <th key={heading} className="px-4 py-3 font-semibold whitespace-nowrap">{heading}</th>
+                {["Profile", "Student ID", "Roll", "Name", "Class", "Sec", "Parent / Contact", "Status", "Actions"].map((heading) => (
+                  <th key={heading} className="px-3 py-3 font-semibold whitespace-nowrap">{heading}</th>
                 ))}
               </tr>
             </thead>
@@ -743,7 +744,7 @@ export function StudentsPage() {
                   <Fragment key={row.id}>
                     {showGroupHeader && (
                       <tr className="bg-slate-100/80 border-y border-slate-200">
-                        <td colSpan={9} className="px-4 py-2">
+                        <td colSpan={9} className="px-3 py-2">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <GraduationCap className="h-4 w-4 text-blue-600" />
@@ -759,7 +760,7 @@ export function StudentsPage() {
                       </tr>
                     )}
                     <tr className="border-t border-slate-100 hover:bg-slate-50/70 transition-colors">
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 py-3 whitespace-nowrap">
                         {row.photoUrl ? (
                           <button type="button" className="rounded-full ring-2 ring-transparent transition hover:ring-blue-200" title="View photo" onClick={() => setPhotoPreview({ url: row.photoUrl!, name: row.name })}>
                             <Avatar name={row.name} seed={row.permanentId} photoUrl={row.photoUrl} role="STUDENT" size="sm" />
@@ -768,27 +769,27 @@ export function StudentsPage() {
                           <Avatar name={row.name} seed={row.permanentId} role="STUDENT" size="sm" />
                         )}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-600 whitespace-nowrap">{row.permanentId}</td>
-                      <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{row.rollNumber ?? "—"}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <span>{row.name}</span>
+                      <td className="px-3 py-3 font-mono text-xs font-semibold text-slate-600 whitespace-nowrap">{row.permanentId}</td>
+                      <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{row.rollNumber ?? "—"}</td>
+                      <td className="px-3 py-3 font-semibold text-slate-900">
+                        <div className="flex flex-wrap items-center gap-1.5 max-w-[200px]">
+                          <span className="truncate">{row.name}</span>
                           {row.previousSchool && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200/80 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700" title={`Transferred from ${row.previousSchool}`}>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 text-[10px] font-bold text-indigo-700" title={`Transferred from ${row.previousSchool}`}>
                               <ArrowLeftRight className="h-3 w-3 text-indigo-500" /> From {row.previousSchool}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-slate-700 whitespace-nowrap">{row.level}</td>
-                      <td className="px-4 py-3 text-slate-700 whitespace-nowrap">{row.section}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <p className="font-medium text-slate-800">{row.parent ?? "—"}</p>
-                        <p className="text-xs text-slate-500">{row.parentPhone || row.parentEmail || "—"}</p>
+                      <td className="px-3 py-3 text-slate-700 whitespace-nowrap">{row.level}</td>
+                      <td className="px-3 py-3 text-slate-700 whitespace-nowrap">{row.section}</td>
+                      <td className="px-3 py-3">
+                        <p className="font-medium text-slate-800 truncate max-w-[170px]">{row.parent ?? "—"}</p>
+                        <p className="text-xs text-slate-500 truncate max-w-[170px]">{row.parentPhone || row.parentEmail || "—"}</p>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap"><StudentStatusBadge status={row.listStatus ?? "ACTIVE"} /></td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
+                      <td className="px-3 py-3 whitespace-nowrap"><StudentStatusBadge status={row.listStatus ?? "ACTIVE"} /></td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
                           <Link className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700" to={`/school/students/${row.id}${applied.yearId ? `?yearId=${encodeURIComponent(applied.yearId)}` : ""}`}>
                             <Eye className="h-3.5 w-3.5" /> View
                           </Link>
@@ -929,493 +930,7 @@ function FormCard({
 const inputClass = "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-blue-400";
 
 export function NewStudentPage() {
-  const navigate = useNavigate();
-  const [placement, setPlacement] = useState<Placement[]>([]);
-  const [yearId, setYearId] = useState("");
-  const [classId, setClassId] = useState("");
-  const [sectionId, setSectionId] = useState("");
-  const [form, setForm] = useState({
-    firstName: "",
-    fatherName: "",
-    grandfatherName: "",
-    gender: "",
-    dateOfBirth: "",
-    admissionDate: new Date().toISOString().slice(0, 10),
-    phone: "",
-    email: "",
-    nationalId: "",
-  });
-  const [parentMode, setParentMode] = useState<"skip" | "search" | "new">("search");
-  const [guardianQuery, setGuardianQuery] = useState("");
-  const [hits, setHits] = useState<GuardianHit[]>([]);
-  const [guardianId, setGuardianId] = useState("");
-  const [guardian, setGuardian] = useState({
-    firstName: "",
-    lastName: "",
-    relationship: "MOTHER",
-    phone: "",
-    email: "",
-    nationalId: "",
-  });
-  const [previousSchools, setPreviousSchools] = useState<Array<{ id: string; name: string; code: string }>>([]);
-  const [previousSchoolId, setPreviousSchoolId] = useState("");
-  const [previousSchoolName, setPreviousSchoolName] = useState("");
-  const [previous, setPrevious] = useState({
-    className: "",
-    leavingYear: "",
-    transferNo: "",
-  });
-  const [notes, setNotes] = useState("");
-  const [isTransfer, setIsTransfer] = useState(false);
-  const [arrangementType, setArrangementType] = useState<"NORMAL" | "FREE_EDUCATION" | "PARTIAL_DISCOUNT" | "SPECIAL_FEE">("NORMAL");
-  const [discountPercent, setDiscountPercent] = useState("");
-  const [discountAmount, setDiscountAmount] = useState("");
-  const [specialMonthlyFee, setSpecialMonthlyFee] = useState("");
-  const [arrangementReason, setArrangementReason] = useState("");
-  const [admissionFeeDecision, setAdmissionFeeDecision] = useState<"UNPAID" | "PAID_NOW" | "WAIVED">("UNPAID");
-  const [admissionPaymentMethod, setAdmissionPaymentMethod] = useState<"CASH" | "ZAAD" | "EDAHAB" | "SAHAL" | "BANK_TRANSFER" | "OTHER">("CASH");
-  const [admissionTransactionRef, setAdmissionTransactionRef] = useState("");
-  const [firstMonthDecision, setFirstMonthDecision] = useState<"CHARGE_FULL" | "WAIVE_FIRST_MONTH" | "SPECIAL_DISCOUNT">("CHARGE_FULL");
-  const [firstMonthChargedAmount, setFirstMonthChargedAmount] = useState("");
-  const [firstMonthReason, setFirstMonthReason] = useState("");
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoPreviewUrl, setPhotoPreviewUrl] = useState("");
-  const [error, setError] = useState("");
-  const [admissionDateEdited, setAdmissionDateEdited] = useState(false);
-
-  useEffect(() => {
-    api<Array<{ id: string; name: string; code: string }>>("/api/v1/previous-schools").then(setPreviousSchools).catch(() => setPreviousSchools([]));
-    api<Placement[]>("/api/v1/placement").then((years) => {
-      setPlacement(years);
-      const current = years[0];
-      if (current) setYearId(current.id);
-    });
-  }, []);
-
-  const year = placement.find((item) => item.id === yearId);
-  const classGroup = year?.classes.find((item) => item.id === classId);
-
-  useEffect(() => {
-    if (!year || admissionDateEdited) return;
-    const defaultDate =
-      year.isCurrent === false && year.startDate
-        ? year.startDate.slice(0, 10)
-        : new Date().toISOString().slice(0, 10);
-    setForm((current) => ({ ...current, admissionDate: defaultDate }));
-  }, [year?.id, year?.isCurrent, year?.startDate, admissionDateEdited]);
-
-  useEffect(() => {
-    if (parentMode !== "search" || guardianId || guardianQuery.trim().length < 2) {
-      setHits([]);
-      return;
-    }
-    const handle = setTimeout(() => {
-      api<GuardianHit[]>(`/api/v1/guardians?q=${encodeURIComponent(guardianQuery)}`).then(setHits).catch(() => setHits([]));
-    }, 250);
-    return () => clearTimeout(handle);
-  }, [guardianQuery, guardianId, parentMode]);
-
-  function setField(key: keyof typeof form, value: string) {
-    setForm((current) => ({ ...current, [key]: value }));
-  }
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setError("");
-    try {
-      let guardianPayload: Record<string, string> | null = null;
-      if (parentMode === "search" && !guardianId) {
-        setError("Choose a parent, or select Skip for now.");
-        return;
-      }
-      if (parentMode === "search" && guardianId) {
-        guardianPayload = { id: guardianId, relationship: guardian.relationship || "GUARDIAN" };
-      } else if (parentMode === "new") {
-        if (!guardian.firstName || !guardian.lastName) {
-          setError("Fill the parent first and last name, or skip the parent for now.");
-          return;
-        }
-        guardianPayload = guardian;
-      }
-      if (form.admissionDate && form.dateOfBirth && form.admissionDate < form.dateOfBirth) {
-        setError("Admission date cannot be earlier than the student's date of birth.");
-        return;
-      }
-      const localPhone = form.phone.trim();
-      const phone = localPhone ? (localPhone.startsWith("+") ? localPhone : `+252${localPhone.replace(/\s/g, "")}`) : "";
-      const created = await api<{ id: string }>("/api/v1/students", {
-        method: "POST",
-        body: JSON.stringify({
-          ...form,
-          phone,
-          academicYearId: yearId,
-          sectionId,
-          guardian: guardianPayload,
-          previousSchoolId: isTransfer ? previousSchoolId : "",
-          previousSchoolName: isTransfer ? previousSchoolName.trim() : "",
-          previousClass: isTransfer ? previous.className : "",
-          leavingYear: isTransfer ? previous.leavingYear : "",
-          transferCertificateNo: isTransfer ? previous.transferNo : "",
-          notes,
-          feeSetup: {
-            arrangementType,
-            discountPercent: arrangementType === "PARTIAL_DISCOUNT" && discountPercent ? Number(discountPercent) : null,
-            discountAmount: arrangementType === "PARTIAL_DISCOUNT" && discountAmount ? Number(discountAmount) : null,
-            specialMonthlyFee: arrangementType === "SPECIAL_FEE" && specialMonthlyFee ? Number(specialMonthlyFee) : null,
-            arrangementReason: arrangementReason.trim() || undefined,
-            admissionFeeDecision,
-            admissionPaymentMethod: admissionFeeDecision === "PAID_NOW" ? admissionPaymentMethod : undefined,
-            admissionTransactionRef: admissionFeeDecision === "PAID_NOW" ? admissionTransactionRef.trim() || undefined : undefined,
-            firstMonthDecision,
-            firstMonthChargedAmount: firstMonthDecision === "SPECIAL_DISCOUNT" && firstMonthChargedAmount ? Number(firstMonthChargedAmount) : null,
-            firstMonthReason: firstMonthReason.trim() || undefined,
-          },
-        }),
-      });
-      if (photoFile) {
-        const body = new FormData();
-        body.append("file", photoFile);
-        const sessionKey = sessionStorage.getItem("emp_session") ?? "";
-        const uploaded = await fetch(`/api/v1/students/${created.id}/photo`, {
-          method: "POST",
-          credentials: "include",
-          headers: sessionKey ? { "X-Session-Key": sessionKey } : undefined,
-          body,
-        });
-        if (!uploaded.ok) {
-          navigate(`/school/students/${created.id}`);
-          return;
-        }
-      }
-      navigate(`/school/students/${created.id}`);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not register the student.");
-    }
-  }
-
-  const parentLabel = guardian.relationship === "FATHER" ? "Father" : guardian.relationship === "MOTHER" ? "Mother" : "Guardian";
-  const parentInitials = `${guardian.firstName[0] ?? ""}${guardian.lastName[0] ?? ""}`.toUpperCase() || "P";
-
-  return (
-    <form onSubmit={submit} className="mx-auto max-w-6xl space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-slate-500">Student</p>
-          <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">Add New Student</h2>
-          <p className="mt-1 text-sm text-slate-500">Enter student details and assign an academic placement. Student ID and roll number are assigned automatically.</p>
-        </div>
-        <Link className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-600 shadow-sm" to="/school/students">
-          <ArrowLeft className="h-4 w-4" /> Back to Students
-        </Link>
-      </div>
-
-      <FormCard icon={<UserRound className="h-5 w-5" />} title="Student Information" subtitle="Basic identity details for the student record.">
-        <div className="grid gap-4 md:grid-cols-3">
-          <label className="text-sm font-medium text-slate-700">First Name <span className="text-rose-500">*</span>
-            <input className={inputClass} placeholder="Enter first name" value={form.firstName} onChange={(event) => setField("firstName", event.target.value)} required />
-          </label>
-          <label className="text-sm font-medium text-slate-700">Father's Name <span className="text-rose-500">*</span>
-            <input className={inputClass} placeholder="Enter father's name" value={form.fatherName} onChange={(event) => setField("fatherName", event.target.value)} required />
-          </label>
-          <label className="text-sm font-medium text-slate-700">Grandfather's Name <span className="text-rose-500">*</span>
-            <input className={inputClass} placeholder="Enter grandfather's name" value={form.grandfatherName} onChange={(event) => setField("grandfatherName", event.target.value)} required />
-          </label>
-          <label className="text-sm font-medium text-slate-700">Gender <span className="text-rose-500">*</span>
-            <select className={inputClass} value={form.gender} onChange={(event) => setField("gender", event.target.value)} required>
-              <option value="">Select gender</option>
-              <option value="MALE">Male</option>
-              <option value="FEMALE">Female</option>
-            </select>
-          </label>
-          <label className="text-sm font-medium text-slate-700">Date of birth <span className="text-rose-500">*</span>
-            <input className={inputClass} type="date" value={form.dateOfBirth} onChange={(event) => setField("dateOfBirth", event.target.value)} required />
-          </label>
-          <label className="text-sm font-medium text-slate-700">Admission Date <span className="text-rose-500">*</span>
-            <input
-              className={inputClass}
-              type="date"
-              value={form.admissionDate}
-              onChange={(event) => {
-                setAdmissionDateEdited(true);
-                setField("admissionDate", event.target.value);
-              }}
-              required
-            />
-          </label>
-          <label className="text-sm font-medium text-slate-700">NIRA (optional)
-            <input className={inputClass} placeholder="Enter NIRA number" value={form.nationalId} onChange={(event) => setField("nationalId", event.target.value)} />
-          </label>
-          <label className="text-sm font-medium text-slate-700">Email (optional)
-            <input className={inputClass} type="email" placeholder="Used as the login email" value={form.email} onChange={(event) => setField("email", event.target.value)} />
-          </label>
-          <label className="text-sm font-medium text-slate-700">Phone Number (optional)
-            <span className="mt-1.5 flex overflow-hidden rounded-xl border border-slate-200 focus-within:border-blue-400">
-              <span className="inline-flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm text-slate-600">+252</span>
-              <input className="w-full bg-white px-3 py-2.5 text-sm text-slate-800 outline-none" placeholder="Enter phone number" value={form.phone} onChange={(event) => setField("phone", event.target.value)} />
-            </span>
-          </label>
-          <div className="text-sm font-medium text-slate-700">Profile Photo (optional)
-            <div className="mt-1.5 flex items-center justify-between gap-3 rounded-xl border border-dashed border-blue-200 bg-blue-50/40 px-3 py-3">
-              {photoPreviewUrl ? <img src={photoPreviewUrl} alt="" className="h-12 w-12 rounded-full object-cover" /> : <span className="grid h-12 w-12 place-items-center rounded-full bg-white text-slate-400"><UserRound className="h-5 w-5" /></span>}
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-slate-800">Upload student photo</p>
-                <p className="text-xs font-normal text-slate-400">JPG, PNG (Max 2MB)</p>
-              </div>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
-                <Upload className="h-3.5 w-3.5" /> Choose File
-                <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => {
-                  const file = event.target.files?.[0] ?? null;
-                  if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
-                  setPhotoFile(file);
-                  setPhotoPreviewUrl(file ? URL.createObjectURL(file) : "");
-                }} />
-              </label>
-            </div>
-          </div>
-        </div>
-      </FormCard>
-
-      <FormCard icon={<GraduationCap className="h-5 w-5" />} title="Academic Placement" subtitle="Place the student in the selected academic year.">
-        <div className="grid gap-4 md:grid-cols-3">
-          <label className="text-sm font-medium text-slate-700">Academic Year <span className="text-rose-500">*</span>
-            <select className={inputClass} value={yearId} onChange={(event) => { setYearId(event.target.value); setClassId(""); setSectionId(""); }}>
-              {placement.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium text-slate-700">Class / Form <span className="text-rose-500">*</span>
-            <select className={inputClass} value={classId} onChange={(event) => { setClassId(event.target.value); setSectionId(""); }} required>
-              <option value="">Select class</option>
-              {year?.classes.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium text-slate-700">Section <span className="text-rose-500">*</span>
-            <select className={inputClass} value={sectionId} onChange={(event) => setSectionId(event.target.value)} required>
-              <option value="">Select section</option>
-              {classGroup?.sections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-          </label>
-        </div>
-      </FormCard>
-
-      <FormCard icon={<Users className="h-5 w-5" />} title="Parent / Guardian Information" subtitle="Link an existing parent or add a new parent. You can also skip this for now.">
-        <div className="grid gap-3 md:grid-cols-3">
-          {([
-            ["search", "Link Existing Parent", "Search and link an existing parent", <Search className="h-4 w-4" />],
-            ["new", "Add New Parent", "Create a new parent account", <Plus className="h-4 w-4" />],
-            ["skip", "Skip for Now", "Add parent later", <X className="h-4 w-4" />],
-          ] as const).map(([mode, title, caption, icon]) => (
-            <button key={mode} type="button" className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left ${parentMode === mode ? "border-blue-400 bg-blue-50" : "border-slate-200 bg-white"}`} onClick={() => { setParentMode(mode); if (mode !== "search") setGuardianId(""); }}>
-              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${parentMode === mode ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500"}`}>{icon}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-slate-900">{title}</span>
-                <span className="block text-xs text-slate-500">{caption}</span>
-              </span>
-              <span className={`grid h-4 w-4 place-items-center rounded-full border ${parentMode === mode ? "border-blue-600" : "border-slate-300"}`}>{parentMode === mode ? <span className="h-2 w-2 rounded-full bg-blue-600" /> : null}</span>
-            </button>
-          ))}
-        </div>
-        {parentMode === "skip" ? <p className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-500">Parent will not be linked. You can attach one from the student profile later.</p> : null}
-        {parentMode === "search" ? (
-          <div className="mt-4 space-y-3">
-            <label className="text-sm font-medium text-slate-700">Search Parent <span className="text-rose-500">*</span>
-              <input className={inputClass} placeholder="Search by parent name, phone number or email..." value={guardianQuery} onChange={(event) => { setGuardianQuery(event.target.value); setGuardianId(""); }} />
-            </label>
-            {hits.length ? (
-              <div className="overflow-hidden rounded-xl border border-slate-200">
-                {hits.map((hit) => (
-                  <button type="button" key={hit.id} className="block w-full border-b border-slate-100 px-4 py-3 text-left text-sm last:border-0 hover:bg-slate-50" onClick={() => { setGuardianId(hit.id); setGuardian((current) => ({ ...current, firstName: hit.firstName, lastName: hit.lastName, phone: hit.phone, email: hit.email ?? "" })); }}>
-                    <span className="font-semibold text-slate-900">{hit.firstName} {hit.lastName}</span>
-                    <span className="mt-0.5 block text-xs text-slate-500">{hit.publicId} · {hit.phone}{hit.email ? ` · ${hit.email}` : ""}</span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            {guardianId ? (
-              <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 px-4 py-3">
-                <span className="h-11 w-11 rounded-full overflow-hidden shadow-xs border border-slate-200 shrink-0">
-                  <RoleAvatarIcon role="PARENT" className="h-full w-full" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-slate-900">{guardian.firstName} {guardian.lastName}</p>
-                  <p className="text-sm text-slate-500">{[guardian.phone, guardian.email].filter(Boolean).join(" · ") || "No contact yet"}</p>
-                </div>
-                <select className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" value={guardian.relationship} onChange={(event) => setGuardian({ ...guardian, relationship: event.target.value })}>
-                  <option value="FATHER">Father</option>
-                  <option value="MOTHER">Mother</option>
-                  <option value="GUARDIAN">Guardian</option>
-                </select>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{parentLabel}</span>
-                <button type="button" className="text-sm font-semibold text-blue-600" onClick={() => { setGuardianId(""); setGuardianQuery(""); }}>Change</button>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-        {parentMode === "new" ? (
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-medium text-slate-700">First name<input className={inputClass} value={guardian.firstName} onChange={(event) => setGuardian({ ...guardian, firstName: event.target.value })} /></label>
-            <label className="text-sm font-medium text-slate-700">Last name<input className={inputClass} value={guardian.lastName} onChange={(event) => setGuardian({ ...guardian, lastName: event.target.value })} /></label>
-            <label className="text-sm font-medium text-slate-700">Phone (optional)<input className={inputClass} value={guardian.phone} onChange={(event) => setGuardian({ ...guardian, phone: event.target.value })} /></label>
-            <label className="text-sm font-medium text-slate-700">Email<input className={inputClass} value={guardian.email} onChange={(event) => setGuardian({ ...guardian, email: event.target.value })} /></label>
-            <label className="text-sm font-medium text-slate-700">Relationship
-              <select className={inputClass} value={guardian.relationship} onChange={(event) => setGuardian({ ...guardian, relationship: event.target.value })}>
-                <option value="FATHER">Father</option>
-                <option value="MOTHER">Mother</option>
-                <option value="GUARDIAN">Guardian</option>
-              </select>
-            </label>
-            <label className="text-sm font-medium text-slate-700">NIRA (optional)<input className={inputClass} placeholder="Leave empty if you do not have it" value={guardian.nationalId} onChange={(event) => setGuardian({ ...guardian, nationalId: event.target.value })} /></label>
-          </div>
-        ) : null}
-      </FormCard>
-
-      <FormCard
-        icon={<Wallet className="h-5 w-5" />}
-        title="Fee Plan & Admission Fee (Auto-Synced with Section)"
-        subtitle="Automatically syncs this student with the selected section's fee setup upon enrollment (editable later)."
-      >
-        <div className="grid gap-4 md:grid-cols-2">
-          <label className="text-sm font-medium text-slate-700">Student Fee Plan
-            <select
-              className={inputClass}
-              value={arrangementType}
-              onChange={(e) => setArrangementType(e.target.value as any)}
-            >
-              <option value="NORMAL">Normal Section Fee (Standard)</option>
-              <option value="FREE_EDUCATION">Free Education (100% Exempt / Bilaash)</option>
-              <option value="PARTIAL_DISCOUNT">Partial Discount (Reduced Fee)</option>
-              <option value="SPECIAL_FEE">Special Monthly Fee</option>
-            </select>
-          </label>
-
-          <label className="text-sm font-medium text-slate-700">Admission Fee Status
-            <select
-              className={inputClass}
-              value={admissionFeeDecision}
-              onChange={(e) => setAdmissionFeeDecision(e.target.value as any)}
-            >
-              <option value="UNPAID">Not Paid Yet (Create Unpaid Invoice)</option>
-              <option value="PAID_NOW">Paid Now at Admission (Issue Receipt)</option>
-              <option value="WAIVED">Waived / Exempted (No Admission Charge)</option>
-            </select>
-          </label>
-
-          {arrangementType === "PARTIAL_DISCOUNT" && (
-            <>
-              <label className="text-sm font-medium text-slate-700">Discount Percentage (%)
-                <input type="number" min="1" max="100" className={inputClass} placeholder="e.g. 50" value={discountPercent} onChange={(e) => setDiscountPercent(e.target.value)} />
-              </label>
-              <label className="text-sm font-medium text-slate-700">Or Fixed Monthly Discount (USD)
-                <input type="number" min="1" className={inputClass} placeholder="e.g. 20" value={discountAmount} onChange={(e) => setDiscountAmount(e.target.value)} />
-              </label>
-            </>
-          )}
-
-          {arrangementType === "SPECIAL_FEE" && (
-            <label className="text-sm font-medium text-slate-700">Special Monthly Fee (USD)
-              <input type="number" min="0" className={inputClass} placeholder="e.g. 30" value={specialMonthlyFee} onChange={(e) => setSpecialMonthlyFee(e.target.value)} required />
-            </label>
-          )}
-
-          {arrangementType !== "NORMAL" && (
-            <label className="text-sm font-medium text-slate-700 md:col-span-2">Arrangement Reason
-              <input className={inputClass} placeholder="e.g. Orphan scholarship / Staff child / Partial aid" value={arrangementReason} onChange={(e) => setArrangementReason(e.target.value)} />
-            </label>
-          )}
-
-          {admissionFeeDecision === "PAID_NOW" && (
-            <>
-              <label className="text-sm font-medium text-slate-700">Admission Payment Method
-                <select className={inputClass} value={admissionPaymentMethod} onChange={(e) => setAdmissionPaymentMethod(e.target.value as any)}>
-                  <option value="CASH">USD Cash</option>
-                  <option value="ZAAD">ZAAD</option>
-                  <option value="EDAHAB">E-Dahab</option>
-                  <option value="SAHAL">SAHAL</option>
-                  <option value="BANK_TRANSFER">Bank Transfer</option>
-                  <option value="OTHER">Other</option>
-                </select>
-              </label>
-              <label className="text-sm font-medium text-slate-700">Reference # (Optional)
-                <input className={inputClass} placeholder="Mobile money / bank ref" value={admissionTransactionRef} onChange={(e) => setAdmissionTransactionRef(e.target.value)} />
-              </label>
-            </>
-          )}
-
-          <label className="text-sm font-medium text-slate-700">Enrollment Month Tuition Decision
-            <select
-              className={inputClass}
-              value={firstMonthDecision}
-              onChange={(e) => setFirstMonthDecision(e.target.value as any)}
-            >
-              <option value="CHARGE_FULL">Charge Full Monthly Fee</option>
-              <option value="WAIVE_FIRST_MONTH">Waive Enrollment Month (Pending Approval)</option>
-              <option value="SPECIAL_DISCOUNT">Reduced First Month Fee (Pending Approval)</option>
-            </select>
-          </label>
-
-          {firstMonthDecision === "SPECIAL_DISCOUNT" && (
-            <label className="text-sm font-medium text-slate-700">First Month Charged Amount (USD)
-              <input type="number" min="0" className={inputClass} placeholder="e.g. 25" value={firstMonthChargedAmount} onChange={(e) => setFirstMonthChargedAmount(e.target.value)} required />
-            </label>
-          )}
-
-          {firstMonthDecision !== "CHARGE_FULL" && (
-            <label className="text-sm font-medium text-slate-700 md:col-span-2">First Month Waiver / Discount Reason
-              <input className={inputClass} placeholder="e.g. Joined late in month" value={firstMonthReason} onChange={(e) => setFirstMonthReason(e.target.value)} required />
-            </label>
-          )}
-        </div>
-      </FormCard>
-
-      <FormCard
-        icon={<BookOpen className="h-5 w-5" />}
-        title="Previous School (Optional)"
-        subtitle="Fill this information if the student is transferring from another school."
-        extra={(
-          <button type="button" className="inline-flex items-center gap-2 text-sm font-medium text-slate-600" onClick={() => {
-            setIsTransfer((current) => !current);
-            setPreviousSchoolId("");
-            setPreviousSchoolName("");
-            setPrevious({ className: "", leavingYear: "", transferNo: "" });
-          }}>
-            <span className={`relative h-6 w-11 rounded-full ${isTransfer ? "bg-blue-600" : "bg-slate-200"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow ${isTransfer ? "left-5" : "left-0.5"}`} /></span>
-            This is a transfer student
-          </button>
-        )}
-      >
-        {isTransfer ? (
-          <div className="grid gap-4 md:grid-cols-3">
-            <label className="text-sm font-medium text-slate-700">EMP Branch School (if internal)
-              <select className={inputClass} value={previousSchoolId} onChange={(event) => setPreviousSchoolId(event.target.value)}>
-                <option value="">External / Outside EMP</option>
-                {previousSchools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}
-              </select>
-            </label>
-            <label className="text-sm font-medium text-slate-700">External School Name
-              <input className={inputClass} placeholder="e.g. Al-Noor Academy" value={previousSchoolName} onChange={(event) => setPreviousSchoolName(event.target.value)} />
-            </label>
-            <label className="text-sm font-medium text-slate-700">Last Class / Form
-              <input className={inputClass} placeholder="Enter last class" value={previous.className} onChange={(event) => setPrevious({ ...previous, className: event.target.value })} />
-            </label>
-            <label className="text-sm font-medium text-slate-700">Leaving year
-              <input className={inputClass} placeholder="Enter leaving year" value={previous.leavingYear} onChange={(event) => setPrevious({ ...previous, leavingYear: event.target.value })} />
-            </label>
-            <label className="text-sm font-medium text-slate-700 md:col-span-2">Transfer certificate no.
-              <input className={inputClass} placeholder="Optional" value={previous.transferNo} onChange={(event) => setPrevious({ ...previous, transferNo: event.target.value })} />
-            </label>
-          </div>
-        ) : <p className="text-sm text-slate-400">Turn this on only when the student is coming from another school.</p>}
-        <label className="mt-4 block text-sm font-medium text-slate-700">Notes (optional)
-          <textarea className={`${inputClass} min-h-20`} maxLength={500} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Additional notes..." />
-        </label>
-      </FormCard>
-
-      {error ? <p className="rounded-xl bg-rose-50 px-4 py-3 text-rose-700">{error}</p> : null}
-      <div className="flex items-center justify-between gap-3">
-        <Link className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700" to="/school/students">Cancel</Link>
-        <button className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500">Create Student</button>
-      </div>
-    </form>
-  );
+  return <NewStudentRegistrationForm />;
 }
 
 type Profile = {
@@ -1430,6 +945,11 @@ type Profile = {
   admissionDate?: string | null;
   phone: string | null;
   nationalId: string | null;
+  nationality?: string | null;
+  placeOfBirth?: string | null;
+  address?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
   previousSchool: { id: string; name: string; code: string } | null;
   previousSchoolName?: string | null;
   previousClass: string | null;
@@ -1472,12 +992,18 @@ type Profile = {
     title: string;
     type: string;
     amount: number;
+    discountAmount?: number;
     paidAmount: number;
     balance: number;
     status: string;
     year: string;
     payments: Array<{ receiptNumber: string; amount: number }>;
   }>;
+  feeSummary?: {
+    totalExpected: number;
+    totalPaid: number;
+    outstandingBalance: number;
+  };
   transfers: Array<{ id: string; status: string; note: string | null; createdAt: string }>;
   alumniRecords: Array<{ fromLevel: string; schoolName: string; reason: string; createdAt: string }>;
   externalExamRecords?: Array<{
@@ -1606,6 +1132,16 @@ export function StudentProfilePage() {
   const [assignTeacherId, setAssignTeacherId] = useState("");
   const [assigningTeacher, setAssigningTeacher] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [editBusy, setEditBusy] = useState(false);
+  const [transferClassOpen, setTransferClassOpen] = useState(false);
+  const [linkParentOpen, setLinkParentOpen] = useState(false);
+  const [linkParentBusy, setLinkParentBusy] = useState(false);
+  const [docPreview, setDocPreview] = useState<DocRow | null>(null);
+  const [docRejectTarget, setDocRejectTarget] = useState<DocRow | null>(null);
+  const [docRejectReason, setDocRejectReason] = useState("Unclear scan");
+  const [docArchiveTarget, setDocArchiveTarget] = useState<DocRow | null>(null);
+  const [docArchiveReason, setDocArchiveReason] = useState("Superseded");
+  const [docActionBusy, setDocActionBusy] = useState(false);
   const [previousSchools, setPreviousSchools] = useState<Array<{ id: string; name: string; code: string }>>([]);
   const [editForm, setEditForm] = useState({
     firstName: "",
@@ -1613,6 +1149,11 @@ export function StudentProfilePage() {
     grandfatherName: "",
     phone: "",
     nationalId: "",
+    nationality: "",
+    placeOfBirth: "",
+    address: "",
+    emergencyContactName: "",
+    emergencyContactPhone: "",
     gender: "MALE",
     dateOfBirth: "",
     admissionDate: "",
@@ -1631,7 +1172,7 @@ export function StudentProfilePage() {
   const [relationship, setRelationship] = useState("GUARDIAN");
 
   useEffect(() => {
-    if (!showLinkGuardian && !isManagingGuardians) return;
+    if (!showLinkGuardian && !isManagingGuardians && !linkParentOpen) return;
     const q = guardianQuery.trim();
     if (q.length < 2) {
       setGuardianHits([]);
@@ -1643,7 +1184,7 @@ export function StudentProfilePage() {
         .catch(() => setGuardianHits([]));
     }, 250);
     return () => clearTimeout(timer);
-  }, [guardianQuery, showLinkGuardian, isManagingGuardians]);
+  }, [guardianQuery, showLinkGuardian, isManagingGuardians, linkParentOpen]);
   const [newGuardian, setNewGuardian] = useState({ firstName: "", lastName: "", phone: "", email: "", dateOfBirth: "", nationalId: "" });
   const [parentPhoto, setParentPhoto] = useState<File | null>(null);
   const [parentPhotoPreview, setParentPhotoPreview] = useState("");
@@ -1715,6 +1256,11 @@ export function StudentProfilePage() {
       grandfatherName: data.grandfatherName,
       phone: data.phone ?? "",
       nationalId: data.nationalId ?? "",
+      nationality: data.nationality ?? "",
+      placeOfBirth: data.placeOfBirth ?? "",
+      address: data.address ?? "",
+      emergencyContactName: data.emergencyContactName ?? "",
+      emergencyContactPhone: data.emergencyContactPhone ?? "",
       gender: data.gender,
       dateOfBirth: data.dateOfBirth.slice(0, 10),
       admissionDate: data.admissionDate ? data.admissionDate.slice(0, 10) : "",
@@ -2241,6 +1787,39 @@ export function StudentProfilePage() {
               <span>Edit Profile</span>
             </button>
 
+            {profile.placement && current ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setMessage("");
+                  setMoveClass("");
+                  setPlacementSection("");
+                  setTransferClassOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs font-bold text-teal-800 shadow-2xs hover:bg-teal-100 transition cursor-pointer"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5 text-teal-700" />
+                <span>Transfer to Other Class</span>
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setMessage("");
+                setParentAssignMode("search");
+                setGuardianQuery("");
+                setGuardianHits([]);
+                setLinkParentOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-bold text-blue-700 shadow-2xs hover:bg-blue-100 transition cursor-pointer"
+            >
+              <Users className="h-3.5 w-3.5 text-blue-600" />
+              <span>Link Parent</span>
+            </button>
+
             <button
               type="button"
               disabled={inviteBusy}
@@ -2402,21 +1981,30 @@ export function StudentProfilePage() {
           </div>
         </div>
 
-        {/* Fee Balance */}
-        <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs hover:border-rose-300 hover:shadow-xs transition">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
-            <Wallet className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Fee Balance</p>
-            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
-              ${profile.fees.reduce((sum, fee) => sum + fee.balance, 0)}
-            </p>
-            <p className="text-xs font-medium text-slate-500 truncate">
-              {profile.fees.reduce((sum, fee) => sum + fee.balance, 0) > 0 ? "Pending collection" : "Fully settled"}
-            </p>
-          </div>
-        </div>
+        {/* Fee Balance (Unified with StudentFinancialProfilePanel) */}
+        {(() => {
+          const unifiedBalance =
+            profile.feeSummary?.outstandingBalance ??
+            profile.fees
+              .filter((f) => f.status !== "CANCELLED" && f.status !== "WAIVED")
+              .reduce((sum, fee) => sum + fee.balance, 0);
+          return (
+            <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs hover:border-rose-300 hover:shadow-xs transition">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
+                <Wallet className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Fee Balance</p>
+                <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
+                  ${unifiedBalance}
+                </p>
+                <p className="text-xs font-medium text-slate-500 truncate">
+                  {unifiedBalance > 0 ? "Pending collection" : "Fully settled"}
+                </p>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Current Placement */}
         <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs hover:border-blue-300 hover:shadow-xs transition">
@@ -3865,75 +3453,167 @@ export function StudentProfilePage() {
         </div>
       ) : null}
 
-      {tab === "Documents" ? (
-        <div className="space-y-4">
-          <form
-            className="grid gap-3 rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-sm md:grid-cols-3"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              if (!docFile || !studentId) return;
-              setError("");
-              try {
-                const body = new FormData();
-                body.append("file", docFile);
-                body.append("kind", docKind);
-                body.append("title", docTitle || docFile.name);
-                const response = await fetch(`/api/v1/students/${studentId}/documents`, {
-                  method: "POST",
-                  credentials: "include",
-                  body,
-                });
-                if (!response.ok) {
-                  const payload = (await response.json().catch(() => null)) as { message?: string } | null;
-                  throw new Error(payload?.message ?? "Upload failed.");
+      {tab === "Documents" ? (() => {
+        const docKindLabels: Record<string, string> = {
+          BIRTH_CERTIFICATE: "Birth Certificate",
+          NATIONAL_ID: "National ID / NIRA",
+          TRANSFER_CERTIFICATE: "Transfer Certificate",
+          PREVIOUS_SCHOOL: "Previous School Record",
+          EDUCATION_CERTIFICATE: "Education Certificate",
+          PASSPORT: "Passport",
+          OTHER: "Other Document",
+        };
+        return (
+          <div className="space-y-4">
+            <form
+              className="grid gap-3 rounded-2xl border border-slate-200/90 bg-white p-5 text-slate-800 shadow-xs md:grid-cols-[200px_1fr_1fr_auto] md:items-end"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                if (!docFile || !studentId) return;
+                setError("");
+                try {
+                  const body = new FormData();
+                  body.append("file", docFile);
+                  body.append("kind", docKind);
+                  body.append("title", docTitle || docFile.name);
+                  const sessionKey = sessionStorage.getItem("emp_session") ?? "";
+                  const response = await fetch(`/api/v1/students/${studentId}/documents`, {
+                    method: "POST",
+                    credentials: "include",
+                    headers: sessionKey ? { "X-Session-Key": sessionKey } : undefined,
+                    body,
+                  });
+                  if (!response.ok) {
+                    const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+                    throw new Error(payload?.message ?? "Upload failed.");
+                  }
+                  setDocTitle("");
+                  setDocFile(null);
+                  setMessage("Document uploaded.");
+                  await loadDocs();
+                } catch (caught) {
+                  setError(caught instanceof Error ? caught.message : "Upload failed.");
                 }
-                setDocTitle("");
-                setDocFile(null);
-                setMessage("Document uploaded.");
-                await loadDocs();
-              } catch (caught) {
-                setError(caught instanceof Error ? caught.message : "Upload failed.");
-              }
-            }}
-          >
-            <select className="rounded-xl border border-slate-200 bg-[#f9fafb] px-3 py-2 text-slate-800" value={docKind} onChange={(event) => setDocKind(event.target.value)}>
-              {["BIRTH_CERTIFICATE", "NATIONAL_ID", "TRANSFER_CERTIFICATE", "PREVIOUS_SCHOOL", "EDUCATION_CERTIFICATE", "PASSPORT", "OTHER"].map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </select>
-            <input className="rounded-xl border border-slate-200 bg-[#f9fafb] px-3 py-2 text-slate-800" placeholder="Title" value={docTitle} onChange={(event) => setDocTitle(event.target.value)} />
-            <input className="rounded-xl border border-slate-200 bg-[#f9fafb] px-3 py-2 text-slate-800" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(event) => setDocFile(event.target.files?.[0] ?? null)} required />
-            <button className="rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 md:col-span-3">Upload document</button>
-          </form>
-          {docs.map((doc) => (
-            <article key={doc.id} className="rounded-xl border border-slate-200 bg-white p-5 text-slate-800 shadow-sm">
-              <p className="font-semibold">{doc.title} · {doc.kind}</p>
-              <p className="text-sm text-slate-500">{doc.originalName} · {doc.mimeType} · {Math.round(doc.sizeBytes / 1024)} KB · {doc.status}</p>
-              {doc.rejectReason ? <p className="text-sm">Rejected: {doc.rejectReason}</p> : null}
-              <div className="mt-3 flex flex-wrap gap-2">
-                <a className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" href={`/api/v1/documents/${doc.id}/download`}>Download</a>
-                {doc.status !== "VERIFIED" ? (
-                  <button type="button" className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" onClick={() => api(`/api/v1/documents/${doc.id}/verify`, { method: "POST" }).then(loadDocs).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Verify failed."))}>Verify</button>
-                ) : null}
-                {doc.status !== "REJECTED" ? (
-                  <button type="button" className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" onClick={() => {
-                    const reason = window.prompt("Rejection reason", "Unclear scan") ?? "";
-                    if (!reason) return;
-                    api(`/api/v1/documents/${doc.id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }).then(loadDocs).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Reject failed."));
-                  }}>Reject</button>
-                ) : null}
-                <button type="button" className="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-500" onClick={() => {
-                  const reason = window.prompt("Archive reason", "Superseded") ?? "";
-                  if (!reason) return;
-                  api(`/api/v1/documents/${doc.id}/archive`, { method: "POST", body: JSON.stringify({ reason }) }).then(loadDocs).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Archive failed."));
-                }}>Archive</button>
+              }}
+            >
+              <label className="text-xs font-semibold text-slate-700">
+                Category
+                <select className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-800" value={docKind} onChange={(event) => setDocKind(event.target.value)}>
+                  {Object.entries(docKindLabels).map(([k, label]) => (
+                    <option key={k} value={k}>{label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Document Title
+                <input className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-800" placeholder="e.g. Birth Certificate Scan" value={docTitle} onChange={(event) => setDocTitle(event.target.value)} />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                File (PDF, JPG, PNG, WEBP · Max 10MB)
+                <input className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-800" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(event) => setDocFile(event.target.files?.[0] ?? null)} required />
+              </label>
+              <button className="inline-flex h-[42px] items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white hover:bg-blue-500 cursor-pointer">
+                <Upload className="h-3.5 w-3.5" /> Upload
+              </button>
+            </form>
+
+            {docs.length ? (
+              <div className="grid gap-3 md:grid-cols-2">
+                {docs.map((doc) => {
+                  const statusClass =
+                    doc.status === "VERIFIED"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : doc.status === "REJECTED"
+                        ? "bg-rose-50 text-rose-700 border-rose-200"
+                        : doc.status === "ARCHIVED"
+                          ? "bg-slate-100 text-slate-600 border-slate-200"
+                          : "bg-amber-50 text-amber-800 border-amber-200";
+                  return (
+                    <article key={doc.id} className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 text-slate-800 shadow-2xs space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="inline-flex rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 border border-blue-100">
+                            {docKindLabels[doc.kind] ?? doc.kind}
+                          </span>
+                          <h4 className="mt-1 truncate text-sm font-bold text-slate-900">{doc.title}</h4>
+                          <p className="text-xs text-slate-500 truncate">{doc.originalName} · {Math.max(1, Math.round(doc.sizeBytes / 1024))} KB</p>
+                        </div>
+                        <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${statusClass}`}>
+                          {doc.status}
+                        </span>
+                      </div>
+                      {doc.rejectReason ? (
+                        <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 border border-rose-100">
+                          <strong>Rejection Reason:</strong> {doc.rejectReason}
+                        </p>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => setDocPreview(doc)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          <Eye className="h-3.5 w-3.5 text-blue-600" /> Preview
+                        </button>
+                        <a
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          href={`/api/v1/documents/${doc.id}/download`}
+                        >
+                          <Download className="h-3.5 w-3.5 text-slate-500" /> Download
+                        </a>
+                        {doc.status !== "VERIFIED" ? (
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                            onClick={() =>
+                              api(`/api/v1/documents/${doc.id}/verify`, { method: "POST" })
+                                .then(() => {
+                                  setMessage("Document verified.");
+                                  return loadDocs();
+                                })
+                                .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Verify failed."))
+                            }
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Verify
+                          </button>
+                        ) : null}
+                        {doc.status !== "REJECTED" ? (
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                            onClick={() => {
+                              setDocRejectReason("Unclear scan");
+                              setDocRejectTarget(doc);
+                            }}
+                          >
+                            <XCircle className="h-3.5 w-3.5" /> Reject
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                          onClick={() => {
+                            setDocArchiveReason("Superseded");
+                            setDocArchiveTarget(doc);
+                          }}
+                        >
+                          Archive
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
-            </article>
-          ))}
-          {!docs.length ? <p className="text-slate-500">No documents yet.</p> : null}
-          {message ? <p className="text-blue-600">{message}</p> : null}
-        </div>
-      ) : null}
+            ) : (
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-slate-400">
+                <FileText className="mx-auto h-8 w-8 text-slate-300" />
+                <p className="mt-2 text-sm font-semibold text-slate-600">No documents uploaded yet</p>
+                <p className="text-xs text-slate-400">Upload birth certificates, IDs, or transfer documents above.</p>
+              </div>
+            )}
+          </div>
+        );
+      })() : null}
 
       {tab === "Timeline" ? (
         <div className="space-y-3">
@@ -3981,19 +3661,24 @@ export function StudentProfilePage() {
           </form>
         </div>
       ) : null}
-      {/* Edit Student Profile Modal */}
+      {/* Expanded Edit Student Profile Modal */}
       {editing ? (
         <div
           className="fixed inset-0 z-50 grid place-items-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto"
-          onClick={() => setEditing(false)}
+          onClick={() => !editBusy && setEditing(false)}
         >
           <form
-            className="w-full max-w-2xl rounded-3xl bg-white p-7 shadow-2xl border border-slate-100"
+            className="w-full max-w-3xl rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-100 my-8"
             onClick={(event) => event.stopPropagation()}
             onSubmit={(event) => {
               event.preventDefault();
+              if (editForm.admissionDate && editForm.dateOfBirth && editForm.admissionDate < editForm.dateOfBirth) {
+                setError("Admission date cannot be earlier than date of birth.");
+                return;
+              }
               setError("");
               setMessage("");
+              setEditBusy(true);
               api(`/api/v1/students/${studentId}`, { method: "PATCH", body: JSON.stringify(editForm) })
                 .then(() => {
                   setEditing(false);
@@ -4002,18 +3687,25 @@ export function StudentProfilePage() {
                 })
                 .catch((caught: unknown) =>
                   setError(caught instanceof Error ? caught.message : "Could not update the student.")
-                );
+                )
+                .finally(() => setEditBusy(false));
             }}
           >
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
-                <h3 className="text-xl font-bold text-slate-900">Edit Student Profile</h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-xl font-bold text-slate-900">Edit Student Profile</h3>
+                  <span className="rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-0.5 font-mono text-xs font-bold text-blue-700">
+                    {profile.permanentId} (Read-Only)
+                  </span>
+                </div>
                 <p className="mt-1 text-xs text-slate-500">
-                  Update personal details, contact info, and student portal login email.
+                  Update identity, demographics, emergency contacts, previous school info, and staff notes.
                 </p>
               </div>
               <button
                 type="button"
+                disabled={editBusy}
                 onClick={() => setEditing(false)}
                 className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
               >
@@ -4021,105 +3713,182 @@ export function StudentProfilePage() {
               </button>
             </div>
 
-            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-              <label className="text-xs font-semibold text-slate-700">
-                First Name *
-                <input
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                  value={editForm.firstName}
-                  onChange={(event) => setEditForm({ ...editForm, firstName: event.target.value })}
-                  required
-                />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Father Name *
-                <input
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                  value={editForm.fatherName}
-                  onChange={(event) => setEditForm({ ...editForm, fatherName: event.target.value })}
-                  required
-                />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Grandfather Name *
-                <input
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                  value={editForm.grandfatherName}
-                  onChange={(event) => setEditForm({ ...editForm, grandfatherName: event.target.value })}
-                  required
-                />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Portal Login Email
-                <input
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                  type="email"
-                  placeholder="student@example.com"
-                  value={editForm.email}
-                  onChange={(event) => setEditForm({ ...editForm, email: event.target.value })}
-                />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Phone Number (optional)
-                <input
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                  value={editForm.phone}
-                  onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })}
-                  placeholder="+252..."
-                />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Gender *
-                <select
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                  value={editForm.gender}
-                  onChange={(event) => setEditForm({ ...editForm, gender: event.target.value })}
-                >
-                  <option value="MALE">Male</option>
-                  <option value="FEMALE">Female</option>
-                </select>
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Date of Birth *
-                <input
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                  type="date"
-                  value={editForm.dateOfBirth}
-                  onChange={(event) => setEditForm({ ...editForm, dateOfBirth: event.target.value })}
-                  required
-                />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Admission Date
-                <input
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                  type="date"
-                  value={editForm.admissionDate}
-                  onChange={(event) => setEditForm({ ...editForm, admissionDate: event.target.value })}
-                />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                NIRA National ID (optional)
-                <input
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                  value={editForm.nationalId}
-                  onChange={(event) => setEditForm({ ...editForm, nationalId: event.target.value })}
-                />
-              </label>
-              <label className="text-xs font-semibold text-slate-700 md:col-span-2">
-                External Previous School Name (outside EMP, optional)
-                <input
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
-                  placeholder="e.g. Al-Noor Academy"
-                  value={editForm.previousSchoolName}
-                  onChange={(event) => setEditForm({ ...editForm, previousSchoolName: event.target.value })}
-                />
-              </label>
+            <div className="mt-5 space-y-5 max-h-[65vh] overflow-y-auto pr-1">
+              {/* Group 1: Identity */}
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/40 p-4 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-blue-700">1. Identity & Demographics</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label className="text-xs font-semibold text-slate-700">
+                    First Name *
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      value={editForm.firstName}
+                      onChange={(event) => setEditForm({ ...editForm, firstName: event.target.value })}
+                      required
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Father Name *
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      value={editForm.fatherName}
+                      onChange={(event) => setEditForm({ ...editForm, fatherName: event.target.value })}
+                      required
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Grandfather Name *
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      value={editForm.grandfatherName}
+                      onChange={(event) => setEditForm({ ...editForm, grandfatherName: event.target.value })}
+                      required
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Gender *
+                    <select
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      value={editForm.gender}
+                      onChange={(event) => setEditForm({ ...editForm, gender: event.target.value })}
+                    >
+                      <option value="MALE">Male</option>
+                      <option value="FEMALE">Female</option>
+                    </select>
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Date of Birth *
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      type="date"
+                      value={editForm.dateOfBirth}
+                      onChange={(event) => setEditForm({ ...editForm, dateOfBirth: event.target.value })}
+                      required
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Admission Date
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      type="date"
+                      value={editForm.admissionDate}
+                      onChange={(event) => setEditForm({ ...editForm, admissionDate: event.target.value })}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    National ID / NIRA
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      value={editForm.nationalId}
+                      onChange={(event) => setEditForm({ ...editForm, nationalId: event.target.value })}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Nationality
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      value={editForm.nationality}
+                      onChange={(event) => setEditForm({ ...editForm, nationality: event.target.value })}
+                      placeholder="e.g. Somali"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Group 2: Contact & Address */}
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/40 p-4 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-blue-700">2. Contact & Address</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Phone Number
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      value={editForm.phone}
+                      onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })}
+                      placeholder="+252..."
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Portal Login Email
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      type="email"
+                      placeholder="student@example.com"
+                      value={editForm.email}
+                      onChange={(event) => setEditForm({ ...editForm, email: event.target.value })}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
+                    Home Address
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      value={editForm.address}
+                      onChange={(event) => setEditForm({ ...editForm, address: event.target.value })}
+                      placeholder="District / neighborhood"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Group 3: Admission & Previous School */}
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/40 p-4 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-blue-700">3. Admission & Previous School</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-slate-700">
+                    External Previous School Name
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      placeholder="e.g. Al-Noor Academy"
+                      value={editForm.previousSchoolName}
+                      onChange={(event) => setEditForm({ ...editForm, previousSchoolName: event.target.value })}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Previous Class / Form
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      value={editForm.previousClass}
+                      onChange={(event) => setEditForm({ ...editForm, previousClass: event.target.value })}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Leaving Year
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      value={editForm.leavingYear}
+                      onChange={(event) => setEditForm({ ...editForm, leavingYear: event.target.value })}
+                    />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Transfer Certificate Number
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none"
+                      value={editForm.transferCertificateNo}
+                      onChange={(event) => setEditForm({ ...editForm, transferCertificateNo: event.target.value })}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Group 4: Staff Notes */}
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/40 p-4">
+                <label className="block text-xs font-bold uppercase tracking-wider text-blue-700">
+                  4. Staff Notes
+                  <textarea
+                    className="mt-2 min-h-20 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-blue-500 focus:outline-none"
+                    maxLength={500}
+                    value={editForm.notes}
+                    onChange={(event) => setEditForm({ ...editForm, notes: event.target.value })}
+                    placeholder="Internal administrative notes..."
+                  />
+                </label>
+              </div>
             </div>
 
-            <div className="mt-7 flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-5">
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
               <button
                 type="button"
+                disabled={editBusy}
                 className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 onClick={() => setEditing(false)}
               >
@@ -4127,7 +3896,7 @@ export function StudentProfilePage() {
               </button>
               <button
                 type="button"
-                disabled={inviteBusy}
+                disabled={inviteBusy || editBusy}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
                 onClick={() => {
                   const nextEmail = editForm.email.trim();
@@ -4137,6 +3906,7 @@ export function StudentProfilePage() {
                   }
                   setError("");
                   setMessage("");
+                  setEditBusy(true);
                   api(`/api/v1/students/${studentId}`, { method: "PATCH", body: JSON.stringify(editForm) })
                     .then(async () => {
                       setEditing(false);
@@ -4144,7 +3914,8 @@ export function StudentProfilePage() {
                     })
                     .catch((caught: unknown) =>
                       setError(caught instanceof Error ? caught.message : "Could not update the student.")
-                    );
+                    )
+                    .finally(() => setEditBusy(false));
                 }}
               >
                 <KeyRound className="h-3.5 w-3.5" />
@@ -4152,9 +3923,363 @@ export function StudentProfilePage() {
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-500"
+                disabled={editBusy}
+                className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60 cursor-pointer"
               >
-                Save Changes
+                {editBusy ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {/* Direct Quick Action Modal: Transfer to Other Class */}
+      {transferClassOpen && profile.placement && current ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 backdrop-blur-xs p-4" onClick={() => !movingStudent && setTransferClassOpen(false)}>
+          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-950">Transfer to Other Class</h3>
+                <p className="text-xs text-slate-500">
+                  {profile.permanentId} · Currently in {current.level} · Section {current.section.name} ({profile.placement.year})
+                </p>
+              </div>
+              <button type="button" onClick={() => setTransferClassOpen(false)} className="rounded-xl p-1 text-slate-400 hover:bg-slate-100">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-700">
+                Destination Class / Form
+                <select
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"
+                  value={moveClass}
+                  onChange={(e) => {
+                    setMoveClass(e.target.value);
+                    setPlacementSection("");
+                  }}
+                >
+                  <option value="">Select class</option>
+                  {[
+                    ...new Set(
+                      profile.placement.sections
+                        .filter((section) => section.id !== profile.placement?.sectionId)
+                        .map((section) => section.label.split(" · Section ")[0]),
+                    ),
+                  ].map((label) => (
+                    <option key={label} value={label}>{label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Destination Section
+                <select
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"
+                  value={placementSection}
+                  onChange={(e) => setPlacementSection(e.target.value)}
+                  disabled={!moveClass}
+                >
+                  <option value="">Select section</option>
+                  {profile.placement.sections
+                    .filter((s) => s.id !== profile.placement?.sectionId && s.label.startsWith(`${moveClass} · Section `))
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>{s.label.split(" · Section ")[1] ?? s.label}</option>
+                    ))}
+                </select>
+              </label>
+            </div>
+            <p className="rounded-xl bg-teal-50 border border-teal-200 px-3.5 py-2.5 text-xs text-teal-900">
+              Permanent Student ID ({profile.permanentId}), historical enrollments, and existing financial records remain preserved.
+            </p>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700" onClick={() => setTransferClassOpen(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!placementSection || movingStudent}
+                onClick={async () => {
+                  if (!placementSection) return;
+                  setMovingStudent(true);
+                  setError("");
+                  try {
+                    await api(`/api/v1/students/${profile.id}/placement`, {
+                      method: "POST",
+                      body: JSON.stringify({ sectionId: placementSection }),
+                    });
+                    setTransferClassOpen(false);
+                    setMessage("Student transferred to the selected class/section.");
+                    await loadProfile();
+                  } catch (caught) {
+                    setError(caught instanceof Error ? caught.message : "Could not transfer student.");
+                  } finally {
+                    setMovingStudent(false);
+                  }
+                }}
+                className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-600 disabled:opacity-50 cursor-pointer"
+              >
+                {movingStudent ? "Transferring..." : "Confirm Class Transfer"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Direct Quick Action Modal: Link Parent (Search Existing OR Create New) */}
+      {linkParentOpen ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 backdrop-blur-xs p-4 overflow-y-auto" onClick={() => !linkParentBusy && setLinkParentOpen(false)}>
+          <div className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 space-y-4 my-8" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-950">Link Parent / Guardian</h3>
+                <p className="text-xs text-slate-500">Search an existing parent or create and link a new guardian to {fullName}.</p>
+              </div>
+              <button type="button" onClick={() => setLinkParentOpen(false)} className="rounded-xl p-1 text-slate-400 hover:bg-slate-100">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setParentAssignMode("search")}
+                className={`flex-1 rounded-xl border py-2 text-xs font-bold cursor-pointer ${parentAssignMode === "search" ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600"}`}
+              >
+                Search Existing Parent
+              </button>
+              <button
+                type="button"
+                onClick={() => setParentAssignMode("new")}
+                className={`flex-1 rounded-xl border py-2 text-xs font-bold cursor-pointer ${parentAssignMode === "new" ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-600"}`}
+              >
+                Create New Parent
+              </button>
+            </div>
+
+            <label className="block text-xs font-semibold text-slate-700">
+              Relationship to Student
+              <select
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+                value={relationship}
+                onChange={(e) => setRelationship(e.target.value)}
+              >
+                <option value="FATHER">Father</option>
+                <option value="MOTHER">Mother</option>
+                <option value="GUARDIAN">Guardian</option>
+              </select>
+            </label>
+
+            {parentAssignMode === "search" ? (
+              <div className="space-y-3">
+                <input
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+                  placeholder="Type parent name, phone, email, or PAR-ID..."
+                  value={guardianQuery}
+                  onChange={(e) => setGuardianQuery(e.target.value)}
+                />
+                {guardianHits.length > 0 && (
+                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200">
+                    {guardianHits.map((hit) => (
+                      <div key={hit.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900">{hit.firstName} {hit.lastName}</p>
+                          <p className="text-xs text-slate-500">{hit.publicId} · {hit.phone}</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={linkParentBusy}
+                          onClick={async () => {
+                            setLinkParentBusy(true);
+                            setError("");
+                            try {
+                              await api(`/api/v1/students/${profile.id}/guardians`, {
+                                method: "POST",
+                                body: JSON.stringify({ guardianId: hit.id, relationship }),
+                              });
+                              setLinkParentOpen(false);
+                              setMessage(`Linked ${hit.firstName} ${hit.lastName} as ${relationship}.`);
+                              await loadProfile();
+                            } catch (caught) {
+                              setError(caught instanceof Error ? caught.message : "Could not link parent.");
+                            } finally {
+                              setLinkParentBusy(false);
+                            }
+                          }}
+                          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 cursor-pointer"
+                        >
+                          Link
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <form
+                className="space-y-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setLinkParentBusy(true);
+                  setError("");
+                  try {
+                    await api(`/api/v1/students/${profile.id}/guardians`, {
+                      method: "POST",
+                      body: JSON.stringify({
+                        firstName: newGuardian.firstName.trim(),
+                        lastName: newGuardian.lastName.trim(),
+                        phone: newGuardian.phone.trim(),
+                        email: newGuardian.email.trim(),
+                        nationalId: newGuardian.nationalId.trim(),
+                        relationship,
+                      }),
+                    });
+                    setNewGuardian({ firstName: "", lastName: "", phone: "", email: "", dateOfBirth: "", nationalId: "" });
+                    setLinkParentOpen(false);
+                    setMessage("New parent created and linked.");
+                    await loadProfile();
+                  } catch (caught) {
+                    setError(caught instanceof Error ? caught.message : "Could not create and link parent.");
+                  } finally {
+                    setLinkParentBusy(false);
+                  }
+                }}
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-slate-700">
+                    First Name *
+                    <input className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" value={newGuardian.firstName} onChange={(e) => setNewGuardian({ ...newGuardian, firstName: e.target.value })} required />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Last Name *
+                    <input className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" value={newGuardian.lastName} onChange={(e) => setNewGuardian({ ...newGuardian, lastName: e.target.value })} required />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Phone (optional)
+                    <input className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" value={newGuardian.phone} onChange={(e) => setNewGuardian({ ...newGuardian, phone: e.target.value })} />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Email (optional)
+                    <input className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" type="email" value={newGuardian.email} onChange={(e) => setNewGuardian({ ...newGuardian, email: e.target.value })} />
+                  </label>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setLinkParentOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700">Cancel</button>
+                  <button type="submit" disabled={linkParentBusy} className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer">
+                    {linkParentBusy ? "Linking..." : "Create & Link Parent"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Document Inline Preview Modal */}
+      {docPreview ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/75 p-4" onClick={() => setDocPreview(null)}>
+          <div className="w-full max-w-4xl rounded-3xl bg-white p-5 shadow-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">{docPreview.title}</h3>
+                <p className="text-xs text-slate-500">{docPreview.originalName}</p>
+              </div>
+              <button type="button" onClick={() => setDocPreview(null)} className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="max-h-[75vh] overflow-auto rounded-2xl bg-slate-100 p-2 text-center">
+              {docPreview.mimeType.startsWith("image/") ? (
+                <img src={`/api/v1/documents/${docPreview.id}/preview`} alt={docPreview.title} className="mx-auto max-h-[70vh] rounded-xl object-contain" />
+              ) : (
+                <iframe src={`/api/v1/documents/${docPreview.id}/preview`} title={docPreview.title} className="h-[70vh] w-full rounded-xl bg-white" />
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Document Reject Reason Modal */}
+      {docRejectTarget ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4" onClick={() => !docActionBusy && setDocRejectTarget(null)}>
+          <form
+            className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (docRejectReason.trim().length < 3) return;
+              setDocActionBusy(true);
+              try {
+                await api(`/api/v1/documents/${docRejectTarget.id}/reject`, {
+                  method: "POST",
+                  body: JSON.stringify({ reason: docRejectReason.trim() }),
+                });
+                setDocRejectTarget(null);
+                setMessage("Document rejected.");
+                await loadDocs();
+              } catch (caught) {
+                setError(caught instanceof Error ? caught.message : "Reject failed.");
+              } finally {
+                setDocActionBusy(false);
+              }
+            }}
+          >
+            <h3 className="text-lg font-bold text-slate-900">Reject Document</h3>
+            <p className="text-xs text-slate-500">Provide a clear reason for rejecting <strong>{docRejectTarget.title}</strong>.</p>
+            <input
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+              value={docRejectReason}
+              onChange={(e) => setDocRejectReason(e.target.value)}
+              minLength={3}
+              required
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setDocRejectTarget(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700">Cancel</button>
+              <button type="submit" disabled={docActionBusy} className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50">
+                {docActionBusy ? "Rejecting..." : "Confirm Reject"}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {/* Document Archive Reason Modal */}
+      {docArchiveTarget ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4" onClick={() => !docActionBusy && setDocArchiveTarget(null)}>
+          <form
+            className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (docArchiveReason.trim().length < 3) return;
+              setDocActionBusy(true);
+              try {
+                await api(`/api/v1/documents/${docArchiveTarget.id}/archive`, {
+                  method: "POST",
+                  body: JSON.stringify({ reason: docArchiveReason.trim() }),
+                });
+                setDocArchiveTarget(null);
+                setMessage("Document archived.");
+                await loadDocs();
+              } catch (caught) {
+                setError(caught instanceof Error ? caught.message : "Archive failed.");
+              } finally {
+                setDocActionBusy(false);
+              }
+            }}
+          >
+            <h3 className="text-lg font-bold text-slate-900">Archive Document</h3>
+            <p className="text-xs text-slate-500">Provide an archive reason for <strong>{docArchiveTarget.title}</strong>.</p>
+            <input
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+              value={docArchiveReason}
+              onChange={(e) => setDocArchiveReason(e.target.value)}
+              minLength={3}
+              required
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setDocArchiveTarget(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700">Cancel</button>
+              <button type="submit" disabled={docActionBusy} className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700 disabled:opacity-50">
+                {docActionBusy ? "Archiving..." : "Confirm Archive"}
               </button>
             </div>
           </form>

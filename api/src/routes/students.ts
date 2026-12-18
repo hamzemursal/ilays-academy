@@ -14,7 +14,13 @@ import { levelLabel } from "../lib/levels.js";
 import { assertPhotoSize, detectImage, guardianPhotoPath, storeStudentPhoto, studentPhotoPath } from "../lib/photos.js";
 import { syncGuardianLifecycle } from "../lib/guardianLifecycle.js";
 import { nextGuardianPublicId, nextStudentPermanentId } from "../lib/globalIds.js";
-import { generateMonthlyInvoicesForEnrollment } from "../lib/feesSetup.js";
+import {
+  generateMonthlyInvoicesForEnrollment,
+  resolveBillingScheduleForEnrollment,
+  resolveEffectiveBaseFee,
+  type StudentArrangementInput,
+} from "../lib/feesSetup.js";
+import { recordInvoicePayment } from "../lib/feesPayment.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
@@ -49,9 +55,21 @@ const studentSchema = z.object({
   admissionDate: z.string().date().optional().or(z.literal("")),
   phone: z.string().trim().optional().or(z.literal("")),
   nationalId: z.string().trim().optional().or(z.literal("")),
+  nationality: z.string().trim().max(80).optional().or(z.literal("")),
+  placeOfBirth: z.string().trim().max(120).optional().or(z.literal("")),
+  address: z.string().trim().max(240).optional().or(z.literal("")),
+  emergencyContactName: z.string().trim().max(120).optional().or(z.literal("")),
+  emergencyContactPhone: z.string().trim().max(30).optional().or(z.literal("")),
   academicYearId: z.string().min(1),
   sectionId: z.string().min(1),
   guardian: guardianInput.optional().nullable(),
+  guardians: z.array(guardianInput).max(5).optional(),
+  firstMonthPayment: z.object({
+    amountCents: z.number().int().positive(),
+    paymentMethod: z.enum(["CASH", "ZAAD", "EDAHAB", "E_DAHAB", "SAHAL", "BANK_TRANSFER", "OTHER"]),
+    transactionRef: z.string().trim().max(100).optional(),
+    idempotencyKey: z.string().trim().min(4).max(128).optional(),
+  }).optional().nullable(),
   previousSchoolId: z.string().trim().optional().or(z.literal("")),
   previousSchoolName: z.string().trim().max(120).optional().or(z.literal("")),
   previousClass: z.string().trim().max(40).optional().or(z.literal("")),
@@ -207,6 +225,163 @@ studentsRouter.get("/placement", async (req, res, next) => {
         })),
       })),
     );
+  } catch (error) {
+    next(error);
+  }
+});
+
+studentsRouter.get("/placement/fee-preview", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"), async (req, res, next) => {
+  try {
+    const school = await schoolOfAdmin(req.authUser!.id);
+    const academicYearId = String(req.query.academicYearId ?? "").trim();
+    const classGroupId = String(req.query.classGroupId ?? "").trim();
+    const sectionId = String(req.query.sectionId ?? "").trim();
+    const admissionDateRaw = String(req.query.admissionDate ?? "").trim();
+    const arrangementType = String(req.query.arrangementType ?? "NORMAL").trim();
+    const discountPercent = req.query.discountPercent ? Number(req.query.discountPercent) : null;
+    const discountAmount = req.query.discountAmount ? Number(req.query.discountAmount) : null;
+    const specialMonthlyFee = req.query.specialMonthlyFee !== undefined && req.query.specialMonthlyFee !== ""
+      ? Number(req.query.specialMonthlyFee)
+      : null;
+
+    if (!academicYearId || !sectionId) {
+      throw new HttpError(400, "academicYearId and sectionId are required for fee preview.");
+    }
+
+    const section = await prisma.section.findFirst({
+      where: {
+        id: sectionId,
+        ...(classGroupId ? { classGroupId } : {}),
+        classGroup: { academicYearId, schoolId: school.id },
+      },
+      include: {
+        classGroup: { include: { academicYear: true } },
+      },
+    });
+    if (!section) throw new HttpError(404, "Selected section was not found in this academic year.");
+
+    const [structure, sectionOverride] = await Promise.all([
+      prisma.classFeeStructure.findUnique({
+        where: {
+          schoolId_academicYearId_classGroupId: {
+            schoolId: school.id,
+            academicYearId,
+            classGroupId: section.classGroupId,
+          },
+        },
+      }),
+      prisma.sectionFeeOverride.findUnique({
+        where: {
+          sectionId_academicYearId: {
+            sectionId: section.id,
+            academicYearId,
+          },
+        },
+      }),
+    ]);
+
+    const admittedOnDate = admissionDateRaw
+      ? new Date(`${admissionDateRaw}T00:00:00.000Z`)
+      : section.classGroup.academicYear.isCurrent
+        ? new Date()
+        : section.classGroup.academicYear.startDate;
+
+    if (Number.isNaN(admittedOnDate.getTime())) {
+      throw new HttpError(400, "Invalid admissionDate for fee preview.");
+    }
+
+    const admissionMonthLabel = new Intl.DateTimeFormat("en-US", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(admittedOnDate);
+
+    if (!structure) {
+      return res.json({
+        configured: false,
+        source: null,
+        monthlyFee: 0,
+        admissionFee: 0,
+        chargeAdmissionMonth: true,
+        chargeableMonths: [],
+        admissionMonthLabel,
+        isAdmissionMonthBilled: false,
+        requiresApproval: arrangementType !== "NORMAL" && req.authUser!.role !== "SUPER_ADMIN",
+        initialSchedule: [],
+        initialTuitionTotal: 0,
+        approvedSchedule: [],
+        approvedTuitionTotal: 0,
+      });
+    }
+
+    const base = resolveEffectiveBaseFee(structure, sectionOverride);
+    const initialSchedule = resolveBillingScheduleForEnrollment(
+      structure,
+      section.classGroup.academicYear,
+      admittedOnDate,
+      sectionOverride,
+      [],
+    );
+
+    const previewArrangements: StudentArrangementInput[] =
+      arrangementType !== "NORMAL"
+        ? [{
+          arrangementType: arrangementType as any,
+          discountPercent,
+          discountAmount,
+          specialMonthlyFee,
+          effectiveFrom: admittedOnDate,
+          effectiveTo: null,
+          isActive: true,
+        }]
+        : [];
+
+    const approvedSchedule = resolveBillingScheduleForEnrollment(
+      structure,
+      section.classGroup.academicYear,
+      admittedOnDate,
+      sectionOverride,
+      previewArrangements,
+    );
+
+    const isSuper = req.authUser!.role === "SUPER_ADMIN";
+    const activeAtRegistrationSchedule = isSuper ? approvedSchedule : initialSchedule;
+    const isAdmissionMonthBilled = activeAtRegistrationSchedule.some(
+      (slot) => slot.billingMonthLabel.toLowerCase() === admissionMonthLabel.toLowerCase(),
+    );
+
+    res.json({
+      configured: true,
+      source: base.source,
+      monthlyFee: base.monthlyFee,
+      admissionFee: base.admissionFee,
+      chargeAdmissionMonth: base.chargeAdmissionMonth,
+      chargeableMonths: base.chargeableMonths,
+      dueDayOfMonth: base.dueDayOfMonth,
+      admissionMonthLabel,
+      isAdmissionMonthBilled,
+      requiresApproval: arrangementType !== "NORMAL" && !isSuper,
+      initialSchedule: activeAtRegistrationSchedule.map((s) => ({
+        monthKey: s.monthKey,
+        billingMonthLabel: s.billingMonthLabel,
+        dueDate: s.dueDate.toISOString(),
+        baseAmount: s.baseAmount,
+        discountAmount: s.discountAmount,
+        effectiveAmount: s.effectiveAmount,
+        precedenceSource: s.precedenceSource,
+      })),
+      initialTuitionTotal: activeAtRegistrationSchedule.reduce((sum, s) => sum + s.effectiveAmount, 0),
+      approvedSchedule: approvedSchedule.map((s) => ({
+        monthKey: s.monthKey,
+        billingMonthLabel: s.billingMonthLabel,
+        dueDate: s.dueDate.toISOString(),
+        baseAmount: s.baseAmount,
+        discountAmount: s.discountAmount,
+        effectiveAmount: s.effectiveAmount,
+        precedenceSource: s.precedenceSource,
+      })),
+      approvedTuitionTotal: approvedSchedule.reduce((sum, s) => sum + s.effectiveAmount, 0),
+    });
   } catch (error) {
     next(error);
   }
@@ -677,16 +852,35 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
         title: fee.title,
         type: fee.type,
         amount: fee.amount,
+        discountAmount: fee.discountAmount,
         paidAmount: fee.paidAmount,
-        balance: Math.max(fee.amount - fee.paidAmount, 0),
+        balance:
+          fee.status === "CANCELLED" || fee.status === "WAIVED"
+            ? 0
+            : Math.max(fee.amount - fee.discountAmount - fee.paidAmount, 0),
         status: fee.status,
         year: enrollment.academicYear.name,
+        collectionOwnerSchoolId: fee.collectionOwnerSchoolId ?? fee.schoolId,
         payments: fee.payments.map((payment) => ({
           receiptNumber: payment.receiptNumber,
           amount: payment.amount,
           createdAt: payment.createdAt,
         })),
       })),
+    );
+    const scopedFeesForSummary = isSuperAdmin
+      ? fees
+      : fees.filter((f) => f.collectionOwnerSchoolId === school.id);
+    const feeSummary = scopedFeesForSummary.reduce(
+      (acc, f) => {
+        if (f.status === "CANCELLED" || f.status === "WAIVED") return acc;
+        const expected = Math.max(f.amount - f.discountAmount, 0);
+        acc.totalExpected += expected;
+        acc.totalPaid += f.paidAmount;
+        acc.outstandingBalance += Math.max(expected - f.paidAmount, 0);
+        return acc;
+      },
+      { totalExpected: 0, totalPaid: 0, outstandingBalance: 0 },
     );
     const activeInThisSchool = student.enrollments.find((item) => item.status === "ACTIVE" && item.schoolId === school.id);
     const active = activeInThisSchool ?? student.enrollments.find((item) => item.status === "ACTIVE") ?? student.enrollments.find((item) => item.schoolId === school.id) ?? student.enrollments[0];
@@ -866,6 +1060,11 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
       admissionDate: student.admissionDate,
       phone: student.phone,
       nationalId: student.nationalId,
+      nationality: student.nationality,
+      placeOfBirth: student.placeOfBirth,
+      address: student.address,
+      emergencyContactName: student.emergencyContactName,
+      emergencyContactPhone: student.emergencyContactPhone,
       previousSchool: student.previousSchool,
       previousSchoolName: student.previousSchoolName ?? null,
       previousClass: student.previousClass,
@@ -920,6 +1119,7 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
         createdAt: transfer.createdAt,
       })),
       fees,
+      feeSummary,
       attendanceStats: {
         present,
         absent,
@@ -1115,10 +1315,17 @@ studentsRouter.post("/students/:studentId/guardians", requireRole("SCHOOL_ADMIN"
     const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN";
     const school = await schoolOfAdmin(req.authUser!.id);
     const body = z.object({
-      guardianId: z.string().min(1),
+      guardianId: z.string().min(1).optional(),
+      firstName: z.string().trim().min(2).optional(),
+      lastName: z.string().trim().min(2).optional(),
+      phone: z.string().trim().max(30).optional().or(z.literal("")),
+      email: z.string().email().optional().or(z.literal("")),
+      nationalId: z.string().trim().optional().or(z.literal("")),
       relationship: z.enum(["FATHER", "MOTHER", "GUARDIAN"]),
     }).safeParse(req.body);
-    if (!body.success) throw new HttpError(400, "Choose a parent and a relationship.");
+    if (!body.success || (!body.data.guardianId && (!body.data.firstName || !body.data.lastName))) {
+      throw new HttpError(400, "Choose an existing parent or enter the new parent's first and last name and relationship.");
+    }
     const student = await prisma.student.findFirst({
       where: isSuperAdmin
         ? { id: String(req.params.studentId) }
@@ -1132,19 +1339,32 @@ studentsRouter.post("/students/:studentId/guardians", requireRole("SCHOOL_ADMIN"
         },
     });
     if (!student) throw new HttpError(404, "Student was not found.");
-    const guardian = await prisma.guardian.findFirst({
-      where: isSuperAdmin
-        ? { id: body.data.guardianId }
-        : { id: body.data.guardianId, organizationId: school.organizationId },
+    const guardian = await prisma.$transaction(async (tx) => {
+      if (body.data.guardianId) {
+        const existing = await tx.guardian.findFirst({
+          where: isSuperAdmin
+            ? { id: body.data.guardianId }
+            : { id: body.data.guardianId, organizationId: school.organizationId },
+        });
+        if (!existing) throw new HttpError(404, "Parent was not found.");
+        return existing;
+      }
+      return resolveGuardian(tx, student.organizationId, {
+        firstName: body.data.firstName,
+        lastName: body.data.lastName,
+        phone: body.data.phone,
+        email: body.data.email,
+        nationalId: body.data.nationalId,
+        relationship: body.data.relationship,
+      });
     });
-    if (!guardian) throw new HttpError(404, "Parent was not found.");
     await prisma.studentGuardian.upsert({
       where: { studentId_guardianId: { studentId: student.id, guardianId: guardian.id } },
       update: { relationship: body.data.relationship },
       create: { studentId: student.id, guardianId: guardian.id, relationship: body.data.relationship },
     });
     await syncGuardianLifecycle(prisma, guardian.id, { actorUserId: req.authUser!.id });
-    res.status(201).json({ ok: true });
+    res.status(201).json({ ok: true, guardianId: guardian.id });
   } catch (error) {
     next(error);
   }
@@ -1277,13 +1497,19 @@ studentsRouter.delete("/students/:id", requireRole("SCHOOL_ADMIN"), async (req, 
       const enrollmentIds = enrollments.map((e) => e.id);
 
       if (enrollmentIds.length > 0) {
-        const fees = await tx.studentFee.findMany({
-          where: { enrollmentId: { in: enrollmentIds } },
-          select: { id: true },
-        });
-        const feeIds = fees.map((f) => f.id);
-        if (feeIds.length > 0) {
-          await tx.payment.deleteMany({ where: { studentFeeId: { in: feeIds } } });
+        const [activeFeesCount, paymentsCount] = await Promise.all([
+          tx.studentFee.count({
+            where: { enrollmentId: { in: enrollmentIds }, status: { not: "CANCELLED" } },
+          }),
+          tx.payment.count({
+            where: { studentFee: { enrollmentId: { in: enrollmentIds } } },
+          }),
+        ]);
+        if (activeFeesCount > 0 || paymentsCount > 0) {
+          throw new HttpError(
+            409,
+            "Students with financial invoices or payment records cannot be permanently deleted. Use Deactivate / Withdraw to preserve financial and ledger history.",
+          );
         }
         await tx.studentFee.deleteMany({ where: { enrollmentId: { in: enrollmentIds } } });
         await tx.attendanceRecord.deleteMany({ where: { enrollmentId: { in: enrollmentIds } } });
@@ -1310,6 +1536,11 @@ const studentUpdateSchema = z.object({
   grandfatherName: z.string().trim().min(2).max(80),
   phone: z.string().trim().max(30).optional().or(z.literal("")),
   nationalId: z.string().trim().max(50).optional().or(z.literal("")),
+  nationality: z.string().trim().max(80).optional().or(z.literal("")),
+  placeOfBirth: z.string().trim().max(120).optional().or(z.literal("")),
+  address: z.string().trim().max(240).optional().or(z.literal("")),
+  emergencyContactName: z.string().trim().max(120).optional().or(z.literal("")),
+  emergencyContactPhone: z.string().trim().max(30).optional().or(z.literal("")),
   gender: z.enum(["MALE", "FEMALE"]),
   dateOfBirth: z.string().date(),
   admissionDate: z.string().date().optional().or(z.literal("")),
@@ -1375,6 +1606,11 @@ studentsRouter.patch("/students/:id", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN")
         ...(nextAdmissionDate ? { admissionDate: nextAdmissionDate } : {}),
         phone: body.data.phone || null,
         nationalId: studentNira,
+        nationality: body.data.nationality?.trim() || null,
+        placeOfBirth: body.data.placeOfBirth?.trim() || null,
+        address: body.data.address?.trim() || null,
+        emergencyContactName: body.data.emergencyContactName?.trim() || null,
+        emergencyContactPhone: body.data.emergencyContactPhone?.trim() || null,
         staffNotes: body.data.notes || null,
         previousClass: body.data.previousClass || null,
         leavingYear: body.data.leavingYear || null,
@@ -1407,6 +1643,14 @@ studentsRouter.patch("/students/:id", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN")
       });
       if (portal) throw new HttpError(400, "This student signs in with an email. Enter the login email, or leave the current one.");
     }
+    await writeAudit({
+      schoolId: school.id,
+      actorUserId: req.authUser!.id,
+      action: "STUDENT_UPDATED",
+      entityType: "Student",
+      entityId: updated.id,
+      summary: `Updated student profile ${updated.permanentId} (${updated.firstName} ${updated.fatherName})`,
+    });
     res.json({ id: updated.id, permanentId: updated.permanentId });
   } catch (error) {
     next(error);
@@ -1556,6 +1800,11 @@ studentsRouter.post("/students", requireRole("SCHOOL_ADMIN"), async (req, res, n
           dateOfBirth: new Date(body.data.dateOfBirth),
           phone: body.data.phone || null,
           nationalId: studentNira,
+          nationality: body.data.nationality?.trim() || null,
+          placeOfBirth: body.data.placeOfBirth?.trim() || null,
+          address: body.data.address?.trim() || null,
+          emergencyContactName: body.data.emergencyContactName?.trim() || null,
+          emergencyContactPhone: body.data.emergencyContactPhone?.trim() || null,
           previousSchoolId,
           previousSchoolName: previousSchoolId ? null : (body.data.previousSchoolName?.trim() || null),
           previousClass: (previousSchoolId || body.data.previousSchoolName) ? body.data.previousClass || null : null,
@@ -1591,6 +1840,7 @@ studentsRouter.post("/students", requireRole("SCHOOL_ADMIN"), async (req, res, n
             discountPercent: fs.discountPercent ?? null,
             discountAmount: fs.discountAmount ?? null,
             specialMonthlyFee: fs.specialMonthlyFee ?? null,
+            effectiveFrom: admittedOnDate,
             reason,
             approvedByUserId: isSuper ? req.authUser!.id : "PENDING_APPROVAL",
             isActive: isSuper,
@@ -1613,6 +1863,7 @@ studentsRouter.post("/students", requireRole("SCHOOL_ADMIN"), async (req, res, n
               status: "PENDING_CENTRAL_ACCOUNTANT",
               requestedPercent: fs.discountPercent ?? null,
               requestedAmountCents: fs.discountAmount ? fs.discountAmount * 100 : null,
+              effectiveFrom: admittedOnDate,
               reason,
               requestedByUserId: req.authUser!.id,
               requestedByRole: req.authUser!.role,
@@ -1641,79 +1892,135 @@ studentsRouter.post("/students", requireRole("SCHOOL_ADMIN"), async (req, res, n
         admissionTransactionRef: fs?.admissionTransactionRef,
         actorUserId: req.authUser!.id,
       });
-      if (fs?.firstMonthDecision && fs.firstMonthDecision !== "CHARGE_FULL") {
-        const firstTuition = generatedFees.find((f) => f.type === "TUITION");
-        const origCents = firstTuition ? (firstTuition.amountCents || firstTuition.amount * 100) : 0;
-        const chargedCents =
-          fs.firstMonthDecision === "WAIVE_FIRST_MONTH"
-            ? 0
-            : Math.min(origCents, (fs.firstMonthChargedAmount ?? 0) * 100);
-        const waivedCents = Math.max(origCents - chargedCents, 0);
-        const monthLabel =
-          firstTuition?.billingMonth ??
-          new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date());
-        const fmReason = fs.firstMonthReason?.trim() || `${fs.firstMonthDecision.replace(/_/g, " ")} at registration`;
 
-        let approvalReqId: string | null = null;
-        if (waivedCents > 0) {
-          const appr = await tx.feeApprovalRequest.create({
+      const admissionMonthLabel = new Intl.DateTimeFormat("en-US", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(admittedOnDate);
+
+      // Strictly match the calendar admission month TUITION invoice (never shift to a later month)
+      const admissionMonthTuition = generatedFees.find(
+        (f) =>
+          f.type === "TUITION" &&
+          (f.billingMonth || "").trim().toLowerCase() === admissionMonthLabel.toLowerCase(),
+      );
+
+      if (fs?.firstMonthDecision && fs.firstMonthDecision !== "CHARGE_FULL") {
+        if (admissionMonthTuition) {
+          const origCents =
+            admissionMonthTuition.amountCents || admissionMonthTuition.amount * 100;
+          const chargedCents =
+            fs.firstMonthDecision === "WAIVE_FIRST_MONTH"
+              ? 0
+              : Math.min(origCents, (fs.firstMonthChargedAmount ?? 0) * 100);
+          const waivedCents = Math.max(origCents - chargedCents, 0);
+          const fmReason =
+            fs.firstMonthReason?.trim() ||
+            `${fs.firstMonthDecision.replace(/_/g, " ")} at registration`;
+
+          let approvalReqId: string | null = null;
+          if (waivedCents > 0) {
+            const appr = await tx.feeApprovalRequest.create({
+              data: {
+                organizationId: school.organizationId,
+                schoolId: school.id,
+                studentId: student.id,
+                enrollmentId: enrollment.id,
+                studentFeeId: admissionMonthTuition.id,
+                requestType:
+                  fs.firstMonthDecision === "WAIVE_FIRST_MONTH"
+                    ? "MID_MONTH_WAIVER"
+                    : "SPECIAL_DISCOUNT",
+                status: "PENDING_CENTRAL_ACCOUNTANT",
+                requestedAmountCents: waivedCents,
+                reason: fmReason,
+                requestedByUserId: req.authUser!.id,
+                requestedByRole: req.authUser!.role,
+                schoolAdminUserId: req.authUser!.id,
+                schoolAdminAt: new Date(),
+                auditTrail: [
+                  {
+                    action: "FIRST_MONTH_DECISION_AT_ADMISSION",
+                    byUserId: req.authUser!.id,
+                    byRole: req.authUser!.role,
+                    at: new Date().toISOString(),
+                    toStatus: "PENDING_CENTRAL_ACCOUNTANT",
+                    note: fmReason,
+                  },
+                ],
+              },
+            });
+            approvalReqId = appr.id;
+          }
+
+          await tx.midMonthAdmissionDecision.create({
             data: {
               organizationId: school.organizationId,
               schoolId: school.id,
-              studentId: student.id,
               enrollmentId: enrollment.id,
-              studentFeeId: firstTuition?.id ?? null,
-              requestType: fs.firstMonthDecision === "WAIVE_FIRST_MONTH" ? "MID_MONTH_WAIVER" : "SPECIAL_DISCOUNT",
-              status: "PENDING_CENTRAL_ACCOUNTANT",
-              requestedAmountCents: waivedCents,
+              studentId: student.id,
+              academicYearId: enrollment.academicYearId,
+              billingMonth: admissionMonthLabel,
+              decision: fs.firstMonthDecision,
+              originalAmountCents: origCents,
+              chargedAmountCents: chargedCents,
+              waivedAmountCents: waivedCents,
               reason: fmReason,
-              requestedByUserId: req.authUser!.id,
-              requestedByRole: req.authUser!.role,
-              schoolAdminUserId: req.authUser!.id,
-              schoolAdminAt: new Date(),
-              auditTrail: [
-                {
-                  action: "FIRST_MONTH_DECISION_AT_ADMISSION",
-                  byUserId: req.authUser!.id,
-                  byRole: req.authUser!.role,
-                  at: new Date().toISOString(),
-                  toStatus: "PENDING_CENTRAL_ACCOUNTANT",
-                  note: fmReason,
-                },
-              ],
+              decidedByUserId: req.authUser!.id,
+              approvalRequestId: approvalReqId,
             },
           });
-          approvalReqId = appr.id;
         }
+      }
 
-        await tx.midMonthAdmissionDecision.create({
-          data: {
-            organizationId: school.organizationId,
-            schoolId: school.id,
-            enrollmentId: enrollment.id,
-            studentId: student.id,
-            academicYearId: enrollment.academicYearId,
-            billingMonth: monthLabel,
-            decision: fs.firstMonthDecision,
-            originalAmountCents: origCents,
-            chargedAmountCents: chargedCents,
-            waivedAmountCents: waivedCents,
-            reason: fmReason,
-            decidedByUserId: req.authUser!.id,
-            approvalRequestId: approvalReqId,
-          },
+      if (body.data.firstMonthPayment) {
+        if (!admissionMonthTuition) {
+          throw new HttpError(
+            400,
+            `First-month tuition payment cannot be recorded because ${admissionMonthLabel} is not a chargeable month for this section.`,
+          );
+        }
+        if (fs?.firstMonthDecision === "WAIVE_FIRST_MONTH") {
+          throw new HttpError(
+            400,
+            "Cannot record a first-month tuition payment while requesting a full first-month waiver.",
+          );
+        }
+        const fmp = body.data.firstMonthPayment;
+        await recordInvoicePayment(tx, {
+          feeId: admissionMonthTuition.id,
+          school: { id: school.id, code: school.code, organizationId: school.organizationId },
+          actorUserId: req.authUser!.id,
+          allocations: [
+            {
+              paymentMethod: fmp.paymentMethod === "E_DAHAB" ? "EDAHAB" : fmp.paymentMethod,
+              amountCents: fmp.amountCents,
+              transactionRef: fmp.transactionRef?.trim() || null,
+            },
+          ],
+          note: `First-month tuition payment at admission (${admissionMonthLabel})`,
+          idempotencyKey: fmp.idempotencyKey,
         });
       }
-      const guardianInputData = body.data.guardian;
-      const hasGuardian =
-        guardianInputData &&
-        (guardianInputData.id ||
-          (guardianInputData.firstName && guardianInputData.lastName));
-      if (hasGuardian && guardianInputData) {
+
+      const allGuardianInputs = [
+        ...(body.data.guardians ?? []),
+        ...(body.data.guardian ? [body.data.guardian] : []),
+      ];
+      const linkedGuardianIds = new Set<string>();
+      for (const guardianInputData of allGuardianInputs) {
+        const hasGuardian =
+          guardianInputData &&
+          (guardianInputData.id ||
+            (guardianInputData.firstName && guardianInputData.lastName));
+        if (!hasGuardian) continue;
         const guardian = await resolveGuardian(tx, school.organizationId, {
           ...guardianInputData,
           relationship: guardianInputData.relationship || "GUARDIAN",
         });
+        if (linkedGuardianIds.has(guardian.id)) continue;
+        linkedGuardianIds.add(guardian.id);
         await tx.studentGuardian.create({
           data: {
             studentId: student.id,

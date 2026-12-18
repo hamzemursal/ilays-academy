@@ -344,13 +344,41 @@ feeApprovalsRouter.post(
               }
             }
           } else {
-            // Activate pending arrangement created at admission, or create new active arrangement
-            const pendingArrangement = await tx.studentFeeArrangement.findFirst({
-              where: { enrollmentId: reqRow.enrollmentId, isActive: false },
-              orderBy: { createdAt: "desc" },
-            });
+            // Activate pending arrangement matching requestType created at admission, or create new active arrangement
+            const expectedArrangementTypes =
+              reqRow.requestType === "FREE_EDUCATION"
+                ? ["FREE_EDUCATION"]
+                : reqRow.requestType === "INDIVIDUAL_DISCOUNT"
+                  ? ["PARTIAL_DISCOUNT"]
+                  : reqRow.requestType === "SPECIAL_DISCOUNT"
+                    ? ["SPECIAL_FEE", "PARTIAL_DISCOUNT"]
+                    : ["WAIVER", "PARTIAL_DISCOUNT"];
+
+            const pendingArrangement =
+              (await tx.studentFeeArrangement.findFirst({
+                where: {
+                  enrollmentId: reqRow.enrollmentId,
+                  isActive: false,
+                  arrangementType: { in: expectedArrangementTypes as any },
+                },
+                orderBy: { createdAt: "desc" },
+              })) ??
+              (await tx.studentFeeArrangement.findFirst({
+                where: { enrollmentId: reqRow.enrollmentId, isActive: false },
+                orderBy: { createdAt: "desc" },
+              }));
+
+            let activeArrangement: {
+              arrangementType: string;
+              discountPercent: number | null;
+              discountAmount: number | null;
+              specialMonthlyFee: number | null;
+              effectiveFrom: Date;
+              effectiveTo: Date | null;
+            };
+
             if (pendingArrangement) {
-              await tx.studentFeeArrangement.update({
+              activeArrangement = await tx.studentFeeArrangement.update({
                 where: { id: pendingArrangement.id },
                 data: {
                   isActive: true,
@@ -363,9 +391,9 @@ feeApprovalsRouter.post(
                 reqRow.requestType === "FREE_EDUCATION"
                   ? "FREE_EDUCATION"
                   : reqRow.requestType === "MID_MONTH_WAIVER"
-                  ? "WAIVER"
-                  : "PARTIAL_DISCOUNT";
-              await tx.studentFeeArrangement.create({
+                    ? "WAIVER"
+                    : "PARTIAL_DISCOUNT";
+              activeArrangement = await tx.studentFeeArrangement.create({
                 data: {
                   schoolId: reqRow.schoolId,
                   enrollmentId: reqRow.enrollmentId,
@@ -381,6 +409,123 @@ feeApprovalsRouter.post(
                   approvedByUserId: user.id,
                   isActive: true,
                 },
+              });
+            }
+
+            // Retroactively adjust eligible UNPAID / PARTIALLY_PAID invoices for this enrollment
+            // (preserving PAID invoices and all existing payments/receipts)
+            const eligibleFees = await tx.studentFee.findMany({
+              where: {
+                enrollmentId: reqRow.enrollmentId,
+                status: { in: ["UNPAID", "PARTIALLY_PAID"] },
+                type:
+                  activeArrangement.arrangementType === "FREE_EDUCATION"
+                    ? { in: ["TUITION", "REGISTRATION"] }
+                    : "TUITION",
+              },
+              orderBy: { dueDate: "asc" },
+            });
+
+            const effFromTime = new Date(
+              Date.UTC(
+                activeArrangement.effectiveFrom.getUTCFullYear(),
+                activeArrangement.effectiveFrom.getUTCMonth(),
+                1,
+              ),
+            ).getTime();
+            const effToDate = activeArrangement.effectiveTo ?? finalExpiresAt ?? null;
+            const effToTime = effToDate
+              ? new Date(
+                  Date.UTC(
+                    effToDate.getUTCFullYear(),
+                    effToDate.getUTCMonth() + 1,
+                    0,
+                    23,
+                    59,
+                    59,
+                    999,
+                  ),
+                ).getTime()
+              : null;
+
+            const acctCode =
+              activeArrangement.arrangementType === "FREE_EDUCATION" ? "4920" : "4910";
+
+            for (const fee of eligibleFees) {
+              if (fee.type === "TUITION" && fee.dueDate) {
+                const dueMs = fee.dueDate.getTime();
+                if (dueMs < effFromTime) continue;
+                if (effToTime !== null && dueMs > effToTime) continue;
+              }
+
+              const amountCents = fee.amountCents > 0 ? fee.amountCents : fee.amount * 100;
+              const currentDiscountCents =
+                fee.discountCents > 0 ? fee.discountCents : fee.discountAmount * 100;
+              const paidCents = fee.paidCents > 0 ? fee.paidCents : fee.paidAmount * 100;
+              const remainingCents = Math.max(amountCents - currentDiscountCents - paidCents, 0);
+              if (remainingCents <= 0) continue;
+
+              let applyDiscountCents = 0;
+              if (activeArrangement.arrangementType === "FREE_EDUCATION") {
+                applyDiscountCents = remainingCents;
+              } else if (activeArrangement.arrangementType === "PARTIAL_DISCOUNT") {
+                const targetDiscountCents =
+                  activeArrangement.discountPercent && activeArrangement.discountPercent > 0
+                    ? Math.min(
+                        amountCents,
+                        Math.round((amountCents * activeArrangement.discountPercent) / 100),
+                      )
+                    : Math.min(amountCents, Math.max(0, (activeArrangement.discountAmount ?? 0) * 100));
+                applyDiscountCents = Math.min(
+                  Math.max(targetDiscountCents - currentDiscountCents, 0),
+                  remainingCents,
+                );
+              } else if (activeArrangement.arrangementType === "SPECIAL_FEE") {
+                const specialCents = Math.max(0, (activeArrangement.specialMonthlyFee ?? 0) * 100);
+                const targetDiscountCents = Math.max(amountCents - specialCents, 0);
+                applyDiscountCents = Math.min(
+                  Math.max(targetDiscountCents - currentDiscountCents, 0),
+                  remainingCents,
+                );
+              }
+
+              if (applyDiscountCents <= 0) continue;
+
+              const newDiscountCents = currentDiscountCents + applyDiscountCents;
+              const netDueCents = Math.max(amountCents - newDiscountCents, 0);
+              const newStatus =
+                netDueCents <= paidCents
+                  ? paidCents > 0
+                    ? "PAID"
+                    : "WAIVED"
+                  : paidCents > 0
+                    ? "PARTIALLY_PAID"
+                    : "UNPAID";
+
+              await tx.studentFee.update({
+                where: { id: fee.id },
+                data: {
+                  discountCents: newDiscountCents,
+                  discountAmount: Math.round(newDiscountCents / 100),
+                  status: newStatus as any,
+                },
+              });
+
+              await postJournalEntry(tx, {
+                organizationId: reqRow.organizationId,
+                schoolId: fee.collectionOwnerSchoolId ?? fee.schoolId,
+                sourceType: "FEE_APPROVAL",
+                sourceId: `${reqRow.id}:${fee.id}`,
+                description: `Approved ${activeArrangement.arrangementType} for ${fee.invoiceNumber || fee.id}`,
+                postedByUserId: user.id,
+                lines: [
+                  { accountCode: acctCode, debitCents: applyDiscountCents, memo: reqRow.reason },
+                  {
+                    accountCode: "1100",
+                    creditCents: applyDiscountCents,
+                    memo: fee.invoiceNumber || fee.id,
+                  },
+                ],
               });
             }
           }

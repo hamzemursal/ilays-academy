@@ -134,6 +134,24 @@ documentsRouter.get("/documents/:id/download", async (req, res, next) => {
   }
 });
 
+documentsRouter.get("/documents/:id/preview", async (req, res, next) => {
+  try {
+    const school = await schoolOfAdmin(req.authUser!.id);
+    const doc = await prisma.studentDocument.findFirst({
+      where: { id: String(req.params.id), schoolId: school.id },
+    });
+    if (!doc || doc.archivedAt) throw new HttpError(404, "Document was not found.");
+    const absolute = absoluteStoragePath(doc.storageKey);
+    await access(absolute);
+    res.setHeader("Content-Type", doc.mimeType);
+    res.setHeader("Content-Disposition", `inline; filename="${doc.originalName.replaceAll('"', "")}"`);
+    res.setHeader("Cache-Control", "private, no-store");
+    createReadStream(absolute).pipe(res);
+  } catch (error) {
+    next(error);
+  }
+});
+
 documentsRouter.post("/documents/:id/verify", async (req, res, next) => {
   try {
     const school = await schoolOfAdmin(req.authUser!.id);
