@@ -748,12 +748,12 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
       ? await prisma.section.findMany({
         where: { classGroup: { academicYearId: active.academicYearId, schoolId: school.id } },
         include: {
-        classGroup: {
-          include: {
-            academicYear: { select: { startDate: true, endDate: true, isCurrent: true } },
+          classGroup: {
+            include: {
+              academicYear: { select: { startDate: true, endDate: true, isCurrent: true } },
+            },
           },
         },
-      },
         orderBy: { name: "asc" },
       })
       : [];
@@ -863,6 +863,7 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
       grandfatherName: student.grandfatherName,
       gender: student.gender,
       dateOfBirth: student.dateOfBirth,
+      admissionDate: student.admissionDate,
       phone: student.phone,
       nationalId: student.nationalId,
       previousSchool: student.previousSchool,
@@ -1311,6 +1312,7 @@ const studentUpdateSchema = z.object({
   nationalId: z.string().trim().max(50).optional().or(z.literal("")),
   gender: z.enum(["MALE", "FEMALE"]),
   dateOfBirth: z.string().date(),
+  admissionDate: z.string().date().optional().or(z.literal("")),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
   previousClass: z.string().trim().max(40).optional().or(z.literal("")),
   leavingYear: z.string().trim().max(20).optional().or(z.literal("")),
@@ -1352,6 +1354,16 @@ studentsRouter.patch("/students/:id", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN")
       if (!previousSchool) throw new HttpError(400, "Choose a previous school from the list, or leave it empty.");
       previousSchoolId = previousSchool.id;
     }
+    let nextAdmissionDate: Date | undefined;
+    if (body.data.admissionDate) {
+      const parsedAdmitted = new Date(`${body.data.admissionDate}T00:00:00.000Z`);
+      const dob = new Date(body.data.dateOfBirth);
+      if (Number.isNaN(parsedAdmitted.getTime()) || parsedAdmitted.getTime() < dob.getTime()) {
+        throw new HttpError(400, "Admission date must be a valid date on or after the student's date of birth.");
+      }
+      nextAdmissionDate = parsedAdmitted;
+    }
+
     const updated = await prisma.student.update({
       where: { id: student.id },
       data: {
@@ -1360,6 +1372,7 @@ studentsRouter.patch("/students/:id", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN")
         grandfatherName: body.data.grandfatherName,
         gender: body.data.gender,
         dateOfBirth: new Date(body.data.dateOfBirth),
+        ...(nextAdmissionDate ? { admissionDate: nextAdmissionDate } : {}),
         phone: body.data.phone || null,
         nationalId: studentNira,
         staffNotes: body.data.notes || null,
@@ -1370,6 +1383,21 @@ studentsRouter.patch("/students/:id", requireRole("SCHOOL_ADMIN", "SUPER_ADMIN")
         previousSchoolName: previousSchoolId ? null : (body.data.previousSchoolName?.trim() || null),
       },
     });
+    if (nextAdmissionDate) {
+      const earliestEnrollment = await prisma.enrollment.findFirst({
+        where: { studentId: student.id, schoolId: school.id },
+        orderBy: { createdAt: "asc" },
+      });
+      if (earliestEnrollment) {
+        await prisma.enrollment.update({
+          where: { id: earliestEnrollment.id },
+          data: {
+            admittedOn: nextAdmissionDate,
+            enrollmentStartDate: nextAdmissionDate,
+          },
+        });
+      }
+    }
     if (body.data.email) {
       await ensureStudentLoginEmail(updated, school.id, body.data.email);
     } else if (body.data.email === "") {
@@ -1573,8 +1601,8 @@ studentsRouter.post("/students", requireRole("SCHOOL_ADMIN"), async (req, res, n
             fs.arrangementType === "FREE_EDUCATION"
               ? "FREE_EDUCATION"
               : fs.arrangementType === "PARTIAL_DISCOUNT"
-              ? "INDIVIDUAL_DISCOUNT"
-              : "SPECIAL_DISCOUNT";
+                ? "INDIVIDUAL_DISCOUNT"
+                : "SPECIAL_DISCOUNT";
           await tx.feeApprovalRequest.create({
             data: {
               organizationId: school.organizationId,

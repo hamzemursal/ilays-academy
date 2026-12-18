@@ -1427,6 +1427,7 @@ type Profile = {
   grandfatherName: string;
   gender: string;
   dateOfBirth: string;
+  admissionDate?: string | null;
   phone: string | null;
   nationalId: string | null;
   previousSchool: { id: string; name: string; code: string } | null;
@@ -1588,7 +1589,6 @@ export function StudentProfilePage() {
   const [tab, setTab] = useState<(typeof tabs)[number]>("Profile");
   const [showLinkGuardian, setShowLinkGuardian] = useState(false);
   const [error, setError] = useState("");
-  const [admissionDateEdited, setAdmissionDateEdited] = useState(false);
   const [message, setMessage] = useState("");
   const [passwordLink, setPasswordLink] = useState<{ url: string; email?: string } | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -1615,6 +1615,7 @@ export function StudentProfilePage() {
     nationalId: "",
     gender: "MALE",
     dateOfBirth: "",
+    admissionDate: "",
     notes: "",
     previousClass: "",
     leavingYear: "",
@@ -1716,6 +1717,7 @@ export function StudentProfilePage() {
       nationalId: data.nationalId ?? "",
       gender: data.gender,
       dateOfBirth: data.dateOfBirth.slice(0, 10),
+      admissionDate: data.admissionDate ? data.admissionDate.slice(0, 10) : "",
       notes: data.staffNotes ?? "",
       previousClass: data.previousClass ?? "",
       leavingYear: data.leavingYear ?? "",
@@ -4085,6 +4087,15 @@ export function StudentProfilePage() {
                   value={editForm.dateOfBirth}
                   onChange={(event) => setEditForm({ ...editForm, dateOfBirth: event.target.value })}
                   required
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Admission Date
+                <input
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
+                  type="date"
+                  value={editForm.admissionDate}
+                  onChange={(event) => setEditForm({ ...editForm, admissionDate: event.target.value })}
                 />
               </label>
               <label className="text-xs font-semibold text-slate-700">
