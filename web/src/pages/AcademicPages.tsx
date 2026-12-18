@@ -1789,10 +1789,11 @@ export function SectionPage() {
       setMatrixError(`Marks for ${subjectName} must be between 0 and ${cap}.`);
       return;
     }
+    const rounded = Math.round(parsed * 100) / 100;
     setMatrixError("");
     setMatrixValues((prev) => ({
       ...prev,
-      [enrollmentId]: { ...(prev[enrollmentId] || {}), [subjectId]: { marks: parsed, isAbsent: false } },
+      [enrollmentId]: { ...(prev[enrollmentId] || {}), [subjectId]: { marks: rounded, isAbsent: false } },
     }));
   }
 
@@ -2155,9 +2156,9 @@ export function SectionPage() {
         </div>
 
         {/* Metric Cards */}
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/60 p-2.5 sm:p-3">
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-100/70 text-emerald-700 shrink-0">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="flex items-center gap-3 rounded-2xl border border-emerald-200/70 bg-linear-to-br from-emerald-50/80 to-white p-3 sm:p-3.5 shadow-sm shadow-emerald-100/50">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-100/90 text-emerald-700 shrink-0">
               <Users className="h-4 w-4" />
             </div>
             <div>
@@ -2175,8 +2176,8 @@ export function SectionPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/60 p-2.5 sm:p-3">
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-blue-100/70 text-blue-700 shrink-0">
+          <div className="flex items-center gap-3 rounded-2xl border border-blue-200/70 bg-linear-to-br from-blue-50/80 to-white p-3 sm:p-3.5 shadow-sm shadow-blue-100/50">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-blue-100/90 text-blue-700 shrink-0">
               <GraduationCap className="h-4 w-4" />
             </div>
             <div>
@@ -2185,8 +2186,8 @@ export function SectionPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/60 p-2.5 sm:p-3">
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-purple-100/70 text-purple-700 shrink-0">
+          <div className="flex items-center gap-3 rounded-2xl border border-purple-200/70 bg-linear-to-br from-purple-50/80 to-white p-3 sm:p-3.5 shadow-sm shadow-purple-100/50">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-purple-100/90 text-purple-700 shrink-0">
               <BookOpen className="h-4 w-4" />
             </div>
             <div>
@@ -2195,8 +2196,8 @@ export function SectionPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/60 p-2.5 sm:p-3">
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-amber-100/70 text-amber-700 shrink-0">
+          <div className="flex items-center gap-3 rounded-2xl border border-amber-200/70 bg-linear-to-br from-amber-50/80 to-white p-3 sm:p-3.5 shadow-sm shadow-amber-100/50">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-amber-100/90 text-amber-700 shrink-0">
               <Calendar className="h-4 w-4" />
             </div>
             <div>
@@ -2207,8 +2208,8 @@ export function SectionPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/60 p-2.5 sm:p-3">
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-100/70 text-rose-700 shrink-0">
+          <div className="flex items-center gap-3 rounded-2xl border border-rose-200/70 bg-linear-to-br from-rose-50/80 to-white p-3 sm:p-3.5 shadow-sm shadow-rose-100/50">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-rose-100/90 text-rose-700 shrink-0">
               <Award className="h-4 w-4" />
             </div>
             <div>
@@ -2222,7 +2223,7 @@ export function SectionPage() {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-xs flex flex-wrap items-center gap-1.5">
+      <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-1.5 shadow-sm shadow-slate-200/70 flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           onClick={() => setTab("students")}
@@ -3166,12 +3167,12 @@ export function SectionPage() {
 
         return (
           <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <div className="rounded-xl border border-amber-300/80 bg-linear-to-r from-amber-50 to-amber-100/40 p-3 sm:p-3.5 shadow-2xs">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-amber-200/80 bg-linear-to-br from-amber-50/90 to-white p-3.5 sm:p-4 shadow-sm shadow-amber-100/60">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
                   <span>🏆</span> Top Achievers (90%+ Honors)
                 </span>
-                <div className="mt-1 flex items-baseline gap-2">
+                <div className="mt-1.5 flex items-baseline gap-2">
                   {topAchievers.length > 0 ? (
                     <>
                       <span className="text-base sm:text-lg font-black text-amber-950">
@@ -3194,25 +3195,27 @@ export function SectionPage() {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-white p-3 sm:p-3.5 shadow-2xs">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Enrolled Students</span>
-                <div className="mt-1 text-lg sm:text-xl font-extrabold text-blue-600">
-                  {data.totals.students} Students
+              <div className="rounded-2xl border border-blue-200/70 bg-linear-to-br from-blue-50/75 to-white p-3.5 sm:p-4 shadow-sm shadow-blue-100/50">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">Enrolled Students</span>
+                <div className="mt-1.5 text-lg sm:text-xl font-extrabold text-blue-700">
+                  {data.isHistorical ? (data.totals.totalHistorical ?? data.totals.students) : data.totals.students} Students
                 </div>
-                <p className="mt-0.5 text-[11px] text-slate-400">Active roster for Section {data.name}</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  {data.isHistorical ? `Historical roster for Section ${data.name}` : `Active roster for Section ${data.name}`}
+                </p>
               </div>
 
-              <div className="rounded-xl border border-slate-200/80 bg-white p-3 sm:p-3.5 shadow-2xs">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Curriculum Subjects</span>
-                <div className="mt-1 text-lg sm:text-xl font-extrabold text-purple-600">
+              <div className="rounded-2xl border border-purple-200/70 bg-linear-to-br from-purple-50/75 to-white p-3.5 sm:p-4 shadow-sm shadow-purple-100/50">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700">Curriculum Subjects</span>
+                <div className="mt-1.5 text-lg sm:text-xl font-extrabold text-purple-700">
                   {data.totals.subjects} Subjects
                 </div>
-                <p className="mt-0.5 text-[11px] text-slate-400">Evaluated in this section</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">Evaluated in this section</p>
               </div>
             </div>
 
             {/* Section Student Academic Results Broadsheet */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+            <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/60 overflow-hidden">
               <div className="px-4 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5">
@@ -3415,7 +3418,7 @@ export function SectionPage() {
                             livePossible += sub.maxMarks;
                           }
                         }
-                        displayObtained = liveObtained;
+                        displayObtained = Number(liveObtained.toFixed(2));
                         displayPossible = livePossible;
                         displayAvg = livePossible > 0 ? Number(((liveObtained / livePossible) * 100).toFixed(2)) : null;
                       }
@@ -3605,8 +3608,8 @@ export function SectionPage() {
 
             <div className="space-y-3">
               {(data.examinations ?? []).map((exam) => (
-                <div key={exam.id} className="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
-                  <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5 bg-slate-50/50">
+                <div key={exam.id} className="rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/60 overflow-hidden">
+                  <div className="px-4 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5 bg-linear-to-r from-slate-50 to-blue-50/40">
                     <div className="flex items-center gap-2.5">
                       <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-100 text-blue-700 font-black text-xs">
                         {exam.term === "TERM_1" ? "T1" : "T2"}

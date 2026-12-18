@@ -34,6 +34,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { FINE_CATEGORIES } from "../components/FineManagementPanel";
 
 type ReportSummary = {
   id: string;
@@ -88,6 +89,22 @@ type FullReportDetail = {
   isParentVisible: boolean;
   isStudentVisible: boolean;
   isSensitive: boolean;
+  adminDecision?: "ISSUE_FINE" | "WARNING_ONLY" | "DISMISS_REPORT" | null;
+  decisionReason?: string | null;
+  decidedAt?: string | null;
+  fine?: {
+    id: string;
+    invoiceNumber: string | null;
+    fineCategory: string | null;
+    fineCategoryLabel: string;
+    fineReason: string | null;
+    amountCents: number;
+    paidCents: number;
+    status: string;
+    cancelledAt: string | null;
+    cancelReason: string | null;
+    refundedCents: number;
+  } | null;
   resolutionNotes: string | null;
   resolvedAt: string | null;
   student: {
@@ -216,6 +233,13 @@ export function SchoolConductPage() {
   const [selectedAssignee, setSelectedAssignee] = useState("");
   const [noteText, setNoteText] = useState("");
   const [noteType, setNoteType] = useState("INTERNAL_NOTE");
+
+  // Admin Review Decision (ISSUE_FINE | WARNING_ONLY | DISMISS_REPORT)
+  const [decisionMode, setDecisionMode] = useState<"ISSUE_FINE" | "WARNING_ONLY" | "DISMISS_REPORT">("WARNING_ONLY");
+  const [decisionFineCategory, setDecisionFineCategory] = useState("REPEATED_LATENESS");
+  const [decisionFineAmountUsd, setDecisionFineAmountUsd] = useState("10");
+  const [decisionFineDueDate, setDecisionFineDueDate] = useState("");
+  const [decisionReason, setDecisionReason] = useState("");
 
   // Admin Direct Report Creation
   const [showAdminCreateModal, setShowAdminCreateModal] = useState(false);
@@ -476,6 +500,40 @@ export function SchoolConductPage() {
       await loadData();
     } catch (err: any) {
       alert(err?.message || "Failed to update visibility.");
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function handleSubmitDecision(e: React.FormEvent) {
+    e.preventDefault();
+    if (!detail) return;
+    if (decisionReason.trim().length < 5) {
+      alert("Please enter a decision reason (min 5 characters).");
+      return;
+    }
+    setActionLoading(true);
+    try {
+      await api(`/api/v1/school/conduct/reports/${detail.id}/decision`, {
+        method: "POST",
+        body: JSON.stringify({
+          decision: decisionMode,
+          reason: decisionReason.trim(),
+          ...(decisionMode === "ISSUE_FINE"
+            ? {
+                fineCategory: decisionFineCategory,
+                amountCents: Math.round(Number(decisionFineAmountUsd) * 100),
+                dueDate: decisionFineDueDate || null,
+              }
+            : {}),
+        }),
+      });
+      setDecisionReason("");
+      setDecisionFineDueDate("");
+      await openReportDetail(detail.id);
+      await loadData();
+    } catch (err: any) {
+      alert(err?.message || "Could not record decision.");
     } finally {
       setActionLoading(false);
     }
@@ -1129,6 +1187,144 @@ export function SchoolConductPage() {
                   </button>
                 </div>
               )}
+
+              {/* 3b. SCHOOL ADMIN REVIEW DECISION (ISSUE_FINE | WARNING_ONLY | DISMISS_REPORT) */}
+              <div className="rounded-2xl border border-slate-200 p-5 space-y-4 bg-white">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                    School Admin Review &amp; Decision
+                  </span>
+                  {detail.adminDecision && (
+                    <span className="inline-flex items-center rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                      Decision: {detail.adminDecision.replace(/_/g, " ")}
+                    </span>
+                  )}
+                </div>
+
+                {detail.fine && (
+                  <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3.5 text-xs space-y-1">
+                    <div className="flex items-center justify-between font-bold text-[#0F766E]">
+                      <span>Linked Disciplinary Fine: {detail.fine.invoiceNumber}</span>
+                      <span>{detail.fine.status}</span>
+                    </div>
+                    <div className="text-slate-700">
+                      {detail.fine.fineCategoryLabel} · Amount: ${(detail.fine.amountCents / 100).toFixed(2)} · Paid: ${(detail.fine.paidCents / 100).toFixed(2)}
+                      {detail.fine.refundedCents > 0 ? ` · Refunded: $${(detail.fine.refundedCents / 100).toFixed(2)}` : ""}
+                    </div>
+                    {detail.fine.cancelledAt && (
+                      <div className="text-slate-600">Cancelled: {detail.fine.cancelReason}</div>
+                    )}
+                  </div>
+                )}
+
+                {detail.adminDecision && detail.decisionReason && !detail.fine && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                    <div className="font-bold">{detail.adminDecision.replace(/_/g, " ")}</div>
+                    <div>{detail.decisionReason}</div>
+                  </div>
+                )}
+
+                {!detail.fine && (
+                  <form onSubmit={handleSubmitDecision} className="space-y-3">
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDecisionMode("ISSUE_FINE");
+                          if (!decisionReason) setDecisionReason(detail.description.slice(0, 200));
+                        }}
+                        className={`rounded-xl border-2 px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                          decisionMode === "ISSUE_FINE"
+                            ? "border-[#0F766E] bg-[#0F766E] text-white"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-teal-50"
+                        }`}
+                      >
+                        Issue Fine
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDecisionMode("WARNING_ONLY")}
+                        className={`rounded-xl border-2 px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                          decisionMode === "WARNING_ONLY"
+                            ? "border-amber-500 bg-amber-500 text-white"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-amber-50"
+                        }`}
+                      >
+                        Warning Only
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDecisionMode("DISMISS_REPORT")}
+                        className={`rounded-xl border-2 px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                          decisionMode === "DISMISS_REPORT"
+                            ? "border-slate-800 bg-slate-800 text-white"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        Dismiss Report
+                      </button>
+                    </div>
+
+                    {decisionMode === "ISSUE_FINE" && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <label className="text-xs font-bold text-slate-700">
+                          Fine Category
+                          <select
+                            value={decisionFineCategory}
+                            onChange={(e) => setDecisionFineCategory(e.target.value)}
+                            className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-2.5 text-xs font-semibold"
+                          >
+                            {FINE_CATEGORIES.map((c) => (
+                              <option key={c.value} value={c.value}>{c.label}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="text-xs font-bold text-slate-700">
+                          Amount (USD)
+                          <input
+                            type="number"
+                            min="0.5"
+                            step="0.01"
+                            value={decisionFineAmountUsd}
+                            onChange={(e) => setDecisionFineAmountUsd(e.target.value)}
+                            className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-3 text-xs font-bold"
+                            required
+                          />
+                        </label>
+                        <label className="text-xs font-bold text-slate-700">
+                          Due Date (optional)
+                          <input
+                            type="date"
+                            value={decisionFineDueDate}
+                            onChange={(e) => setDecisionFineDueDate(e.target.value)}
+                            className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-2.5 text-xs"
+                          />
+                        </label>
+                      </div>
+                    )}
+
+                    <textarea
+                      rows={2}
+                      value={decisionReason}
+                      onChange={(e) => setDecisionReason(e.target.value)}
+                      placeholder="Decision reason / fine description (min 5 chars)..."
+                      className="w-full rounded-xl border border-slate-200 p-2.5 text-xs"
+                      required
+                      minLength={5}
+                    />
+
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={actionLoading}
+                        className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                      >
+                        {actionLoading ? "Saving..." : `Confirm ${decisionMode.replace(/_/g, " ")}`}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
 
               {/* 4. SHARING CONTROL MATRIX */}
               <div className="rounded-2xl border border-slate-200 p-5 space-y-3.5 bg-slate-50/60">

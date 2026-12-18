@@ -14,6 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { api, type SessionUser } from "../lib/api";
+import { FineManagementPanel } from "./FineManagementPanel";
 
 type OutstandingResponse = {
   total: number;
@@ -1236,38 +1237,10 @@ export function ExamFinesReversalsPanel({ currentUser }: { currentUser: SessionU
               )}
             </div>
           </div>
-
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 space-y-4">
-            <div className="flex items-center gap-2">
-              <FileWarning className="h-4 w-4 text-amber-600" />
-              <h3 className="text-sm font-black text-slate-900">Issue Disciplinary Fine</h3>
-            </div>
-            <form onSubmit={issueFine} className="space-y-2.5">
-              <select value={fineEnrollmentId} onChange={(e) => setFineEnrollmentId(e.target.value)} className="h-9 w-full rounded-xl border border-slate-200 px-2.5 text-xs font-semibold" required>
-                {students.map((s) => (
-                  <option key={s.id} value={s.enrollmentId!}>{s.name} ({s.permanentId})</option>
-                ))}
-              </select>
-              <div className="grid grid-cols-3 gap-2">
-                <input value={fineTitle} onChange={(e) => setFineTitle(e.target.value)} placeholder="Fine Title" className="col-span-2 h-9 rounded-xl border border-slate-200 px-3 text-xs" required />
-                <input type="number" min="1" step="0.01" value={fineAmountUsd} onChange={(e) => setFineAmountUsd(e.target.value)} placeholder="USD" className="h-9 rounded-xl border border-slate-200 px-3 text-xs font-bold" required />
-              </div>
-              <textarea
-                rows={2}
-                value={fineReason}
-                onChange={(e) => setFineReason(e.target.value)}
-                placeholder="Mandatory reason / description (min 5 chars)..."
-                className="w-full rounded-xl border border-slate-200 p-2.5 text-xs"
-                required
-                minLength={5}
-              />
-              <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white">
-                <AlertTriangle className="h-3.5 w-3.5" /> Issue Fine
-              </button>
-            </form>
-          </div>
         </div>
       )}
+
+      <FineManagementPanel />
 
       {customModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-labelledby="custom-exam-fee-title" onClick={closeCustomModal}>

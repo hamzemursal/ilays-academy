@@ -34,6 +34,7 @@ import { employeeManagementRouter } from "./routes/employeeManagement.js";
 import { unifiedEmployeesRouter } from "./routes/unifiedEmployees.js";
 import { transfersRouter } from "./routes/transfers.js";
 import { conductRouter } from "./routes/conduct.js";
+import { notificationsRouter } from "./routes/notifications.js";
 import { branchAssignmentRouter } from "./routes/branchAssignments.js";
 import { visitorsRouter } from "./routes/visitors.js";
 import { employeeSchedulesRouter } from "./routes/employeeSchedules.js";
@@ -138,6 +139,7 @@ export function createApp() {
   app.use("/api/v1", employeeSchedulesRouter);
   app.use("/api/v1", employeeOperationsRouter);
   app.use("/api/v1", conductRouter);
+  app.use("/api/v1", notificationsRouter);
   app.use(errorHandler);
   return app;
 }

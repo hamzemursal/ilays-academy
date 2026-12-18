@@ -1,9 +1,11 @@
-import { Prisma } from "@prisma/client";
+import { DisciplinaryFineCategory, Prisma } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { writeAudit } from "../lib/audit.js";
+import { fineCategoryLabel, issueDisciplinaryFine } from "../lib/disciplinaryFines.js";
 import { feeTypeToRevenueCode, methodToAssetAccountCode, postJournalEntry } from "../lib/ledger.js";
 import { levelLabel } from "../lib/levels.js";
+import { emitNotifications, resolveStudentAndParentUsers } from "../lib/notifications.js";
 import { prisma } from "../lib/prisma.js";
 import { getLinkedEmployeeId } from "../middleware/assignmentAuth.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
@@ -907,8 +909,269 @@ feesExtendedRouter.delete(
 );
 
 // ---------------------------------------------------------------------------
-// 2. Disciplinary Fines (DISCIPLINARY_FINE)
+// 2. Disciplinary Fines (DISCIPLINARY_FINE) — Management, Cancel & Refunds
 // ---------------------------------------------------------------------------
+
+feesExtendedRouter.get(
+  "/fees/fines",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const ctx = await resolveBranchAndScope(req.authUser!.id);
+      const isGlobal = ctx.user.role === "SUPER_ADMIN" || ctx.isCentralAccountant;
+      const academicYearId = typeof req.query.academicYearId === "string" && req.query.academicYearId ? req.query.academicYearId : undefined;
+      const classGroupId = typeof req.query.classGroupId === "string" && req.query.classGroupId ? req.query.classGroupId : undefined;
+      const sectionId = typeof req.query.sectionId === "string" && req.query.sectionId ? req.query.sectionId : undefined;
+      const fineCategory = typeof req.query.fineCategory === "string" && req.query.fineCategory ? (req.query.fineCategory as DisciplinaryFineCategory) : undefined;
+      const status = typeof req.query.status === "string" && req.query.status ? req.query.status : undefined;
+      const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+      const fromDate = typeof req.query.fromDate === "string" && req.query.fromDate ? new Date(`${req.query.fromDate}T00:00:00.000Z`) : undefined;
+      const toDate = typeof req.query.toDate === "string" && req.query.toDate ? new Date(`${req.query.toDate}T23:59:59.999Z`) : undefined;
+      const page = Math.max(Number(req.query.page) || 1, 1);
+      const pageSize = Math.min(Math.max(Number(req.query.pageSize) || 15, 1), 100);
+
+      const enrollmentFilter: Prisma.EnrollmentWhereInput = {
+        ...(classGroupId ? { classGroupId } : {}),
+        ...(sectionId ? { sectionId } : {}),
+        ...(ctx.assignedClassIds ? { classGroupId: { in: ctx.assignedClassIds } } : {}),
+        ...(ctx.assignedSectionIds ? { sectionId: { in: ctx.assignedSectionIds } } : {}),
+        ...(q
+          ? {
+              student: {
+                OR: [
+                  { firstName: { contains: q, mode: "insensitive" } },
+                  { fatherName: { contains: q, mode: "insensitive" } },
+                  { grandfatherName: { contains: q, mode: "insensitive" } },
+                  { permanentId: { contains: q, mode: "insensitive" } },
+                ],
+              },
+            }
+          : {}),
+      };
+
+      const where: Prisma.StudentFeeWhereInput = {
+        type: "DISCIPLINARY_FINE",
+        ...(isGlobal
+          ? { organizationId: ctx.organizationId }
+          : {
+              OR: [
+                { collectionOwnerSchoolId: ctx.school!.id },
+                { collectionOwnerSchoolId: null, schoolId: ctx.school!.id },
+              ],
+            }),
+        ...(academicYearId ? { academicYearId } : {}),
+        ...(fineCategory ? { fineCategory } : {}),
+        ...(status ? { status: status as any } : {}),
+        ...(fromDate || toDate
+          ? {
+              createdAt: {
+                ...(fromDate ? { gte: fromDate } : {}),
+                ...(toDate ? { lte: toDate } : {}),
+              },
+            }
+          : {}),
+        ...(Object.keys(enrollmentFilter).length ? { enrollment: enrollmentFilter } : {}),
+      };
+
+      const allMatchingForSummary = await prisma.studentFee.findMany({
+        where,
+        select: {
+          id: true,
+          status: true,
+          amount: true,
+          amountCents: true,
+          discountAmount: true,
+          discountCents: true,
+          paidAmount: true,
+          paidCents: true,
+          fineRefunds: {
+            where: { status: "COMPLETED" },
+            select: { requestedAmountCents: true },
+          },
+        },
+      });
+
+      let totalFineAmountCents = 0;
+      let collectedAmountCents = 0;
+      let outstandingAmountCents = 0;
+      let cancelledFinesCount = 0;
+      let cancelledAmountCents = 0;
+      let refundedAmountCents = 0;
+
+      for (const f of allMatchingForSummary) {
+        const amt = f.amountCents > 0 ? f.amountCents : f.amount * 100;
+        const disc = f.discountCents > 0 ? f.discountCents : f.discountAmount * 100;
+        const net = Math.max(amt - disc, 0);
+        const paid = f.paidCents > 0 ? f.paidCents : f.paidAmount * 100;
+        const refunded = f.fineRefunds.reduce((s, r) => s + r.requestedAmountCents, 0);
+
+        totalFineAmountCents += net;
+        collectedAmountCents += paid;
+        refundedAmountCents += refunded;
+        if (f.status === "CANCELLED" || f.status === "WAIVED") {
+          cancelledFinesCount += 1;
+          cancelledAmountCents += Math.max(net - paid, 0);
+        } else {
+          outstandingAmountCents += Math.max(net - paid, 0);
+        }
+      }
+
+      const [total, rows] = await Promise.all([
+        prisma.studentFee.count({ where }),
+        prisma.studentFee.findMany({
+          where,
+          orderBy: { createdAt: "desc" },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+          include: {
+            enrollment: {
+              include: {
+                student: { select: { id: true, permanentId: true, firstName: true, fatherName: true, grandfatherName: true } },
+                classGroup: { select: { id: true, level: true } },
+                section: { select: { id: true, name: true } },
+                academicYear: { select: { id: true, name: true } },
+              },
+            },
+            conductReport: {
+              select: { id: true, reportNumber: true, category: true, severity: true, incidentDate: true, isSensitive: true },
+            },
+            payments: {
+              orderBy: { createdAt: "desc" },
+              include: { allocations: true },
+            },
+            fineRefunds: {
+              orderBy: { createdAt: "desc" },
+            },
+          },
+        }),
+      ]);
+
+      res.json({
+        total,
+        page,
+        pageSize,
+        summary: {
+          totalFines: allMatchingForSummary.length,
+          totalFineAmountCents,
+          collectedAmountCents,
+          outstandingAmountCents,
+          cancelledFinesCount,
+          cancelledAmountCents,
+          refundedAmountCents,
+        },
+        items: rows.map((f) => {
+          const amt = f.amountCents > 0 ? f.amountCents : f.amount * 100;
+          const disc = f.discountCents > 0 ? f.discountCents : f.discountAmount * 100;
+          const net = Math.max(amt - disc, 0);
+          const paid = f.paidCents > 0 ? f.paidCents : f.paidAmount * 100;
+          const outstanding = f.status === "CANCELLED" || f.status === "WAIVED" ? 0 : Math.max(net - paid, 0);
+          const refundedCents = f.fineRefunds.filter((r) => r.status === "COMPLETED").reduce((s, r) => s + r.requestedAmountCents, 0);
+          const pendingRefundCents = f.fineRefunds
+            .filter((r) => r.status === "REQUESTED" || r.status === "APPROVED")
+            .reduce((s, r) => s + r.requestedAmountCents, 0);
+          return {
+            id: f.id,
+            invoiceNumber: f.invoiceNumber,
+            title: f.title,
+            fineCategory: f.fineCategory ?? "OTHER",
+            fineCategoryLabel: fineCategoryLabel(f.fineCategory),
+            fineReason: f.fineReason,
+            fineIncidentDate: f.fineIncidentDate,
+            dueDate: f.dueDate,
+            status: f.status,
+            netAmountCents: net,
+            paidCents: paid,
+            outstandingCents: outstanding,
+            refundedCents,
+            pendingRefundCents,
+            cancelledAt: f.cancelledAt,
+            cancelReason: f.cancelReason,
+            createdAt: f.createdAt,
+            studentId: f.enrollment.student.id,
+            enrollmentId: f.enrollment.id,
+            permanentId: f.enrollment.student.permanentId,
+            studentName: `${f.enrollment.student.firstName} ${f.enrollment.student.fatherName} ${f.enrollment.student.grandfatherName}`.trim(),
+            academicYear: f.enrollment.academicYear.name,
+            academicYearId: f.enrollment.academicYear.id,
+            classLabel: levelLabel(f.enrollment.classGroup.level),
+            sectionName: f.enrollment.section.name,
+            conductReport: f.conductReport
+              ? {
+                  id: f.conductReport.id,
+                  reportNumber: f.conductReport.reportNumber,
+                  category: f.conductReport.category,
+                  severity: f.conductReport.severity,
+                  incidentDate: f.conductReport.incidentDate,
+                }
+              : null,
+            payments: f.payments.map((p) => ({
+              id: p.id,
+              receiptNumber: p.receiptNumber,
+              amountCents: p.amountCents > 0 ? p.amountCents : p.amount * 100,
+              paymentMethod: p.paymentMethod,
+              voidedAt: p.voidedAt,
+              createdAt: p.createdAt,
+              allocations: p.allocations,
+            })),
+            refundRequests: f.fineRefunds,
+          };
+        }),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesExtendedRouter.get(
+  "/fees/fines/:id",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const ctx = await resolveBranchAndScope(req.authUser!.id);
+      const isGlobal = ctx.user.role === "SUPER_ADMIN" || ctx.isCentralAccountant;
+      const fine = await prisma.studentFee.findFirst({
+        where: {
+          id: String(req.params.id),
+          type: "DISCIPLINARY_FINE",
+          ...(isGlobal
+            ? { organizationId: ctx.organizationId }
+            : {
+                OR: [
+                  { collectionOwnerSchoolId: ctx.school!.id },
+                  { collectionOwnerSchoolId: null, schoolId: ctx.school!.id },
+                ],
+              }),
+        },
+        include: {
+          enrollment: {
+            include: {
+              student: { select: { id: true, permanentId: true, firstName: true, fatherName: true, grandfatherName: true } },
+              classGroup: { select: { id: true, level: true } },
+              section: { select: { id: true, name: true } },
+              academicYear: { select: { id: true, name: true } },
+            },
+          },
+          conductReport: {
+            select: { id: true, reportNumber: true, category: true, severity: true, incidentDate: true, status: true },
+          },
+          payments: { orderBy: { createdAt: "desc" }, include: { allocations: true } },
+          fineRefunds: { orderBy: { createdAt: "desc" } },
+        },
+      });
+      if (!fine) throw new HttpError(404, "Disciplinary fine not found in your authorized scope.");
+      res.json({
+        ...fine,
+        fineCategoryLabel: fineCategoryLabel(fine.fineCategory),
+        classLabel: levelLabel(fine.enrollment.classGroup.level),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 feesExtendedRouter.post(
   "/fees/fines",
@@ -921,69 +1184,546 @@ feesExtendedRouter.post(
 
       const body = z.object({
         enrollmentId: z.string().min(1),
-        title: z.string().trim().min(3).max(120),
-        reason: z.string().trim().min(5).max(400),
+        fineCategory: z.nativeEnum(DisciplinaryFineCategory).default("OTHER"),
+        title: z.string().trim().max(120).optional(),
+        reason: z.string().trim().min(3).max(500),
         amountCents: z.number().int().positive(),
-        dueDate: z.string().optional(),
+        incidentDate: z.string().optional().nullable(),
+        dueDate: z.string().optional().nullable(),
+        conductReportId: z.string().min(1).optional().nullable(),
       }).safeParse(req.body);
-      if (!body.success) throw new HttpError(400, "Valid student enrollment, title, mandatory reason, and positive amount are required.");
+      if (!body.success) {
+        throw new HttpError(400, "Valid student enrollment, fine category, description/reason, and positive amount are required.");
+      }
 
-      const enrollment = await prisma.enrollment.findFirst({
-        where: { id: body.data.enrollmentId, schoolId: ctx.school.id },
-        include: { student: true },
-      });
-      if (!enrollment) throw new HttpError(404, "Student enrollment not found in your branch.");
-
-      const fine = await prisma.$transaction(async (tx) => {
-        const seq = await nextSeq(tx, `invoice:${ctx.school!.id}`);
-        const invoiceNumber = `INV-${ctx.school!.code}-${String(seq).padStart(5, "0")}`;
-        const created = await tx.studentFee.create({
-          data: {
-            organizationId: ctx.organizationId,
-            schoolId: ctx.school!.id,
-            originSchoolId: ctx.school!.id,
-            collectionOwnerSchoolId: ctx.school!.id,
-            enrollmentId: enrollment.id,
-            academicYearId: enrollment.academicYearId,
-            invoiceNumber,
-            type: "DISCIPLINARY_FINE",
-            title: `${body.data.title} — ${body.data.reason}`,
-            amount: Math.round(body.data.amountCents / 100),
-            amountCents: body.data.amountCents,
-            dueDate: body.data.dueDate ? new Date(body.data.dueDate) : null,
-            status: "UNPAID",
-          },
-        });
-
-        await postJournalEntry(tx, {
-          organizationId: ctx.organizationId,
-          schoolId: ctx.school!.id,
-          sourceType: "INVOICE",
-          sourceId: created.id,
-          description: `Disciplinary Fine ${invoiceNumber}: ${body.data.reason}`,
-          postedByUserId: ctx.user.id,
-          lines: [
-            { accountCode: "1100", debitCents: body.data.amountCents, memo: invoiceNumber },
-            { accountCode: "4040", creditCents: body.data.amountCents, memo: body.data.title },
-          ],
-        });
-        return created;
-      });
-
-      await writeAudit({
+      const fine = await issueDisciplinaryFine({
+        organizationId: ctx.organizationId,
         schoolId: ctx.school.id,
+        schoolCode: ctx.school.code,
         actorUserId: ctx.user.id,
-        action: "DISCIPLINARY_FINE_CREATED",
-        entityType: "StudentFee",
-        entityId: fine.id,
-        summary: `Issued disciplinary fine ${fine.invoiceNumber} ($${(body.data.amountCents / 100).toFixed(2)}) for ${enrollment.student.permanentId}: ${body.data.reason}`,
+        enrollmentId: body.data.enrollmentId,
+        fineCategory: body.data.fineCategory,
+        title: body.data.title ?? null,
+        reason: body.data.reason,
+        amountCents: body.data.amountCents,
+        incidentDate: body.data.incidentDate ? new Date(body.data.incidentDate) : null,
+        dueDate: body.data.dueDate ? new Date(body.data.dueDate) : null,
+        conductReportId: body.data.conductReportId ?? null,
       });
 
       res.status(201).json(fine);
     } catch (error) {
       next(error);
     }
-  }
+  },
+);
+
+feesExtendedRouter.post(
+  "/fees/fines/:id/cancel",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const ctx = await resolveBranchAndScope(req.authUser!.id);
+      if (!ctx.school) throw new HttpError(403, "Branch context required.");
+
+      const body = z.object({
+        reason: z.string().trim().min(5).max(500),
+      }).safeParse(req.body);
+      if (!body.success) throw new HttpError(400, "A cancellation/withdrawal reason (min 5 characters) is required.");
+
+      const fineId = String(req.params.id);
+      const result = await prisma.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "StudentFee" WHERE "id" = ${fineId} AND "type" = 'DISCIPLINARY_FINE'::"FeeType" FOR UPDATE
+        `;
+        if (!locked[0]) throw new HttpError(404, "Disciplinary fine not found.");
+
+        const fine = await tx.studentFee.findUnique({
+          where: { id: fineId },
+          include: {
+            enrollment: {
+              include: { student: { select: { id: true, permanentId: true, firstName: true, fatherName: true } } },
+            },
+          },
+        });
+        if (!fine) throw new HttpError(404, "Disciplinary fine not found.");
+        const ownerSchoolId = fine.collectionOwnerSchoolId ?? fine.schoolId;
+        if (ownerSchoolId !== ctx.school!.id) {
+          throw new HttpError(403, "You are not authorized to cancel a fine outside your branch.");
+        }
+        if (fine.status === "CANCELLED") {
+          throw new HttpError(409, "This disciplinary fine has already been cancelled/withdrawn.");
+        }
+        if (fine.status === "WAIVED") {
+          throw new HttpError(409, "This disciplinary fine has already been waived.");
+        }
+
+        const amountCents = fine.amountCents > 0 ? fine.amountCents : fine.amount * 100;
+        const discountCents = fine.discountCents > 0 ? fine.discountCents : fine.discountAmount * 100;
+        const netCents = Math.max(amountCents - discountCents, 0);
+        const paidCents = fine.paidCents > 0 ? fine.paidCents : fine.paidAmount * 100;
+        const remainingUnpaidCents = Math.max(netCents - paidCents, 0);
+
+        const updated = await tx.studentFee.update({
+          where: { id: fine.id },
+          data: {
+            status: "CANCELLED",
+            cancelledAt: new Date(),
+            cancelledByUserId: ctx.user.id,
+            cancelReason: body.data.reason,
+          },
+        });
+
+        if (remainingUnpaidCents > 0) {
+          await postJournalEntry(tx, {
+            organizationId: ctx.organizationId,
+            schoolId: ownerSchoolId,
+            sourceType: "FINE_CANCELLATION",
+            sourceId: fine.id,
+            description: `Fine Cancelled/Withdrawn ${fine.invoiceNumber}: ${body.data.reason}`,
+            postedByUserId: ctx.user.id,
+            lines: [
+              { accountCode: "4040", debitCents: remainingUnpaidCents, memo: `Cancel unpaid fine ${fine.invoiceNumber}` },
+              { accountCode: "1100", creditCents: remainingUnpaidCents, memo: fine.invoiceNumber ?? fine.id },
+            ],
+          });
+        }
+
+        return { updated, fine, paidCents, remainingUnpaidCents };
+      });
+
+      await writeAudit({
+        schoolId: ctx.school.id,
+        actorUserId: ctx.user.id,
+        action: "DISCIPLINARY_FINE_CANCELLED",
+        entityType: "StudentFee",
+        entityId: result.updated.id,
+        summary: `Cancelled disciplinary fine ${result.fine.invoiceNumber} (unpaid cancelled: $${(result.remainingUnpaidCents / 100).toFixed(2)}, paid eligible for refund: $${(result.paidCents / 100).toFixed(2)}): ${body.data.reason}`,
+      });
+
+      const { studentUserIds, parentUserIds } = await resolveStudentAndParentUsers(result.fine.enrollment.student.id);
+      const stuName = `${result.fine.enrollment.student.firstName} ${result.fine.enrollment.student.fatherName}`.trim();
+      await Promise.all([
+        emitNotifications({
+          organizationId: ctx.organizationId,
+          schoolId: ctx.school.id,
+          recipientUserIds: parentUserIds,
+          eventType: "FINE_CANCELLED",
+          title: `Disciplinary Fine Cancelled (${result.fine.invoiceNumber ?? ""})`,
+          body: `${stuName}: Fine cancelled — ${body.data.reason}`,
+          actionUrl: `/parent/fees?fineId=${result.fine.id}`,
+          entityType: "StudentFee",
+          entityId: result.fine.id,
+          idempotencyPrefix: `fine-cancelled:${result.fine.id}`,
+          metadata: { fineId: result.fine.id, reason: body.data.reason, refundableCents: result.paidCents },
+        }),
+        emitNotifications({
+          organizationId: ctx.organizationId,
+          schoolId: ctx.school.id,
+          recipientUserIds: studentUserIds,
+          eventType: "FINE_CANCELLED",
+          title: `Disciplinary Fine Cancelled (${result.fine.invoiceNumber ?? ""})`,
+          body: `Fine cancelled — ${body.data.reason}`,
+          actionUrl: `/student/fees?fineId=${result.fine.id}`,
+          entityType: "StudentFee",
+          entityId: result.fine.id,
+          idempotencyPrefix: `fine-cancelled:${result.fine.id}`,
+          metadata: { fineId: result.fine.id, reason: body.data.reason, refundableCents: result.paidCents },
+        }),
+      ]);
+
+      res.json({
+        fine: result.updated,
+        cancelledUnpaidCents: result.remainingUnpaidCents,
+        refundablePaidCents: result.paidCents,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesExtendedRouter.get(
+  "/fees/fine-refunds",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const ctx = await resolveBranchAndScope(req.authUser!.id);
+      const isGlobal = ctx.user.role === "SUPER_ADMIN" || ctx.isCentralAccountant;
+      const items = await prisma.fineRefundRequest.findMany({
+        where: {
+          organizationId: ctx.organizationId,
+          ...(!isGlobal && ctx.school ? { schoolId: ctx.school.id } : {}),
+        },
+        include: {
+          studentFee: {
+            select: {
+              id: true,
+              invoiceNumber: true,
+              title: true,
+              fineCategory: true,
+              status: true,
+              enrollment: {
+                select: {
+                  student: { select: { id: true, permanentId: true, firstName: true, fatherName: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 150,
+      });
+      res.json(items);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesExtendedRouter.post(
+  "/fees/fines/:id/refund-requests",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "ACCOUNTANT"),
+  async (req, res, next) => {
+    try {
+      const ctx = await resolveBranchAndScope(req.authUser!.id);
+      if (ctx.isCentralAccountant || !ctx.school) {
+        throw new HttpError(403, "Branch context is required to request a fine refund.");
+      }
+      const body = z.object({
+        requestedAmountCents: z.number().int().positive(),
+        reason: z.string().trim().min(5).max(500),
+      }).safeParse(req.body);
+      if (!body.success) throw new HttpError(400, "Valid positive refund amount and reason (min 5 chars) are required.");
+
+      const fineId = String(req.params.id);
+      const fine = await prisma.studentFee.findFirst({
+        where: {
+          id: fineId,
+          type: "DISCIPLINARY_FINE",
+          OR: [
+            { collectionOwnerSchoolId: ctx.school.id },
+            { collectionOwnerSchoolId: null, schoolId: ctx.school.id },
+          ],
+        },
+        include: {
+          enrollment: { select: { studentId: true } },
+          fineRefunds: true,
+        },
+      });
+      if (!fine) throw new HttpError(404, "Disciplinary fine not found in your branch.");
+      if (fine.status !== "CANCELLED") {
+        throw new HttpError(400, "Fine must be cancelled/withdrawn before requesting a refund.");
+      }
+
+      const paidCents = fine.paidCents > 0 ? fine.paidCents : fine.paidAmount * 100;
+      const committedRefundCents = fine.fineRefunds
+        .filter((r) => r.status === "REQUESTED" || r.status === "APPROVED" || r.status === "COMPLETED")
+        .reduce((sum, r) => sum + r.requestedAmountCents, 0);
+      const remainingRefundableCents = Math.max(paidCents - committedRefundCents, 0);
+
+      if (body.data.requestedAmountCents > remainingRefundableCents) {
+        throw new HttpError(
+          409,
+          `Requested refund ($${(body.data.requestedAmountCents / 100).toFixed(2)}) exceeds remaining refundable amount ($${(remainingRefundableCents / 100).toFixed(2)}).`,
+        );
+      }
+
+      const created = await prisma.fineRefundRequest.create({
+        data: {
+          organizationId: ctx.organizationId,
+          schoolId: ctx.school.id,
+          studentFeeId: fine.id,
+          studentId: fine.enrollment.studentId,
+          requestedAmountCents: body.data.requestedAmountCents,
+          reason: body.data.reason,
+          status: "REQUESTED",
+          requestedByUserId: ctx.user.id,
+          requestedByRole: ctx.user.role,
+          auditTrail: [
+            {
+              action: "REFUND_REQUESTED",
+              byUserId: ctx.user.id,
+              byRole: ctx.user.role,
+              at: new Date().toISOString(),
+              amountCents: body.data.requestedAmountCents,
+              reason: body.data.reason,
+            },
+          ],
+        },
+      });
+
+      await writeAudit({
+        schoolId: ctx.school.id,
+        actorUserId: ctx.user.id,
+        action: "FINE_REFUND_REQUESTED",
+        entityType: "FineRefundRequest",
+        entityId: created.id,
+        summary: `Requested refund of $${(created.requestedAmountCents / 100).toFixed(2)} for fine ${fine.invoiceNumber}: ${created.reason}`,
+      });
+
+      res.status(201).json(created);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesExtendedRouter.post(
+  "/fees/fine-refunds/:refundId/approve",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const ctx = await resolveBranchAndScope(req.authUser!.id);
+      const isGlobal = ctx.user.role === "SUPER_ADMIN" || ctx.isCentralAccountant;
+      const refundId = String(req.params.refundId);
+
+      const existing = await prisma.fineRefundRequest.findFirst({
+        where: {
+          id: refundId,
+          organizationId: ctx.organizationId,
+          ...(!isGlobal && ctx.school ? { schoolId: ctx.school.id } : {}),
+        },
+      });
+      if (!existing) throw new HttpError(404, "Fine refund request not found.");
+      if (existing.status !== "REQUESTED") {
+        throw new HttpError(400, `Refund request is already ${existing.status}.`);
+      }
+      if (existing.requestedByUserId === ctx.user.id && ctx.user.role !== "SUPER_ADMIN") {
+        throw new HttpError(403, "Separation of duties: you cannot approve your own refund request.");
+      }
+
+      const prevTrail = Array.isArray(existing.auditTrail) ? (existing.auditTrail as any[]) : [];
+      const updated = await prisma.fineRefundRequest.update({
+        where: { id: existing.id },
+        data: {
+          status: "APPROVED",
+          approvedByUserId: ctx.user.id,
+          approvedByRole: ctx.user.role,
+          approvedAt: new Date(),
+          auditTrail: [
+            ...prevTrail,
+            {
+              action: "REFUND_APPROVED",
+              byUserId: ctx.user.id,
+              byRole: ctx.user.role,
+              at: new Date().toISOString(),
+            },
+          ],
+        },
+      });
+
+      await writeAudit({
+        schoolId: existing.schoolId,
+        actorUserId: ctx.user.id,
+        action: "FINE_REFUND_APPROVED",
+        entityType: "FineRefundRequest",
+        entityId: updated.id,
+        summary: `Approved fine refund request ${updated.id} ($${(updated.requestedAmountCents / 100).toFixed(2)})`,
+      });
+
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesExtendedRouter.post(
+  "/fees/fine-refunds/:refundId/reject",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const ctx = await resolveBranchAndScope(req.authUser!.id);
+      const isGlobal = ctx.user.role === "SUPER_ADMIN" || ctx.isCentralAccountant;
+      const body = z.object({ reason: z.string().trim().min(5).max(500) }).safeParse(req.body);
+      if (!body.success) throw new HttpError(400, "Rejection reason (min 5 chars) is required.");
+
+      const existing = await prisma.fineRefundRequest.findFirst({
+        where: {
+          id: String(req.params.refundId),
+          organizationId: ctx.organizationId,
+          ...(!isGlobal && ctx.school ? { schoolId: ctx.school.id } : {}),
+        },
+      });
+      if (!existing) throw new HttpError(404, "Fine refund request not found.");
+      if (existing.status === "COMPLETED" || existing.status === "REJECTED") {
+        throw new HttpError(400, `Refund request is already ${existing.status}.`);
+      }
+
+      const prevTrail = Array.isArray(existing.auditTrail) ? (existing.auditTrail as any[]) : [];
+      const updated = await prisma.fineRefundRequest.update({
+        where: { id: existing.id },
+        data: {
+          status: "REJECTED",
+          rejectedByUserId: ctx.user.id,
+          rejectedAt: new Date(),
+          rejectionReason: body.data.reason,
+          auditTrail: [
+            ...prevTrail,
+            {
+              action: "REFUND_REJECTED",
+              byUserId: ctx.user.id,
+              byRole: ctx.user.role,
+              at: new Date().toISOString(),
+              reason: body.data.reason,
+            },
+          ],
+        },
+      });
+      res.json(updated);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesExtendedRouter.post(
+  "/fees/fine-refunds/:refundId/complete",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const ctx = await resolveBranchAndScope(req.authUser!.id);
+      const isGlobal = ctx.user.role === "SUPER_ADMIN" || ctx.isCentralAccountant;
+      const refundId = String(req.params.refundId);
+
+      const completed = await prisma.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "FineRefundRequest" WHERE "id" = ${refundId} FOR UPDATE
+        `;
+        if (!locked[0]) throw new HttpError(404, "Fine refund request not found.");
+
+        const reqRow = await tx.fineRefundRequest.findFirst({
+          where: {
+            id: refundId,
+            organizationId: ctx.organizationId,
+            ...(!isGlobal && ctx.school ? { schoolId: ctx.school.id } : {}),
+          },
+          include: {
+            studentFee: {
+              include: {
+                enrollment: {
+                  include: { student: { select: { id: true, firstName: true, fatherName: true } } },
+                },
+              },
+            },
+          },
+        });
+        if (!reqRow) throw new HttpError(404, "Fine refund request not found.");
+        if (reqRow.status === "COMPLETED") {
+          throw new HttpError(409, "This refund has already been completed.");
+        }
+        if (reqRow.status !== "APPROVED") {
+          throw new HttpError(400, "Refund request must be APPROVED before it can be completed.");
+        }
+
+        const paidCents = reqRow.studentFee.paidCents > 0 ? reqRow.studentFee.paidCents : reqRow.studentFee.paidAmount * 100;
+        const priorCompleted = await tx.fineRefundRequest.aggregate({
+          where: { studentFeeId: reqRow.studentFeeId, status: "COMPLETED" },
+          _sum: { requestedAmountCents: true },
+        });
+        const alreadyRefunded = priorCompleted._sum.requestedAmountCents ?? 0;
+        if (alreadyRefunded + reqRow.requestedAmountCents > paidCents) {
+          throw new HttpError(409, "Cumulative completed refunds cannot exceed the amount paid on this fine.");
+        }
+
+        const je = await postJournalEntry(tx, {
+          organizationId: reqRow.organizationId,
+          schoolId: reqRow.schoolId,
+          sourceType: "FINE_REFUND",
+          sourceId: reqRow.id,
+          description: `Disciplinary Fine Refund ${reqRow.studentFee.invoiceNumber}: ${reqRow.reason}`,
+          postedByUserId: ctx.user.id,
+          lines: [
+            { accountCode: "4040", debitCents: reqRow.requestedAmountCents, memo: `Refund ${reqRow.studentFee.invoiceNumber}` },
+            { accountCode: "1010", creditCents: reqRow.requestedAmountCents, memo: reqRow.reason },
+          ],
+        });
+
+        const prevTrail = Array.isArray(reqRow.auditTrail) ? (reqRow.auditTrail as any[]) : [];
+        const updated = await tx.fineRefundRequest.update({
+          where: { id: reqRow.id },
+          data: {
+            status: "COMPLETED",
+            completedByUserId: ctx.user.id,
+            completedAt: new Date(),
+            journalEntryId: je.id,
+            auditTrail: [
+              ...prevTrail,
+              {
+                action: "REFUND_COMPLETED",
+                byUserId: ctx.user.id,
+                byRole: ctx.user.role,
+                at: new Date().toISOString(),
+                amountCents: reqRow.requestedAmountCents,
+              },
+            ],
+          },
+        });
+
+        return { updated, reqRow };
+      });
+
+      await writeAudit({
+        schoolId: completed.reqRow.schoolId,
+        actorUserId: ctx.user.id,
+        action: "FINE_REFUND_COMPLETED",
+        entityType: "FineRefundRequest",
+        entityId: completed.updated.id,
+        summary: `Completed fine refund of $${(completed.updated.requestedAmountCents / 100).toFixed(2)} for ${completed.reqRow.studentFee.invoiceNumber}`,
+      });
+
+      const { studentUserIds, parentUserIds } = await resolveStudentAndParentUsers(completed.reqRow.studentId);
+      const amtText = `$${(completed.updated.requestedAmountCents / 100).toFixed(2)}`;
+      const stuName = `${completed.reqRow.studentFee.enrollment.student.firstName} ${completed.reqRow.studentFee.enrollment.student.fatherName}`.trim();
+      await Promise.all([
+        emitNotifications({
+          organizationId: completed.reqRow.organizationId,
+          schoolId: completed.reqRow.schoolId,
+          recipientUserIds: parentUserIds,
+          eventType: "FINE_REFUNDED",
+          title: `Fine Refund Completed (${amtText})`,
+          body: `${stuName}: Refund of ${amtText} completed for ${completed.reqRow.studentFee.invoiceNumber ?? "Fine"} (${completed.reqRow.reason}).`,
+          actionUrl: `/parent/fees?fineId=${completed.reqRow.studentFeeId}`,
+          entityType: "FineRefundRequest",
+          entityId: completed.updated.id,
+          idempotencyPrefix: `fine-refunded:${completed.updated.id}`,
+          metadata: {
+            fineId: completed.reqRow.studentFeeId,
+            refundId: completed.updated.id,
+            amountCents: completed.updated.requestedAmountCents,
+          },
+        }),
+        emitNotifications({
+          organizationId: completed.reqRow.organizationId,
+          schoolId: completed.reqRow.schoolId,
+          recipientUserIds: studentUserIds,
+          eventType: "FINE_REFUNDED",
+          title: `Fine Refund Completed (${amtText})`,
+          body: `Refund of ${amtText} completed for ${completed.reqRow.studentFee.invoiceNumber ?? "Fine"} (${completed.reqRow.reason}).`,
+          actionUrl: `/student/fees?fineId=${completed.reqRow.studentFeeId}`,
+          entityType: "FineRefundRequest",
+          entityId: completed.updated.id,
+          idempotencyPrefix: `fine-refunded:${completed.updated.id}`,
+          metadata: {
+            fineId: completed.reqRow.studentFeeId,
+            refundId: completed.updated.id,
+            amountCents: completed.updated.requestedAmountCents,
+          },
+        }),
+      ]);
+
+      res.json(completed.updated);
+    } catch (error) {
+      next(error);
+    }
+  },
 );
 
 // ---------------------------------------------------------------------------

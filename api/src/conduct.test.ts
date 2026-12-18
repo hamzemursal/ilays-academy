@@ -4,28 +4,93 @@ import { prisma } from "./lib/prisma.js";
 import { ConductCategory, ConductSeverity, ConductStatus, ConductVisibilityLevel } from "@prisma/client";
 
 test("Conduct & Welfare: Role isolation and visibility rules", async (t) => {
-  // Find an active school with students, teachers, and guardians
-  const school = await prisma.school.findFirst({
-    where: { isActive: true },
-    include: {
-      enrollments: {
-        where: { status: "ACTIVE" },
-        include: { student: { include: { guardians: true } } },
-        take: 2,
-      },
+  const stamp = Date.now().toString().slice(-8);
+  const org = await prisma.organization.create({
+    data: { name: `ConductTest Org ${stamp}` },
+  });
+  const school = await prisma.school.create({
+    data: {
+      organizationId: org.id,
+      name: `ConductTest School ${stamp}`,
+      code: `CTS${stamp.slice(-4)}`,
+      type: "PRIMARY_AND_SECONDARY",
+      isActive: true,
     },
   });
-
-  assert.ok(school, "An active school is required for conduct test");
-  assert.ok(school.enrollments.length >= 2, "At least two enrolled students required");
-
-  const enrA = school.enrollments[0];
-  const enrB = school.enrollments[1];
-
-  const adminUser = await prisma.user.findFirst({
-    where: { schoolId: school.id, role: "SCHOOL_ADMIN", status: "ACTIVE" },
+  const adminUser = await prisma.user.create({
+    data: {
+      email: `admin-conduct-${stamp}@test.local`,
+      firstName: "Conduct",
+      lastName: "Admin",
+      role: "SCHOOL_ADMIN",
+      schoolId: school.id,
+      status: "ACTIVE",
+      isDemo: true,
+    },
   });
-  assert.ok(adminUser, "School admin required");
+  const ay = await prisma.academicYear.create({
+    data: {
+      schoolId: school.id,
+      name: `2026/2027-${stamp}`,
+      startDate: new Date("2026-08-01T00:00:00Z"),
+      endDate: new Date("2027-06-30T00:00:00Z"),
+      isCurrent: true,
+    },
+  });
+  const cg = await prisma.classGroup.create({
+    data: { schoolId: school.id, academicYearId: ay.id, level: "CLASS_4" },
+  });
+  const sec = await prisma.section.create({
+    data: { classGroupId: cg.id, name: "A" },
+  });
+  const stA = await prisma.student.create({
+    data: {
+      organizationId: org.id,
+      permanentId: `STU-CA-${stamp}`,
+      firstName: "Student",
+      fatherName: "Alpha",
+      grandfatherName: "Test",
+      gender: "FEMALE",
+      dateOfBirth: new Date("2013-01-01T00:00:00Z"),
+      status: "ACTIVE",
+    },
+  });
+  const stB = await prisma.student.create({
+    data: {
+      organizationId: org.id,
+      permanentId: `STU-CB-${stamp}`,
+      firstName: "Student",
+      fatherName: "Beta",
+      grandfatherName: "Test",
+      gender: "MALE",
+      dateOfBirth: new Date("2013-02-01T00:00:00Z"),
+      status: "ACTIVE",
+    },
+  });
+  const enrA = await prisma.enrollment.create({
+    data: {
+      schoolId: school.id,
+      studentId: stA.id,
+      academicYearId: ay.id,
+      classGroupId: cg.id,
+      sectionId: sec.id,
+      rollNumber: 1,
+      studentNumber: `SN-CA-${stamp}`,
+      status: "ACTIVE",
+    },
+  });
+  const enrB = await prisma.enrollment.create({
+    data: {
+      schoolId: school.id,
+      studentId: stB.id,
+      academicYearId: ay.id,
+      classGroupId: cg.id,
+      sectionId: sec.id,
+      rollNumber: 2,
+      studentNumber: `SN-CB-${stamp}`,
+      status: "ACTIVE",
+    },
+  });
 
   // Create test conduct reports for student A
   const reportA = await prisma.conductReport.create({
@@ -199,12 +264,21 @@ test("Conduct & Welfare: Role isolation and visibility rules", async (t) => {
       await prisma.conductReport.delete({ where: { id: teacherSubmission.id } });
     });
   } finally {
-    // Cleanup test data
+    // Cleanup isolated test data
     await prisma.conductAction.deleteMany({
       where: { reportId: { in: [reportA.id, reportASensitive.id, reportBInternal.id] } },
-    });
+    }).catch(() => {});
     await prisma.conductReport.deleteMany({
-      where: { id: { in: [reportA.id, reportASensitive.id, reportBInternal.id] } },
-    });
+      where: { schoolId: school.id },
+    }).catch(() => {});
+    await prisma.enrollment.deleteMany({ where: { schoolId: school.id } }).catch(() => {});
+    await prisma.section.deleteMany({ where: { id: sec.id } }).catch(() => {});
+    await prisma.classGroup.deleteMany({ where: { id: cg.id } }).catch(() => {});
+    await prisma.academicYear.deleteMany({ where: { id: ay.id } }).catch(() => {});
+    await prisma.student.deleteMany({ where: { id: { in: [stA.id, stB.id] } } }).catch(() => {});
+    await prisma.user.deleteMany({ where: { id: adminUser.id } }).catch(() => {});
+    await prisma.school.deleteMany({ where: { id: school.id } }).catch(() => {});
+    await prisma.organization.deleteMany({ where: { id: org.id } }).catch(() => {});
+    await prisma.$disconnect().catch(() => {});
   }
 });

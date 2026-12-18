@@ -35,6 +35,14 @@ interface StudentFeesResponse {
     status: string;
     isOverdue: boolean;
     createdAt?: string;
+    fineCategory?: string | null;
+    fineCategoryLabel?: string | null;
+    fineReason?: string | null;
+    fineIncidentDate?: string | null;
+    cancelledAt?: string | null;
+    cancelReason?: string | null;
+    refundedAmount?: number;
+    refunds?: Array<{ id: string; amount: number; reason: string; completedAt: string | null }>;
     latestPayment?: { receiptNumber: string; paymentMethod: string; createdAt: string } | null;
   }>;
   payments?: Array<{
@@ -357,8 +365,23 @@ export function StudentFeesPage() {
                     <tr key={inv.id}>
                       <td className="px-4 py-3 font-mono font-bold text-slate-800">{inv.invoiceNumber}</td>
                       <td className="px-4 py-3">
-                        <span className="rounded bg-blue-50 text-blue-700 px-1.5 py-0.5 text-[10px] font-bold mr-1.5">{inv.category}</span>
+                        <span className="rounded bg-blue-50 text-blue-700 px-1.5 py-0.5 text-[10px] font-bold mr-1.5">{inv.categoryLabel || inv.category}</span>
                         <span className="font-semibold text-slate-800">{inv.title}</span>
+                        {inv.fineCategoryLabel && (
+                          <div className="text-[10px] text-[#0F766E] font-bold mt-0.5">
+                            {inv.fineCategoryLabel}{inv.fineIncidentDate ? ` · Incident ${new Date(inv.fineIncidentDate).toLocaleDateString()}` : ""}
+                          </div>
+                        )}
+                        {inv.cancelledAt && (
+                          <div className="text-[10px] text-slate-600 mt-0.5">
+                            Cancelled {new Date(inv.cancelledAt).toLocaleDateString()}{inv.cancelReason ? `: ${inv.cancelReason}` : ""}
+                          </div>
+                        )}
+                        {(inv.refundedAmount ?? 0) > 0 && (
+                          <div className="text-[10px] font-bold text-violet-700 mt-0.5">
+                            Refunded {fmtUsd(inv.refundedAmount!)}{inv.refunds?.[0]?.completedAt ? ` (${new Date(inv.refunds[0].completedAt).toLocaleDateString()})` : ""}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-semibold">{fmtUsd(inv.originalAmount)}</td>
                       <td className="px-4 py-3 font-semibold text-emerald-700">{fmtUsd(inv.amountPaid)}</td>
@@ -366,7 +389,13 @@ export function StudentFeesPage() {
                       <td className="px-4 py-3 text-slate-600">{inv.dueDate ? new Date(inv.dueDate).toLocaleDateString() : "—"}</td>
                       <td className="px-4 py-3">
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          inv.isOverdue ? "bg-rose-100 text-rose-700" : inv.status === "PAID" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                          inv.status === "CANCELLED"
+                            ? "bg-slate-100 text-slate-600"
+                            : inv.isOverdue
+                              ? "bg-rose-100 text-rose-700"
+                              : inv.status === "PAID"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-amber-50 text-amber-700"
                         }`}>
                           {inv.isOverdue ? "OVERDUE" : inv.status}
                         </span>

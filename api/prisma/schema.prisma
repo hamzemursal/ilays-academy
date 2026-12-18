@@ -553,10 +553,41 @@ enum FeeStatus {
   PARTIALLY_PAID
   PAID
   WAIVED
+  CANCELLED
+}
+
+enum DisciplinaryFineCategory {
+  REPEATED_UNIFORM_VIOLATION
+  REPEATED_LATENESS
+  UNEXCUSED_ABSENCE
+  REPEATED_ABSENCE
+  OTHER
+}
+
+enum FineRefundStatus {
+  REQUESTED
+  APPROVED
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+enum ConductDecisionType {
+  ISSUE_FINE
+  WARNING_ONLY
+  DISMISS_REPORT
+}
+
+enum NotificationEventType {
+  FINE_ISSUED
+  FINE_CANCELLED
+  FINE_REFUNDED
+  CONDUCT_REPORT_SHARED
+  GENERAL
 }
 
 model StudentFee {
-  id                      String                 @id @default(cuid())
+  id                      String                   @id @default(cuid())
   organizationId          String?
   schoolId                String
   originSchoolId          String?
@@ -569,28 +600,68 @@ model StudentFee {
   billingMonth            String?
   examFeeEventId          String?
   feeConfigSnapshot       Json?
+  fineCategory            DisciplinaryFineCategory?
+  fineReason              String?
+  fineIncidentDate        DateTime?
+  conductReportId         String?                  @unique
+  cancelledAt             DateTime?
+  cancelledByUserId       String?
+  cancelReason            String?
   amount                  Int
-  discountAmount          Int                    @default(0)
-  paidAmount              Int                    @default(0)
-  amountCents             Int                    @default(0)
-  discountCents           Int                    @default(0)
-  paidCents               Int                    @default(0)
+  discountAmount          Int                      @default(0)
+  paidAmount              Int                      @default(0)
+  amountCents             Int                      @default(0)
+  discountCents           Int                      @default(0)
+  paidCents               Int                      @default(0)
   dueDate                 DateTime?
-  status                  FeeStatus              @default(UNPAID)
-  enrollment              Enrollment             @relation(fields: [enrollmentId], references: [id])
-  examFeeEvent            ExamFeeEvent?          @relation(fields: [examFeeEventId], references: [id], onDelete: SetNull)
+  status                  FeeStatus                @default(UNPAID)
+  enrollment              Enrollment               @relation(fields: [enrollmentId], references: [id])
+  examFeeEvent            ExamFeeEvent?            @relation(fields: [examFeeEventId], references: [id], onDelete: SetNull)
+  conductReport           ConductReport?           @relation(fields: [conductReportId], references: [id], onDelete: SetNull)
   payments                Payment[]
   transferRecords         FeeTransferRecord[]
   approvalRequests        FeeApprovalRequest[]
   emergencyOverrides      EmergencyFeeOverride[]
-  createdAt               DateTime               @default(now())
-  updatedAt               DateTime               @updatedAt
+  fineRefunds             FineRefundRequest[]
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
 
   @@unique([examFeeEventId, enrollmentId])
   @@index([collectionOwnerSchoolId, academicYearId])
   @@index([collectionOwnerSchoolId, academicYearId, status, dueDate])
   @@index([originSchoolId, academicYearId])
   @@index([enrollmentId, academicYearId])
+  @@index([schoolId, type, status])
+}
+
+model FineRefundRequest {
+  id                   String           @id @default(cuid())
+  organizationId       String
+  schoolId             String
+  studentFeeId         String
+  studentId            String
+  requestedAmountCents Int
+  reason               String
+  status               FineRefundStatus @default(REQUESTED)
+  requestedByUserId    String
+  requestedByRole      String
+  approvedByUserId     String?
+  approvedByRole       String?
+  approvedAt           DateTime?
+  completedByUserId    String?
+  completedAt          DateTime?
+  rejectedByUserId     String?
+  rejectedAt           DateTime?
+  rejectionReason      String?
+  journalEntryId       String?
+  auditTrail           Json             @default("[]")
+  studentFee           StudentFee       @relation(fields: [studentFeeId], references: [id], onDelete: Cascade)
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  @@index([organizationId, status])
+  @@index([schoolId, status])
+  @@index([studentFeeId, status])
 }
 
 model ClassFeeStructure {
@@ -1020,6 +1091,9 @@ model User {
   alternativeRecoveryTargets SuperAdminAlternativeRecoveryRequest[] @relation("AltRecoveryTarget")
   alternativeRecoveryRequests SuperAdminAlternativeRecoveryRequest[] @relation("AltRecoveryRequester")
   alternativeRecoveryApprovals SuperAdminAlternativeRecoveryRequest[] @relation("AltRecoveryApprover")
+  notifications              Notification[]
+  notificationPreference     NotificationPreference?
+  pushSubscriptions          PushSubscription[]
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 }
@@ -1264,6 +1338,10 @@ model ConductReport {
   isParentVisible       Boolean                @default(false)
   isStudentVisible      Boolean                @default(false)
   isSensitive           Boolean                @default(false)
+  adminDecision         ConductDecisionType?
+  decisionReason        String?
+  decidedByUserId       String?
+  decidedAt             DateTime?
 
   school                School                 @relation(fields: [schoolId], references: [id])
   student               Student                @relation(fields: [studentId], references: [id])
@@ -1273,6 +1351,7 @@ model ConductReport {
   assignedUser          User?                  @relation("ConductReportAssignee", fields: [assignedToUserId], references: [id])
   actions               ConductAction[]
   attachments           ConductAttachment[]
+  fine                  StudentFee?
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
 
@@ -1316,6 +1395,53 @@ model ConductAttachment {
   report           ConductReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
 
   @@index([reportId])
+}
+
+model Notification {
+  id              String                @id @default(cuid())
+  organizationId  String?
+  schoolId        String?
+  recipientUserId String
+  eventType       NotificationEventType @default(GENERAL)
+  title           String
+  body            String
+  actionUrl       String?
+  entityType      String?
+  entityId        String?
+  idempotencyKey  String?               @unique
+  metadata        Json?
+  readAt          DateTime?
+  createdAt       DateTime              @default(now())
+
+  recipientUser   User                  @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+
+  @@index([recipientUserId, readAt, createdAt])
+  @@index([recipientUserId, createdAt])
+}
+
+model NotificationPreference {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  inAppEnabled       Boolean  @default(true)
+  browserPushEnabled Boolean  @default(false)
+  soundEnabled       Boolean  @default(false)
+  updatedAt          DateTime @updatedAt
+
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 // ==========================================

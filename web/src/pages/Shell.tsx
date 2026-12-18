@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { NotificationBell } from "../components/NotificationBell";
 import {
   Activity,
   ArrowLeft,
@@ -897,20 +898,9 @@ export function Shell({
                 <div className="flex-1" />
               )}
 
-              {/* Right actions: Notification badge and Profile dropdown */}
+              {/* Right actions: Notification bell & drawer and Profile dropdown */}
               <div className="flex items-center gap-2 shrink-0">
-                {announcementTo[user.role] ? (
-                  <Link
-                    to={announcementTo[user.role]}
-                    className="relative grid h-9 w-9 place-items-center rounded-xl border border-blue-200/80 bg-white text-blue-600 shadow-xs hover:border-blue-300 hover:bg-blue-50/50 transition-colors"
-                    title="Notifications & Announcements"
-                  >
-                    <Bell className="h-4 w-4" />
-                    <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white shadow-xs">
-                      12
-                    </span>
-                  </Link>
-                ) : null}
+                <NotificationBell announcementsPath={announcementTo[user.role]} />
 
                 {/* Profile Avatar & Name Block (Right Side) */}
                 <div className="relative" ref={dropdownRef}>

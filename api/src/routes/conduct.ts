@@ -1,12 +1,14 @@
 import { createReadStream } from "node:fs";
 import { access } from "node:fs/promises";
-import { Prisma, ConductCategory, ConductSeverity, ConductStatus, ConductVisibilityLevel } from "@prisma/client";
+import { Prisma, ConductCategory, ConductSeverity, ConductStatus, ConductVisibilityLevel, DisciplinaryFineCategory } from "@prisma/client";
 import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { writeAudit } from "../lib/audit.js";
+import { fineCategoryLabel, issueDisciplinaryFine } from "../lib/disciplinaryFines.js";
 import { absoluteStoragePath, detectFile, storeConductAttachmentFile } from "../lib/files.js";
 import { levelLabel } from "../lib/levels.js";
+import { emitNotifications, resolveStudentAndParentUsers } from "../lib/notifications.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
@@ -894,6 +896,11 @@ conductRouter.get("/school/conduct/reports/:id", requireAuth, requireRole("SCHOO
         attachments: {
           orderBy: { createdAt: "asc" },
         },
+        fine: {
+          include: {
+            fineRefunds: { orderBy: { createdAt: "desc" } },
+          },
+        },
       },
     });
 
@@ -928,6 +935,26 @@ conductRouter.get("/school/conduct/reports/:id", requireAuth, requireRole("SCHOO
         isParentVisible: report.isParentVisible,
         isStudentVisible: report.isStudentVisible,
         isSensitive: report.isSensitive,
+        adminDecision: report.adminDecision,
+        decisionReason: report.decisionReason,
+        decidedAt: report.decidedAt ? report.decidedAt.toISOString() : null,
+        fine: report.fine
+          ? {
+              id: report.fine.id,
+              invoiceNumber: report.fine.invoiceNumber,
+              fineCategory: report.fine.fineCategory,
+              fineCategoryLabel: fineCategoryLabel(report.fine.fineCategory),
+              fineReason: report.fine.fineReason,
+              amountCents: report.fine.amountCents > 0 ? report.fine.amountCents : report.fine.amount * 100,
+              paidCents: report.fine.paidCents > 0 ? report.fine.paidCents : report.fine.paidAmount * 100,
+              status: report.fine.status,
+              cancelledAt: report.fine.cancelledAt,
+              cancelReason: report.fine.cancelReason,
+              refundedCents: report.fine.fineRefunds
+                .filter((r) => r.status === "COMPLETED")
+                .reduce((s, r) => s + r.requestedAmountCents, 0),
+            }
+          : null,
         resolutionNotes: report.resolutionNotes,
         resolvedAt: report.resolvedAt?.toISOString() ?? null,
         student: {
@@ -1122,7 +1149,151 @@ conductRouter.post("/school/conduct/reports/:id/visibility", requireAuth, requir
       summary: `Updated visibility for ${report.reportNumber}: Parent=${isParentVisible}, Student=${isStudentVisible}.`,
     });
 
+    // Notify ONLY the recipients newly granted visibility (and never for sensitive/safeguarding reports)
+    if (!report.isSensitive && (isParentVisible || isStudentVisible)) {
+      const { studentUserIds, parentUserIds } = await resolveStudentAndParentUsers(report.studentId);
+      const tasks: Array<Promise<unknown>> = [];
+      if (isParentVisible && !report.isParentVisible && parentUserIds.length > 0) {
+        tasks.push(
+          emitNotifications({
+            organizationId: admin.school.organizationId,
+            schoolId: admin.school.id,
+            recipientUserIds: parentUserIds,
+            eventType: "CONDUCT_REPORT_SHARED",
+            title: `Conduct Report Shared (${report.reportNumber})`,
+            body: `${report.title}`,
+            actionUrl: `/parent/children/${report.studentId}?tab=conduct&reportId=${report.id}`,
+            entityType: "ConductReport",
+            entityId: report.id,
+            idempotencyPrefix: `conduct-shared-parent:${report.id}`,
+            metadata: { reportId: report.id, reportNumber: report.reportNumber, studentId: report.studentId },
+          }),
+        );
+      }
+      if (isStudentVisible && !report.isStudentVisible && studentUserIds.length > 0) {
+        tasks.push(
+          emitNotifications({
+            organizationId: admin.school.organizationId,
+            schoolId: admin.school.id,
+            recipientUserIds: studentUserIds,
+            eventType: "CONDUCT_REPORT_SHARED",
+            title: `Conduct Report Shared (${report.reportNumber})`,
+            body: `${report.title}`,
+            actionUrl: `/student/conduct?reportId=${report.id}`,
+            entityType: "ConductReport",
+            entityId: report.id,
+            idempotencyPrefix: `conduct-shared-student:${report.id}`,
+            metadata: { reportId: report.id, reportNumber: report.reportNumber },
+          }),
+        );
+      }
+      if (tasks.length > 0) {
+        await Promise.all(tasks);
+      }
+    }
+
     res.json({ message: "Visibility settings updated." });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// School Admin Conduct Review Decision: ISSUE_FINE | WARNING_ONLY | DISMISS_REPORT
+conductRouter.post("/school/conduct/reports/:id/decision", requireAuth, requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+  try {
+    const admin = await prisma.user.findUnique({
+      where: { id: req.authUser!.id },
+      include: { school: true },
+    });
+    if (!admin?.school?.isActive) throw new HttpError(403, "School is not active.");
+
+    const parsed = z.object({
+      decision: z.enum(["ISSUE_FINE", "WARNING_ONLY", "DISMISS_REPORT"]),
+      reason: z.string().trim().min(5).max(1000),
+      fineCategory: z.nativeEnum(DisciplinaryFineCategory).optional(),
+      amountCents: z.number().int().positive().optional(),
+      dueDate: z.string().optional().nullable(),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      throw new HttpError(400, "Valid decision and reason (min 5 characters) are required.");
+    }
+
+    const report = await prisma.conductReport.findFirst({
+      where: { id: String(req.params.id), schoolId: admin.school.id },
+      include: { fine: { select: { id: true, invoiceNumber: true } } },
+    });
+    if (!report) throw new HttpError(404, "Conduct report not found.");
+
+    if (parsed.data.decision === "ISSUE_FINE") {
+      if (report.fine) {
+        throw new HttpError(409, `A disciplinary fine (${report.fine.invoiceNumber ?? report.fine.id}) has already been issued for this report.`);
+      }
+      if (!parsed.data.fineCategory || !parsed.data.amountCents) {
+        throw new HttpError(400, "Fine category and positive fine amount are required to issue a fine.");
+      }
+
+      const fine = await issueDisciplinaryFine({
+        organizationId: admin.school.organizationId,
+        schoolId: admin.school.id,
+        schoolCode: admin.school.code,
+        actorUserId: req.authUser!.id,
+        enrollmentId: report.enrollmentId,
+        fineCategory: parsed.data.fineCategory,
+        title: report.title,
+        reason: parsed.data.reason,
+        amountCents: parsed.data.amountCents,
+        incidentDate: report.incidentDate,
+        dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate) : null,
+        conductReportId: report.id,
+        decisionReason: parsed.data.reason,
+      });
+
+      res.status(201).json({
+        decision: "ISSUE_FINE",
+        fine,
+      });
+      return;
+    }
+
+    const nextStatus = parsed.data.decision === "WARNING_ONLY" ? ConductStatus.RESOLVED : ConductStatus.CLOSED;
+    await prisma.$transaction(async (tx) => {
+      await tx.conductReport.update({
+        where: { id: report.id },
+        data: {
+          adminDecision: parsed.data.decision,
+          decisionReason: parsed.data.reason,
+          decidedByUserId: req.authUser!.id,
+          decidedAt: new Date(),
+          status: nextStatus,
+          resolvedAt: new Date(),
+        },
+      });
+      await tx.conductAction.create({
+        data: {
+          reportId: report.id,
+          actorUserId: req.authUser!.id,
+          actionType: parsed.data.decision,
+          previousStatus: report.status,
+          newStatus: nextStatus,
+          comment: parsed.data.reason,
+          isInternalOnly: true,
+        },
+      });
+    });
+
+    await writeAudit({
+      schoolId: admin.school.id,
+      actorUserId: req.authUser!.id,
+      action: `CONDUCT_DECISION_${parsed.data.decision}`,
+      entityType: "ConductReport",
+      entityId: report.id,
+      summary: `${parsed.data.decision} recorded for ${report.reportNumber}: ${parsed.data.reason}`,
+    });
+
+    res.json({
+      decision: parsed.data.decision,
+      status: nextStatus,
+    });
   } catch (error) {
     next(error);
   }

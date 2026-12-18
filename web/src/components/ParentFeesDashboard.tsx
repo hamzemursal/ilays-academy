@@ -78,6 +78,14 @@ interface ParentFeesDashboardPayload {
     year: string;
     academicYearId: string;
     school: string;
+    fineCategory?: string | null;
+    fineCategoryLabel?: string | null;
+    fineReason?: string | null;
+    fineIncidentDate?: string | null;
+    cancelledAt?: string | null;
+    cancelReason?: string | null;
+    refundedAmount?: number;
+    refunds?: Array<{ id: string; amount: number; reason: string; completedAt: string | null }>;
     createdAt: string;
     payments: Array<{
       id: string;
@@ -622,11 +630,27 @@ export function ParentFeesDashboard() {
                           return (
                             <div key={inv.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
                               <div>
-                                <p className="font-bold text-slate-900">{inv.title}</p>
+                                <p className="font-bold text-slate-900">
+                                  {inv.fineCategoryLabel ? `${inv.fineCategoryLabel} — ` : ""}
+                                  {inv.title}
+                                </p>
                                 <p className="text-[11px] text-slate-500">
                                   {inv.invoiceNumber} · {inv.year}
+                                  {inv.fineIncidentDate ? ` · Incident ${new Date(inv.fineIncidentDate).toLocaleDateString()}` : ""}
+                                  {inv.dueDate ? ` · Due ${new Date(inv.dueDate).toLocaleDateString()}` : ""}
                                   {latestPmt ? ` · Paid ${new Date(latestPmt.createdAt).toLocaleDateString()} via ${latestPmt.paymentMethod} (#${latestPmt.receiptNumber})` : ""}
                                 </p>
+                                {inv.cancelledAt && (
+                                  <p className="text-[11px] font-semibold text-slate-600 mt-0.5">
+                                    Withdrawn / Cancelled ({new Date(inv.cancelledAt).toLocaleDateString()}){inv.cancelReason ? `: ${inv.cancelReason}` : ""}
+                                  </p>
+                                )}
+                                {(inv.refundedAmount ?? 0) > 0 && (
+                                  <p className="text-[11px] font-bold text-violet-700 mt-0.5">
+                                    Refunded: {fmtUsd(inv.refundedAmount!)}
+                                    {inv.refunds?.[0]?.completedAt ? ` on ${new Date(inv.refunds[0].completedAt).toLocaleDateString()}` : ""}
+                                  </p>
+                                )}
                               </div>
                               <div className="flex flex-wrap items-center gap-4 text-right">
                                 <div>

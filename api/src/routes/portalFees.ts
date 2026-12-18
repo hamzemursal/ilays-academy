@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { fineCategoryLabel } from "../lib/disciplinaryFines.js";
 import { prisma } from "../lib/prisma.js";
 import { formatFeeCategoryLabel } from "../lib/feeCategories.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
@@ -7,12 +8,12 @@ import { HttpError } from "../middleware/error.js";
 export const portalFeesRouter = Router();
 
 function netFeeAmount(fee: { amount: number; discountAmount: number; status: string }) {
-  if (fee.status === "WAIVED") return 0;
+  if (fee.status === "WAIVED" || fee.status === "CANCELLED") return 0;
   return Math.max(fee.amount - (fee.discountAmount ?? 0), 0);
 }
 
 function isFeeOverdue(fee: { dueDate: Date | null; status: string; amount: number; discountAmount: number; paidAmount: number }, now = new Date()) {
-  if (fee.status === "PAID" || fee.status === "WAIVED") return false;
+  if (fee.status === "PAID" || fee.status === "WAIVED" || fee.status === "CANCELLED") return false;
   const remaining = Math.max(netFeeAmount(fee) - fee.paidAmount, 0);
   if (remaining <= 0) return false;
   return Boolean(fee.dueDate && fee.dueDate.getTime() < now.getTime());
@@ -122,6 +123,10 @@ portalFeesRouter.get("/parent/fees/dashboard", requireAuth, requireRole("PARENT"
           include: { allocations: { where: { isVoided: false } } },
           orderBy: { createdAt: "desc" },
         },
+        fineRefunds: {
+          where: { status: "COMPLETED" },
+          orderBy: { completedAt: "desc" },
+        },
       },
       orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
     });
@@ -150,8 +155,9 @@ portalFeesRouter.get("/parent/fees/dashboard", requireAuth, requireRole("PARENT"
       let overdueCount = 0;
       for (const f of stFees) {
         const net = netFeeAmount(f);
+        const refunded = Number((((f as any).fineRefunds ?? []).reduce((s: number, r: any) => s + r.requestedAmountCents, 0) / 100).toFixed(2));
         expected += net;
-        paid += f.paidAmount;
+        paid += Math.max(f.paidAmount - refunded, 0);
         if (isFeeOverdue(f, now)) overdueCount += 1;
       }
       return {
@@ -260,11 +266,13 @@ portalFeesRouter.get("/parent/fees/dashboard", requireAuth, requireRole("PARENT"
 
     const invoices = scopedFees.map((fee) => {
       const net = netFeeAmount(fee);
-      const balance = Math.max(net - fee.paidAmount, 0);
+      const refundedAmt = Number((((fee as any).fineRefunds ?? []).reduce((s: number, r: any) => s + r.requestedAmountCents, 0) / 100).toFixed(2));
+      const netPaid = Math.max(fee.paidAmount - refundedAmt, 0);
+      const balance = fee.status === "WAIVED" || fee.status === "CANCELLED" ? 0 : Math.max(net - fee.paidAmount, 0);
       const overdue = isFeeOverdue(fee, now);
 
       totalExpected += net;
-      totalPaid += fee.paidAmount;
+      totalPaid += netPaid;
       outstandingBalance += balance;
       totalDiscounts += fee.discountAmount ?? 0;
       if (fee.status === "WAIVED") totalWaivers += fee.amount;
@@ -327,6 +335,21 @@ portalFeesRouter.get("/parent/fees/dashboard", requireAuth, requireRole("PARENT"
         academicYearId: fee.academicYearId,
         school: fee.enrollment.school.name,
         createdAt: fee.createdAt,
+        fineCategory: fee.fineCategory,
+        fineCategoryLabel: fee.type === "DISCIPLINARY_FINE" ? fineCategoryLabel(fee.fineCategory) : null,
+        fineReason: fee.fineReason,
+        fineIncidentDate: fee.fineIncidentDate,
+        cancelledAt: fee.cancelledAt,
+        cancelReason: fee.cancelReason,
+        refundedAmount: Number(
+          ((fee.fineRefunds ?? []).reduce((s, r) => s + r.requestedAmountCents, 0) / 100).toFixed(2),
+        ),
+        refunds: (fee.fineRefunds ?? []).map((r) => ({
+          id: r.id,
+          amount: Number((r.requestedAmountCents / 100).toFixed(2)),
+          reason: r.reason,
+          completedAt: r.completedAt,
+        })),
         payments: fee.payments.map((p) => {
           const activeAllocations = (p.allocations ?? []).filter((a) => !a.isVoided);
           const mappedAllocations = activeAllocations.map((a) => ({
@@ -416,7 +439,7 @@ portalFeesRouter.get("/parent/fees/dashboard", requireAuth, requireRole("PARENT"
     }));
 
     const overduePayments = invoices.filter((i) => i.isOverdue);
-    const upcomingPayments = invoices.filter((i) => !i.isOverdue && i.balance > 0 && i.rawStatus !== "WAIVED");
+    const upcomingPayments = invoices.filter((i) => !i.isOverdue && i.balance > 0 && i.rawStatus !== "WAIVED" && i.rawStatus !== "CANCELLED");
 
     res.json({
       children: linkedStudents.map((st) => {
@@ -569,6 +592,10 @@ portalFeesRouter.get("/student/fees", requireAuth, requireRole("STUDENT"), async
                   include: { allocations: { where: { isVoided: false } } },
                   orderBy: { createdAt: "desc" },
                 },
+                fineRefunds: {
+                  where: { status: "COMPLETED" },
+                  orderBy: { completedAt: "desc" },
+                },
               },
               orderBy: { createdAt: "desc" },
             },
@@ -612,23 +639,26 @@ portalFeesRouter.get("/student/fees", requireAuth, requireRole("STUDENT"), async
 
     let totalFees = 0;
     let totalPaid = 0;
+    let remainingBalance = 0;
     let overdueBalance = 0;
     const categoryTotalsMap = new Map<string, { category: string; amount: number; paid: number; remaining: number }>();
 
     for (const fee of relevantFees) {
       const net = netFeeAmount(fee);
-      const rem = Math.max(net - fee.paidAmount, 0);
+      const refundedAmt = Number((((fee as any).fineRefunds ?? []).reduce((s: number, r: any) => s + r.requestedAmountCents, 0) / 100).toFixed(2));
+      const netPaid = Math.max(fee.paidAmount - refundedAmt, 0);
+      const rem = fee.status === "WAIVED" || fee.status === "CANCELLED" ? 0 : Math.max(net - fee.paidAmount, 0);
       totalFees += net;
-      totalPaid += fee.paidAmount;
+      totalPaid += netPaid;
+      remainingBalance += rem;
       if (isFeeOverdue(fee)) overdueBalance += rem;
 
       const cur = categoryTotalsMap.get(fee.type) ?? { category: fee.type, amount: 0, paid: 0, remaining: 0 };
       cur.amount += net;
-      cur.paid += fee.paidAmount;
+      cur.paid += netPaid;
       cur.remaining += rem;
       categoryTotalsMap.set(fee.type, cur);
     }
-    const remainingBalance = Math.max(totalFees - totalPaid, 0);
 
     let paymentStatus: "PAID" | "PARTIAL" | "UNPAID" | "NO_FEES" = "NO_FEES";
     if (relevantFees.length > 0) {
@@ -652,11 +682,26 @@ portalFeesRouter.get("/student/fees", requireAuth, requireRole("STUDENT"), async
       originalAmount: f.amount,
       discountAmount: f.discountAmount,
       amountPaid: f.paidAmount,
-      remainingBalance: f.status === "WAIVED" ? 0 : Math.max(netFeeAmount(f) - f.paidAmount, 0),
+      remainingBalance: f.status === "WAIVED" || f.status === "CANCELLED" ? 0 : Math.max(netFeeAmount(f) - f.paidAmount, 0),
       dueDate: f.dueDate,
       status: f.status,
       isOverdue: isFeeOverdue(f),
       createdAt: f.createdAt,
+      fineCategory: f.fineCategory,
+      fineCategoryLabel: f.type === "DISCIPLINARY_FINE" ? fineCategoryLabel(f.fineCategory) : null,
+      fineReason: f.fineReason,
+      fineIncidentDate: f.fineIncidentDate,
+      cancelledAt: f.cancelledAt,
+      cancelReason: f.cancelReason,
+      refundedAmount: Number(
+        ((f.fineRefunds ?? []).reduce((s, r) => s + r.requestedAmountCents, 0) / 100).toFixed(2),
+      ),
+      refunds: (f.fineRefunds ?? []).map((r) => ({
+        id: r.id,
+        amount: Number((r.requestedAmountCents / 100).toFixed(2)),
+        reason: r.reason,
+        completedAt: r.completedAt,
+      })),
       latestPayment: f.payments[0]
         ? {
             receiptNumber: f.payments[0].receiptNumber,
