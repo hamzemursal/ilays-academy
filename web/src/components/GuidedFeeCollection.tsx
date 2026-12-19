@@ -320,6 +320,10 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
     try {
       const data = await api<HierarchyResponse>("/api/v1/fees/collection/hierarchy");
       setHierarchy(data);
+      if (!selectedYearId && data.academicYears.length > 0) {
+        const defaultYear = data.academicYears.find((y) => y.isCurrent) ?? data.academicYears[0];
+        setSelectedYearId(defaultYear.id);
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Could not load fee collection hierarchy.");
     } finally {
@@ -739,18 +743,54 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
             const isCurrent = currentStep === step.num;
             const isCompleted = currentStep > step.num;
             const canClick = isCompleted || isCurrent;
+            if (step.num === 1) {
+              return (
+                <li key={step.num}>
+                  <div
+                    className={`w-full rounded-xl px-3 py-2 border transition flex items-center gap-2.5 ${
+                      selectedYearId
+                        ? "border-blue-200 bg-blue-50/50 text-blue-900"
+                        : "border-[#0F766E] bg-teal-50/70 text-[#0F766E]"
+                    }`}
+                  >
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-black bg-blue-600 text-white">
+                      1
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">
+                        {step.label}
+                      </div>
+                      <select
+                        aria-label="Select Academic Year"
+                        value={selectedYearId ?? ""}
+                        onChange={(e) => {
+                          if (e.target.value) handleSelectYear(e.target.value);
+                        }}
+                        disabled={loadingHierarchy || !hierarchy?.academicYears.length}
+                        className="w-full bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer truncate pr-1"
+                      >
+                        {!hierarchy?.academicYears.length ? (
+                          <option value="">{loadingHierarchy ? "Loading..." : "No Years"}</option>
+                        ) : (
+                          hierarchy.academicYears.map((y) => (
+                            <option key={y.id} value={y.id}>
+                              {y.name}{y.isCurrent ? " (Current)" : ""}
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    </div>
+                  </div>
+                </li>
+              );
+            }
             return (
               <li key={step.num}>
                 <button
                   type="button"
                   disabled={!canClick}
                   onClick={() => {
-                    if (step.num === 1) {
-                      setSelectedYearId(null);
-                      setSelectedClassId(null);
-                      setSelectedSectionId(null);
-                      setSelectedStudentId(null);
-                    } else if (step.num === 2 && selectedYearId) {
+                    if (step.num === 2 && selectedYearId) {
                       setSelectedClassId(null);
                       setSelectedSectionId(null);
                       setSelectedStudentId(null);
