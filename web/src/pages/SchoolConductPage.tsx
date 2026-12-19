@@ -216,6 +216,8 @@ export function SchoolConductPage() {
   const [reports, setReports] = useState<ReportSummary[]>([]);
   const [stats, setStats] = useState<ReportStats>({ total: 0, submitted: 0, underReview: 0, actionRequired: 0, resolved: 0, closed: 0 });
   const [loading, setLoading] = useState(true);
+  const [bannerSuccess, setBannerSuccess] = useState("");
+  const [bannerError, setBannerError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [severityFilter, setSeverityFilter] = useState("ALL");
@@ -241,7 +243,15 @@ export function SchoolConductPage() {
   const [decisionFineDueDate, setDecisionFineDueDate] = useState("");
   const [decisionReason, setDecisionReason] = useState("");
 
-  // Admin Direct Report Creation
+  // Admin Direct Report Creation + Local Draft Support
+  const CONDUCT_DRAFT_KEY = "emp_school_conduct_draft_v1";
+  const [hasSavedDraft, setHasSavedDraft] = useState<boolean>(() => {
+    try {
+      return Boolean(localStorage.getItem("emp_school_conduct_draft_v1"));
+    } catch {
+      return false;
+    }
+  });
   const [showAdminCreateModal, setShowAdminCreateModal] = useState(false);
   const [eligibleStudents, setEligibleStudents] = useState<EligibleStudent[]>([]);
   const [eligibleSections, setEligibleSections] = useState<EligibleSection[]>([]);
@@ -342,6 +352,64 @@ export function SchoolConductPage() {
 
   const selectedStudentObj = eligibleStudents.find((s) => s.enrollmentId === selectedEnrollmentId);
 
+  function saveConductDraft() {
+    try {
+      localStorage.setItem(
+        CONDUCT_DRAFT_KEY,
+        JSON.stringify({
+          adminYearId,
+          adminClassLabel,
+          adminSectionId,
+          selectedEnrollmentId,
+          adminIsPositive,
+          adminCategory,
+          adminSeverity,
+          adminTitle,
+          adminDescription,
+          adminAudience,
+          savedAt: new Date().toISOString(),
+        }),
+      );
+      setHasSavedDraft(true);
+      setShowAdminCreateModal(false);
+      setBannerError("");
+      setBannerSuccess("Conduct report draft saved. Click 'Resume Draft' anytime to continue.");
+    } catch {
+      setBannerError("Could not save draft in browser storage.");
+    }
+  }
+
+  function resumeConductDraft() {
+    try {
+      const raw = localStorage.getItem(CONDUCT_DRAFT_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      void openAdminCreateModal().then(() => {
+        if (d.adminYearId) setAdminYearId(d.adminYearId);
+        if (d.adminClassLabel) setAdminClassLabel(d.adminClassLabel);
+        if (d.adminSectionId) setAdminSectionId(d.adminSectionId);
+        if (d.selectedEnrollmentId) setSelectedEnrollmentId(d.selectedEnrollmentId);
+        if (typeof d.adminIsPositive === "boolean") setAdminIsPositive(d.adminIsPositive);
+        if (d.adminCategory) setAdminCategory(d.adminCategory);
+        if (d.adminSeverity) setAdminSeverity(d.adminSeverity);
+        if (d.adminTitle) setAdminTitle(d.adminTitle);
+        if (d.adminDescription) setAdminDescription(d.adminDescription);
+        if (d.adminAudience) setAdminAudience(d.adminAudience);
+      });
+    } catch {
+      setBannerError("Saved draft could not be loaded.");
+    }
+  }
+
+  function discardConductDraft() {
+    try {
+      localStorage.removeItem(CONDUCT_DRAFT_KEY);
+      setHasSavedDraft(false);
+    } catch {
+      // ignore
+    }
+  }
+
   async function handleAdminCreateSubmit() {
     if (!selectedEnrollmentId) {
       alert("Please select a student.");
@@ -381,10 +449,12 @@ export function SchoolConductPage() {
 
       setShowAdminCreateModal(false);
       resetAdminForm();
+      discardConductDraft();
       await loadData();
-      alert("Conduct report created and sharing options applied successfully.");
+      setBannerError("");
+      setBannerSuccess("Conduct report created and sharing options applied successfully.");
     } catch (err: any) {
-      alert(err?.message || "Failed to create report.");
+      setBannerError(err?.message || "Failed to create report.");
     } finally {
       setAdminSubmitting(false);
     }
@@ -429,9 +499,10 @@ export function SchoolConductPage() {
       });
       await openReportDetail(detail.id);
       await loadData();
-      alert("Report accepted and approved successfully. You can now update sharing preferences.");
+      setBannerError("");
+      setBannerSuccess("Report accepted and approved successfully. You can now update sharing preferences.");
     } catch (err: any) {
-      alert(err?.message || "Failed to approve report.");
+      setBannerError(err?.message || "Failed to approve report.");
     } finally {
       setActionLoading(false);
     }
@@ -521,19 +592,28 @@ export function SchoolConductPage() {
           reason: decisionReason.trim(),
           ...(decisionMode === "ISSUE_FINE"
             ? {
-                fineCategory: decisionFineCategory,
-                amountCents: Math.round(Number(decisionFineAmountUsd) * 100),
-                dueDate: decisionFineDueDate || null,
-              }
+              fineCategory: decisionFineCategory,
+              amountCents: Math.round(Number(decisionFineAmountUsd) * 100),
+              dueDate: decisionFineDueDate || null,
+            }
             : {}),
         }),
       });
       setDecisionReason("");
       setDecisionFineDueDate("");
-      await openReportDetail(detail.id);
+      setSelectedReportId(null);
+      setDetail(null);
       await loadData();
+      setBannerError("");
+      setBannerSuccess(
+        decisionMode === "ISSUE_FINE"
+          ? "Disciplinary fine issued and conduct report resolved."
+          : decisionMode === "WARNING_ONLY"
+            ? "Warning recorded and conduct report resolved."
+            : "Conduct report dismissed and closed.",
+      );
     } catch (err: any) {
-      alert(err?.message || "Could not record decision.");
+      setBannerError(err?.message || "Could not record decision.");
     } finally {
       setActionLoading(false);
     }
@@ -567,6 +647,16 @@ export function SchoolConductPage() {
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
               <span>Refresh</span>
             </button>
+            {hasSavedDraft && (
+              <button
+                type="button"
+                onClick={resumeConductDraft}
+                className="inline-flex items-center gap-2 rounded-2xl bg-amber-400 hover:bg-amber-300 px-4 py-2.5 text-sm font-bold text-slate-900 shadow-sm transition cursor-pointer"
+              >
+                <FileText className="h-4 w-4" />
+                <span>Resume Draft</span>
+              </button>
+            )}
             <button
               onClick={openAdminCreateModal}
               className="inline-flex items-center gap-2.5 rounded-2xl bg-white hover:bg-blue-50 px-5 py-3 text-sm font-bold text-blue-700 shadow-sm transition transform hover:-translate-y-0.5 cursor-pointer"
@@ -602,6 +692,32 @@ export function SchoolConductPage() {
         </div>
       </div>
 
+      {bannerSuccess && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 shadow-2xs">
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+            <span>{bannerSuccess}</span>
+          </div>
+          <button type="button" onClick={() => setBannerSuccess("")} className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {bannerError && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 shadow-2xs">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0" />
+            <span>{bannerError}</span>
+          </div>
+          <button type="button" onClick={() => setBannerError("")} className="text-xs font-bold text-rose-700 hover:underline cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {!(selectedReportId && detail) && (
+        <>
       {/* Filter and Search Bar */}
       <div className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -656,11 +772,10 @@ export function SchoolConductPage() {
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition shrink-0 ${
-                statusFilter === st
-                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition shrink-0 ${statusFilter === st
+                ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
             >
               {st === "ALL" ? "All" : statusStyles[st]?.label || st}
             </button>
@@ -776,6 +891,8 @@ export function SchoolConductPage() {
             </table>
           </div>
         </div>
+      )}
+        </>
       )}
 
       {/* ADMIN DIRECT REPORT CREATION MODAL */}
@@ -902,11 +1019,10 @@ export function SchoolConductPage() {
                     setAdminIsPositive(false);
                     setAdminCategory("CLASSROOM_DISRUPTION");
                   }}
-                  className={`flex flex-col items-center justify-center rounded-2xl border-2 p-4 text-center transition ${
-                    !adminIsPositive
-                      ? "border-rose-500 bg-rose-50/60 text-rose-950 shadow-sm"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                  }`}
+                  className={`flex flex-col items-center justify-center rounded-2xl border-2 p-4 text-center transition ${!adminIsPositive
+                    ? "border-rose-500 bg-rose-50/60 text-rose-950 shadow-sm"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                    }`}
                 >
                   <AlertTriangle className={`h-6 w-6 ${!adminIsPositive ? "text-rose-600" : "text-slate-400"}`} />
                   <span className="mt-2 text-sm font-bold">Misconduct / Incident</span>
@@ -920,11 +1036,10 @@ export function SchoolConductPage() {
                     setAdminCategory("POSITIVE_CONDUCT");
                     setAdminSeverity("LOW");
                   }}
-                  className={`flex flex-col items-center justify-center rounded-2xl border-2 p-4 text-center transition ${
-                    adminIsPositive
-                      ? "border-emerald-500 bg-emerald-50/60 text-emerald-950 shadow-sm"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                  }`}
+                  className={`flex flex-col items-center justify-center rounded-2xl border-2 p-4 text-center transition ${adminIsPositive
+                    ? "border-emerald-500 bg-emerald-50/60 text-emerald-950 shadow-sm"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                    }`}
                 >
                   <Sparkles className={`h-6 w-6 ${adminIsPositive ? "text-emerald-600" : "text-slate-400"}`} />
                   <span className="mt-2 text-sm font-bold">Merit / Commendation</span>
@@ -1026,11 +1141,10 @@ export function SchoolConductPage() {
                   <button
                     type="button"
                     onClick={() => setAdminAudience("INTERNAL_ONLY")}
-                    className={`rounded-2xl p-3 text-center border-2 transition ${
-                      adminAudience === "INTERNAL_ONLY"
-                        ? "bg-slate-900 text-white border-slate-900 shadow-md"
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                    }`}
+                    className={`rounded-2xl p-3 text-center border-2 transition ${adminAudience === "INTERNAL_ONLY"
+                      ? "bg-slate-900 text-white border-slate-900 shadow-md"
+                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                      }`}
                   >
                     <div className="text-xs font-bold">🔒 Internal Only</div>
                     <div className="text-[10px] text-slate-300 mt-0.5">School History</div>
@@ -1039,11 +1153,10 @@ export function SchoolConductPage() {
                   <button
                     type="button"
                     onClick={() => setAdminAudience("PARENT_ONLY")}
-                    className={`rounded-2xl p-3 text-center border-2 transition ${
-                      adminAudience === "PARENT_ONLY"
-                        ? "bg-emerald-600 text-white border-emerald-600 shadow-md"
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                    }`}
+                    className={`rounded-2xl p-3 text-center border-2 transition ${adminAudience === "PARENT_ONLY"
+                      ? "bg-emerald-600 text-white border-emerald-600 shadow-md"
+                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                      }`}
                   >
                     <div className="text-xs font-bold">👨‍👩‍👧 Parent</div>
                     <div className="text-[10px] text-emerald-100 mt-0.5">Share with Parent</div>
@@ -1052,11 +1165,10 @@ export function SchoolConductPage() {
                   <button
                     type="button"
                     onClick={() => setAdminAudience("STUDENT_ONLY")}
-                    className={`rounded-2xl p-3 text-center border-2 transition ${
-                      adminAudience === "STUDENT_ONLY"
-                        ? "bg-blue-600 text-white border-blue-600 shadow-md"
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                    }`}
+                    className={`rounded-2xl p-3 text-center border-2 transition ${adminAudience === "STUDENT_ONLY"
+                      ? "bg-blue-600 text-white border-blue-600 shadow-md"
+                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                      }`}
                   >
                     <div className="text-xs font-bold">🎓 Student</div>
                     <div className="text-[10px] text-blue-100 mt-0.5">Share with Student</div>
@@ -1065,11 +1177,10 @@ export function SchoolConductPage() {
                   <button
                     type="button"
                     onClick={() => setAdminAudience("PARENT_AND_STUDENT")}
-                    className={`rounded-2xl p-3 text-center border-2 transition ${
-                      adminAudience === "PARENT_AND_STUDENT"
-                        ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                    }`}
+                    className={`rounded-2xl p-3 text-center border-2 transition ${adminAudience === "PARENT_AND_STUDENT"
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                      }`}
                   >
                     <div className="text-xs font-bold">🌟 Both</div>
                     <div className="text-[10px] text-indigo-100 mt-0.5">Parent & Student</div>
@@ -1078,35 +1189,54 @@ export function SchoolConductPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
               <button
                 type="button"
-                onClick={() => setShowAdminCreateModal(false)}
-                className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+                onClick={saveConductDraft}
+                className="rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-4 py-2 text-sm font-bold text-amber-900 cursor-pointer"
               >
-                Cancel
+                Save as Draft
               </button>
-              <button
-                type="button"
-                disabled={adminSubmitting}
-                onClick={handleAdminCreateSubmit}
-                className="rounded-xl bg-indigo-600 hover:bg-indigo-700 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 transition disabled:opacity-50"
-              >
-                {adminSubmitting ? "Saving..." : "Save Conduct Report"}
-              </button>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowAdminCreateModal(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={adminSubmitting}
+                  onClick={handleAdminCreateSubmit}
+                  className="rounded-xl bg-blue-600 hover:bg-blue-700 px-6 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:opacity-50 cursor-pointer"
+                >
+                  {adminSubmitting ? "Saving..." : "Save Conduct Report"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* FULL DETAIL & REVIEW DRAWER */}
+      {/* FULL DETAIL & REVIEW PAGE (Normal Page View) */}
       {selectedReportId && detail && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="h-full w-full max-w-2xl bg-white shadow-2xl flex flex-col overflow-y-auto">
+        <div className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="flex flex-col flex-1">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-200 p-5 bg-slate-50/80">
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-base font-bold text-indigo-700">{detail.reportNumber}</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4 bg-gradient-to-r from-slate-50 via-blue-50/50 to-teal-50/40">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedReportId(null);
+                    setDetail(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                >
+                  ← Back to Reports
+                </button>
+                <span className="font-mono text-lg font-black text-blue-700">{detail.reportNumber}</span>
                 <span className={`rounded-xl border px-3 py-1 text-xs font-bold ${statusStyles[detail.status]?.badge}`}>
                   {statusStyles[detail.status]?.label || detail.status}
                 </span>
@@ -1121,13 +1251,15 @@ export function SchoolConductPage() {
                 )}
               </div>
               <button
+                type="button"
                 onClick={() => {
                   setSelectedReportId(null);
                   setDetail(null);
                 }}
-                className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition cursor-pointer"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
+                <span>Close</span>
               </button>
             </div>
 
@@ -1233,33 +1365,30 @@ export function SchoolConductPage() {
                           setDecisionMode("ISSUE_FINE");
                           if (!decisionReason) setDecisionReason(detail.description.slice(0, 200));
                         }}
-                        className={`rounded-xl border-2 px-3 py-2 text-xs font-bold transition cursor-pointer ${
-                          decisionMode === "ISSUE_FINE"
-                            ? "border-[#0F766E] bg-[#0F766E] text-white"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-teal-50"
-                        }`}
+                        className={`rounded-xl border-2 px-3 py-2 text-xs font-bold transition cursor-pointer ${decisionMode === "ISSUE_FINE"
+                          ? "border-[#0F766E] bg-[#0F766E] text-white"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-teal-50"
+                          }`}
                       >
                         Issue Fine
                       </button>
                       <button
                         type="button"
                         onClick={() => setDecisionMode("WARNING_ONLY")}
-                        className={`rounded-xl border-2 px-3 py-2 text-xs font-bold transition cursor-pointer ${
-                          decisionMode === "WARNING_ONLY"
-                            ? "border-amber-500 bg-amber-500 text-white"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-amber-50"
-                        }`}
+                        className={`rounded-xl border-2 px-3 py-2 text-xs font-bold transition cursor-pointer ${decisionMode === "WARNING_ONLY"
+                          ? "border-amber-500 bg-amber-500 text-white"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-amber-50"
+                          }`}
                       >
                         Warning Only
                       </button>
                       <button
                         type="button"
                         onClick={() => setDecisionMode("DISMISS_REPORT")}
-                        className={`rounded-xl border-2 px-3 py-2 text-xs font-bold transition cursor-pointer ${
-                          decisionMode === "DISMISS_REPORT"
-                            ? "border-slate-800 bg-slate-800 text-white"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                        }`}
+                        className={`rounded-xl border-2 px-3 py-2 text-xs font-bold transition cursor-pointer ${decisionMode === "DISMISS_REPORT"
+                          ? "border-slate-800 bg-slate-800 text-white"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                          }`}
                       >
                         Dismiss Report
                       </button>
@@ -1313,11 +1442,23 @@ export function SchoolConductPage() {
                       minLength={5}
                     />
 
-                    <div className="flex justify-end">
+                    <div className="flex items-center justify-end gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDecisionReason("");
+                          setDecisionFineDueDate("");
+                          setSelectedReportId(null);
+                          setDetail(null);
+                        }}
+                        className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
                       <button
                         type="submit"
                         disabled={actionLoading}
-                        className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                        className="rounded-xl bg-[#0F766E] px-5 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50 cursor-pointer shadow-xs"
                       >
                         {actionLoading ? "Saving..." : `Confirm ${decisionMode.replace(/_/g, " ")}`}
                       </button>
@@ -1341,82 +1482,112 @@ export function SchoolConductPage() {
                     <span>Safeguarding Restricted: For safety reasons, this report cannot be shared with parent or student.</span>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {/* Option 1: Internal Only */}
-                    <button
-                      type="button"
-                      disabled={actionLoading}
-                      onClick={() => handleSetSharingAudience("INTERNAL_ONLY")}
-                      className={`rounded-2xl p-3.5 text-center border-2 transition ${
-                        !detail.isParentVisible && !detail.isStudentVisible
-                          ? "bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-slate-900/10"
-                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="text-xs font-extrabold">🔒 Internal Only</div>
-                      <div className="text-[10px] text-slate-400 mt-1">School History Only</div>
-                    </button>
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {/* Option 1: Internal Only */}
+                      <button
+                        type="button"
+                        disabled={actionLoading}
+                        onClick={() => handleSetSharingAudience("INTERNAL_ONLY")}
+                        className={`rounded-2xl p-3.5 text-center border-2 transition cursor-pointer ${
+                          !detail.isParentVisible && !detail.isStudentVisible
+                            ? "bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-slate-900/10"
+                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="text-xs font-extrabold">🔒 Internal Only</div>
+                        <div className={`text-[10px] mt-1 ${!detail.isParentVisible && !detail.isStudentVisible ? "text-slate-300" : "text-slate-500"}`}>School History Only</div>
+                      </button>
 
-                    {/* Option 2: Parent Only */}
-                    <button
-                      type="button"
-                      disabled={actionLoading}
-                      onClick={() => handleSetSharingAudience("PARENT_ONLY")}
-                      className={`rounded-2xl p-3.5 text-center border-2 transition ${
-                        detail.isParentVisible && !detail.isStudentVisible
-                          ? "bg-emerald-600 text-white border-emerald-600 shadow-md ring-2 ring-emerald-600/10"
-                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="text-xs font-extrabold">👨‍👩‍👧 Parent</div>
-                      <div className="text-[10px] text-emerald-100 mt-1">Share with Parent</div>
-                    </button>
+                      {/* Option 2: Parent Only */}
+                      <button
+                        type="button"
+                        disabled={actionLoading}
+                        onClick={() => handleSetSharingAudience("PARENT_ONLY")}
+                        className={`rounded-2xl p-3.5 text-center border-2 transition cursor-pointer ${
+                          detail.isParentVisible && !detail.isStudentVisible
+                            ? "bg-emerald-600 text-white border-emerald-600 shadow-md ring-2 ring-emerald-600/10"
+                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="text-xs font-extrabold">👨‍👩‍👧 Parent</div>
+                        <div className={`text-[10px] mt-1 ${detail.isParentVisible && !detail.isStudentVisible ? "text-emerald-100" : "text-slate-500"}`}>Share with Parent</div>
+                      </button>
 
-                    {/* Option 3: Student Only */}
-                    <button
-                      type="button"
-                      disabled={actionLoading}
-                      onClick={() => handleSetSharingAudience("STUDENT_ONLY")}
-                      className={`rounded-2xl p-3.5 text-center border-2 transition ${
-                        !detail.isParentVisible && detail.isStudentVisible
-                          ? "bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-600/10"
-                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="text-xs font-extrabold">🎓 Student</div>
-                      <div className="text-[10px] text-blue-100 mt-1">Share with Student</div>
-                    </button>
+                      {/* Option 3: Student Only */}
+                      <button
+                        type="button"
+                        disabled={actionLoading}
+                        onClick={() => handleSetSharingAudience("STUDENT_ONLY")}
+                        className={`rounded-2xl p-3.5 text-center border-2 transition cursor-pointer ${
+                          !detail.isParentVisible && detail.isStudentVisible
+                            ? "bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-600/10"
+                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="text-xs font-extrabold">🎓 Student</div>
+                        <div className={`text-[10px] mt-1 ${!detail.isParentVisible && detail.isStudentVisible ? "text-blue-100" : "text-slate-500"}`}>Share with Student</div>
+                      </button>
 
-                    {/* Option 4: Both */}
-                    <button
-                      type="button"
-                      disabled={actionLoading}
-                      onClick={() => handleSetSharingAudience("PARENT_AND_STUDENT")}
-                      className={`rounded-2xl p-3.5 text-center border-2 transition ${
-                        detail.isParentVisible && detail.isStudentVisible
-                          ? "bg-indigo-600 text-white border-indigo-600 shadow-md ring-2 ring-indigo-600/10"
-                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="text-xs font-extrabold">🌟 Both</div>
-                      <div className="text-[10px] text-indigo-100 mt-1">Parent & Student</div>
-                    </button>
+                      {/* Option 4: Both */}
+                      <button
+                        type="button"
+                        disabled={actionLoading}
+                        onClick={() => handleSetSharingAudience("PARENT_AND_STUDENT")}
+                        className={`rounded-2xl p-3.5 text-center border-2 transition cursor-pointer ${
+                          detail.isParentVisible && detail.isStudentVisible
+                            ? "bg-[#0F766E] text-white border-[#0F766E] shadow-md ring-2 ring-teal-600/15"
+                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="text-xs font-extrabold">🌟 Both</div>
+                        <div className={`text-[10px] mt-1 ${detail.isParentVisible && detail.isStudentVisible ? "text-teal-100" : "text-slate-500"}`}>Parent &amp; Student</div>
+                      </button>
+                    </div>
+                    <p className="text-[11px] font-medium text-slate-500 flex items-center gap-1.5">
+                      <Lock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                      <span>Strict Privacy: When shared, ONLY {detail.student.name} and their linked guardian(s) can view this report.</span>
+                    </p>
                   </div>
                 )}
               </div>
 
               {/* 5. STUDENT & GUARDIAN PROFILE CARD */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white font-extrabold text-base shadow-sm">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-600 text-white font-extrabold text-base shadow-sm">
                     {detail.student.name.slice(0, 2).toUpperCase()}
                   </div>
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">Student Profile</span>
+                    <h3 className="text-lg font-black text-slate-900 truncate">{detail.student.name}</h3>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 rounded-xl bg-slate-50/80 p-3 border border-slate-200/70 text-xs">
                   <div>
-                    <h3 className="text-base font-bold text-slate-900">{detail.student.name}</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Permanent ID: <span className="font-mono font-semibold text-slate-800">{detail.student.permanentId}</span> ·{" "}
-                      {detail.enrollment.classLabel} (Section {detail.enrollment.sectionName}) · Roll #{detail.enrollment.rollNumber}
-                    </p>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400">Permanent ID</span>
+                    <span className="font-mono font-bold text-slate-900">{detail.student.permanentId}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400">Roll No</span>
+                    <span className="font-bold text-slate-900">#{detail.enrollment.rollNumber}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400">Academic Year</span>
+                    <span className="font-bold text-slate-900">{detail.enrollment.academicYear}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400">Class / Form</span>
+                    <span className="font-bold text-slate-900">{detail.enrollment.classLabel}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400">Section</span>
+                    <span className="font-bold text-slate-900">Section {detail.enrollment.sectionName}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400">Report #</span>
+                    <span className="font-mono font-bold text-indigo-700">{detail.reportNumber}</span>
                   </div>
                 </div>
 

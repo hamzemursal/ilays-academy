@@ -1439,38 +1439,61 @@ conductRouter.get("/parent/children/:studentId/conduct", requireAuth, requireRol
         attachments: {
           where: { isParentVisible: true },
         },
+        fine: true,
       },
       orderBy: { incidentDate: "desc" },
     });
 
-    const items = reports.map((r) => ({
-      id: r.id,
-      reportNumber: r.reportNumber,
-      category: r.category,
-      severity: r.severity,
-      isPositive: r.isPositive,
-      title: r.title,
-      incidentDate: r.incidentDate.toISOString(),
-      location: r.location,
-      description: r.description,
-      status: r.status,
-      resolutionNotes: r.resolutionNotes,
-      classLabel: levelLabel(r.enrollment.classGroup.level),
-      sectionName: r.enrollment.section.name,
-      academicYear: r.enrollment.academicYear.name,
-      timeline: r.actions.map((act) => ({
-        id: act.id,
-        actionType: act.actionType,
-        comment: act.comment,
-        createdAt: act.createdAt.toISOString(),
-      })),
-      attachments: r.attachments.map((att) => ({
-        id: att.id,
-        title: att.title,
-        originalName: att.originalName,
-        sizeBytes: att.sizeBytes,
-      })),
-    }));
+    const items = reports.map((r) => {
+      const f = r.fine && r.fine.status !== "CANCELLED" ? r.fine : null;
+      const fineAmtCents = f ? (f.amountCents > 0 ? f.amountCents : f.amount * 100) : 0;
+      const fineDiscCents = f ? (f.discountCents > 0 ? f.discountCents : f.discountAmount * 100) : 0;
+      const fineNetCents = f ? (f.status === "WAIVED" ? 0 : Math.max(fineAmtCents - fineDiscCents, 0)) : 0;
+      const finePaidCents = f ? (f.paidCents > 0 ? f.paidCents : f.paidAmount * 100) : 0;
+      const fineRemCents = f ? (f.status === "WAIVED" ? 0 : Math.max(fineNetCents - finePaidCents, 0)) : 0;
+      return {
+        id: r.id,
+        reportNumber: r.reportNumber,
+        category: r.category,
+        severity: r.severity,
+        isPositive: r.isPositive,
+        title: r.title,
+        incidentDate: r.incidentDate.toISOString(),
+        location: r.location,
+        description: r.description,
+        status: r.status,
+        resolutionNotes: r.resolutionNotes,
+        classLabel: levelLabel(r.enrollment.classGroup.level),
+        sectionName: r.enrollment.section.name,
+        academicYear: r.enrollment.academicYear.name,
+        fine: f
+          ? {
+              id: f.id,
+              invoiceNumber: f.invoiceNumber || f.id,
+              fineCategory: f.fineCategory,
+              fineCategoryLabel: fineCategoryLabel(f.fineCategory),
+              fineReason: f.fineReason,
+              amountUsd: Number((fineNetCents / 100).toFixed(2)),
+              paidUsd: Number((finePaidCents / 100).toFixed(2)),
+              remainingUsd: Number((fineRemCents / 100).toFixed(2)),
+              dueDate: f.dueDate ? f.dueDate.toISOString() : null,
+              status: f.status,
+            }
+          : null,
+        timeline: r.actions.map((act) => ({
+          id: act.id,
+          actionType: act.actionType,
+          comment: act.comment,
+          createdAt: act.createdAt.toISOString(),
+        })),
+        attachments: r.attachments.map((att) => ({
+          id: att.id,
+          title: att.title,
+          originalName: att.originalName,
+          sizeBytes: att.sizeBytes,
+        })),
+      };
+    });
 
     res.json({
       studentName: `${student.firstName} ${student.fatherName}`,
@@ -1528,37 +1551,60 @@ conductRouter.get("/student/conduct", requireAuth, requireRole("STUDENT"), async
         attachments: {
           where: { isStudentVisible: true },
         },
+        fine: true,
       },
       orderBy: { incidentDate: "desc" },
     });
 
-    const items = reports.map((r) => ({
-      id: r.id,
-      reportNumber: r.reportNumber,
-      category: r.category,
-      severity: r.severity,
-      isPositive: r.isPositive,
-      title: r.title,
-      incidentDate: r.incidentDate.toISOString(),
-      description: r.description,
-      status: r.status,
-      resolutionNotes: r.resolutionNotes,
-      classLabel: levelLabel(r.enrollment.classGroup.level),
-      sectionName: r.enrollment.section.name,
-      academicYear: r.enrollment.academicYear.name,
-      timeline: r.actions.map((act) => ({
-        id: act.id,
-        actionType: act.actionType,
-        comment: act.comment,
-        createdAt: act.createdAt.toISOString(),
-      })),
-      attachments: r.attachments.map((att) => ({
-        id: att.id,
-        title: att.title,
-        originalName: att.originalName,
-        sizeBytes: att.sizeBytes,
-      })),
-    }));
+    const items = reports.map((r) => {
+      const f = r.fine && r.fine.status !== "CANCELLED" ? r.fine : null;
+      const fineAmtCents = f ? (f.amountCents > 0 ? f.amountCents : f.amount * 100) : 0;
+      const fineDiscCents = f ? (f.discountCents > 0 ? f.discountCents : f.discountAmount * 100) : 0;
+      const fineNetCents = f ? (f.status === "WAIVED" ? 0 : Math.max(fineAmtCents - fineDiscCents, 0)) : 0;
+      const finePaidCents = f ? (f.paidCents > 0 ? f.paidCents : f.paidAmount * 100) : 0;
+      const fineRemCents = f ? (f.status === "WAIVED" ? 0 : Math.max(fineNetCents - finePaidCents, 0)) : 0;
+      return {
+        id: r.id,
+        reportNumber: r.reportNumber,
+        category: r.category,
+        severity: r.severity,
+        isPositive: r.isPositive,
+        title: r.title,
+        incidentDate: r.incidentDate.toISOString(),
+        description: r.description,
+        status: r.status,
+        resolutionNotes: r.resolutionNotes,
+        classLabel: levelLabel(r.enrollment.classGroup.level),
+        sectionName: r.enrollment.section.name,
+        academicYear: r.enrollment.academicYear.name,
+        fine: f
+          ? {
+              id: f.id,
+              invoiceNumber: f.invoiceNumber || f.id,
+              fineCategory: f.fineCategory,
+              fineCategoryLabel: fineCategoryLabel(f.fineCategory),
+              fineReason: f.fineReason,
+              amountUsd: Number((fineNetCents / 100).toFixed(2)),
+              paidUsd: Number((finePaidCents / 100).toFixed(2)),
+              remainingUsd: Number((fineRemCents / 100).toFixed(2)),
+              dueDate: f.dueDate ? f.dueDate.toISOString() : null,
+              status: f.status,
+            }
+          : null,
+        timeline: r.actions.map((act) => ({
+          id: act.id,
+          actionType: act.actionType,
+          comment: act.comment,
+          createdAt: act.createdAt.toISOString(),
+        })),
+        attachments: r.attachments.map((att) => ({
+          id: att.id,
+          title: att.title,
+          originalName: att.originalName,
+          sizeBytes: att.sizeBytes,
+        })),
+      };
+    });
 
     res.json({
       studentName: `${student.firstName} ${student.fatherName}`,

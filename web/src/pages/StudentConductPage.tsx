@@ -29,6 +29,18 @@ type StudentConductReport = {
   classLabel: string;
   sectionName: string;
   academicYear: string;
+  fine?: {
+    id: string;
+    invoiceNumber: string;
+    fineCategory: string | null;
+    fineCategoryLabel: string;
+    fineReason: string | null;
+    amountUsd: number;
+    paidUsd: number;
+    remainingUsd: number;
+    dueDate: string | null;
+    status: string;
+  } | null;
   timeline: Array<{
     id: string;
     actionType: string;
@@ -148,10 +160,16 @@ export function StudentConductPage() {
                     {report.isPositive ? <Award className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 truncate">{report.title}</h3>
-                    <p className="text-[11px] text-slate-500 truncate">
-                      {report.academicYear} · {report.classLabel} ({report.sectionName}) · Ref #{report.reportNumber}
-                    </p>
+                    <h3 className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug">{report.title}</h3>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-slate-700">{report.reportNumber}</span>
+                      <span>·</span>
+                      <span>{report.academicYear}</span>
+                      <span>·</span>
+                      <span>{report.classLabel} · Section {report.sectionName}</span>
+                      <span>·</span>
+                      <span>{new Date(report.incidentDate).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+                    </div>
                   </div>
                 </div>
 
@@ -176,6 +194,39 @@ export function StudentConductPage() {
                 <div className="rounded-lg bg-blue-50/60 p-2.5 text-xs text-blue-950 border border-blue-100/80">
                   <span className="font-bold text-blue-900">Agreed Action &amp; Next Steps:</span>
                   <p className="mt-0.5 text-blue-900/80 leading-relaxed">{report.resolutionNotes}</p>
+                </div>
+              )}
+
+              {report.fine && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-extrabold text-amber-900">
+                      Disciplinary Fine · {report.fine.fineCategoryLabel}
+                    </span>
+                    <span className="rounded-full bg-white border border-amber-200 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                      {report.fine.invoiceNumber} · {report.fine.status}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-white/80 p-2 border border-amber-100">
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-slate-400">Fine Amount</span>
+                      <span className="font-black text-slate-900">${report.fine.amountUsd.toLocaleString("en-US")}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-emerald-600">Paid</span>
+                      <span className="font-black text-emerald-700">${report.fine.paidUsd.toLocaleString("en-US")}</span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase text-rose-500">Remaining</span>
+                      <span className="font-black text-rose-600">${report.fine.remainingUsd.toLocaleString("en-US")}</span>
+                    </div>
+                  </div>
+                  {(report.fine.fineReason || report.fine.dueDate) && (
+                    <p className="text-[11px] text-amber-900/90">
+                      {report.fine.fineReason ? report.fine.fineReason : ""}
+                      {report.fine.dueDate ? ` · Due ${new Date(report.fine.dueDate).toLocaleDateString()}` : ""}
+                    </p>
+                  )}
                 </div>
               )}
 
