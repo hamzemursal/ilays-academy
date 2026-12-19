@@ -115,7 +115,7 @@ portalFeesRouter.get("/parent/fees/dashboard", requireAuth, requireRole("PARENT"
           include: {
             student: { select: { id: true } },
             school: { select: { id: true, name: true, code: true } },
-            academicYear: { select: { id: true, name: true, isCurrent: true } },
+            academicYear: { select: { id: true, name: true, isCurrent: true, startDate: true, endDate: true } },
           },
         },
         payments: {
@@ -178,7 +178,7 @@ portalFeesRouter.get("/parent/fees/dashboard", requireAuth, requireRole("PARENT"
     const childFeesAllYears = allLinkedFees.filter((f) => f.enrollment.student.id === selectedStudent.id);
 
     // Distinct academic years for selected child
-    const yearMap = new Map<string, { id: string; name: string; isCurrent: boolean }>();
+    const yearMap = new Map<string, { id: string; name: string; isCurrent: boolean; startDate: Date; endDate: Date }>();
     for (const enr of selectedStudent.enrollments) {
       if (!yearMap.has(enr.academicYear.id)) {
         yearMap.set(enr.academicYear.id, enr.academicYear);
@@ -291,7 +291,7 @@ portalFeesRouter.get("/parent/fees/dashboard", requireAuth, requireRole("PARENT"
       const monthLabel =
         fee.billingMonth ||
         (fee.dueDate ? fee.dueDate.toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }) : null);
-      if (monthLabel) {
+      if (monthLabel && fee.status !== "CANCELLED") {
         if (!monthlyMap.has(monthLabel)) {
           monthlyMap.set(monthLabel, {
             month: monthLabel,
@@ -305,7 +305,7 @@ portalFeesRouter.get("/parent/fees/dashboard", requireAuth, requireRole("PARENT"
         }
         const m = monthlyMap.get(monthLabel)!;
         m.expected += net;
-        m.paid += fee.paidAmount;
+        m.paid += fee.status === "WAIVED" ? 0 : netPaid;
         m.balance += balance;
         m.statuses.add(fee.status);
         if (overdue) m.hasOverdue = true;
@@ -381,7 +381,22 @@ portalFeesRouter.get("/parent/fees/dashboard", requireAuth, requireRole("PARENT"
       };
     });
 
-    const monthlyOverview = [...monthlyMap.values()].map((m) => {
+    const MONTH_ORDER = [
+      "january", "february", "march", "april", "may", "june",
+      "july", "august", "september", "october", "november", "december",
+    ];
+    const monthlySortKey = (label: string, dueDate: Date | null) => {
+      const parts = label.trim().toLowerCase().split(/\s+/);
+      const mIdx = MONTH_ORDER.indexOf(parts[0] || "");
+      const yr = parts[1] && /^\d{4}$/.test(parts[1]) ? Number(parts[1]) : dueDate ? dueDate.getUTCFullYear() : 0;
+      if (yr && mIdx >= 0) return `${yr}-${String(mIdx + 1).padStart(2, "0")}`;
+      if (dueDate) return `${dueDate.getUTCFullYear()}-${String(dueDate.getUTCMonth() + 1).padStart(2, "0")}`;
+      return label;
+    };
+
+    const monthlyOverview = [...monthlyMap.values()]
+      .sort((a, b) => monthlySortKey(a.month, a.dueDate).localeCompare(monthlySortKey(b.month, b.dueDate)))
+      .map((m) => {
       let status: "PAID" | "PARTIAL" | "UNPAID" | "OVERDUE" | "WAIVED" = "UNPAID";
       if (m.statuses.size === 1 && m.statuses.has("WAIVED")) status = "WAIVED";
       else if (m.balance <= 0) status = "PAID";
@@ -584,7 +599,7 @@ portalFeesRouter.get("/student/fees", requireAuth, requireRole("STUDENT"), async
         enrollments: {
           orderBy: [{ academicYear: { startDate: "desc" } }, { createdAt: "desc" }],
           include: {
-            academicYear: { select: { id: true, name: true, isCurrent: true } },
+            academicYear: { select: { id: true, name: true, isCurrent: true, startDate: true, endDate: true } },
             fees: {
               include: {
                 payments: {
@@ -619,7 +634,7 @@ portalFeesRouter.get("/student/fees", requireAuth, requireRole("STUDENT"), async
       return;
     }
 
-    const yearMap = new Map<string, { id: string; name: string; isCurrent: boolean }>();
+    const yearMap = new Map<string, { id: string; name: string; isCurrent: boolean; startDate: Date; endDate: Date }>();
     for (const e of student.enrollments) {
       if (!yearMap.has(e.academicYear.id)) {
         yearMap.set(e.academicYear.id, e.academicYear);
@@ -764,6 +779,19 @@ portalFeesRouter.get("/student/fees", requireAuth, requireRole("STUDENT"), async
       }
     }
 
+    const nextDueFee = relevantFees
+      .filter((f) => f.status !== "PAID" && f.status !== "WAIVED" && f.status !== "CANCELLED")
+      .map((f) => ({
+        fee: f,
+        remaining: Math.max(netFeeAmount(f) - f.paidAmount, 0),
+      }))
+      .filter((item) => item.remaining > 0)
+      .sort((a, b) => {
+        const da = a.fee.dueDate ? a.fee.dueDate.getTime() : Number.MAX_SAFE_INTEGER;
+        const db = b.fee.dueDate ? b.fee.dueDate.getTime() : Number.MAX_SAFE_INTEGER;
+        return da - db;
+      })[0];
+
     res.json({
       academicYears,
       selectedAcademicYear: selectedYear,
@@ -779,6 +807,9 @@ portalFeesRouter.get("/student/fees", requireAuth, requireRole("STUDENT"), async
         remainingBalance,
         overdueBalance,
         paymentStatus,
+        nextDueAmount: nextDueFee ? nextDueFee.remaining : 0,
+        nextDueDate: nextDueFee?.fee.dueDate ?? null,
+        nextDueTitle: nextDueFee?.fee.title ?? null,
       },
       categories: Array.from(categoryTotalsMap.values()).map((c) => ({
         ...c,

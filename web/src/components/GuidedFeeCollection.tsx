@@ -71,12 +71,39 @@ type SectionStudentItem = {
   guardianName: string | null;
   guardianPublicId: string | null;
   guardianPhone: string | null;
+  grossCents?: number;
+  discountCents?: number;
   expectedCents: number;
   paidCents: number;
   outstandingCents: number;
-  feeStatus: "PAID" | "PARTIAL" | "UNPAID" | "FREE" | "NO_FEES";
+  feeStatus: "PAID" | "PARTIAL" | "PARTIALLY_PAID" | "UNPAID" | "FREE" | "NO_FEES" | "WAIVED" | "OVERDUE";
   invoiceCount: number;
   invoices?: StudentProfileResponse["invoices"];
+};
+
+type SectionAnnualSummary = {
+  expectedCents: number;
+  collectedCents: number;
+  outstandingCents: number;
+  studentsWithObligations: number;
+  totalEnrollments: number;
+  totalInvoices: number;
+};
+
+type SectionMonthOverviewItem = {
+  key: string;
+  billingMonth: string;
+  shortLabel: string;
+  expectedCents: number;
+  collectedCents: number;
+  outstandingCents: number;
+  expectedStudents: number;
+  fullyPaidStudents: number;
+  partiallyPaidStudents: number;
+  unpaidStudents: number;
+  waivedStudents: number;
+  overdueStudents: number;
+  invoiceCount: number;
 };
 
 type StudentProfileResponse = {
@@ -245,12 +272,15 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
   const [sectionCards, setSectionCards] = useState<SectionCardItem[]>([]);
   const [loadingSections, setLoadingSections] = useState(false);
 
-  // Step 4: Students in Section
+  // Step 4: Students in Section & Monthly Overview
   const [students, setStudents] = useState<SectionStudentItem[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
+  const [annualSummary, setAnnualSummary] = useState<SectionAnnualSummary | null>(null);
+  const [monthlyOverview, setMonthlyOverview] = useState<SectionMonthOverviewItem[]>([]);
+  const [loadingMonthlyOverview, setLoadingMonthlyOverview] = useState(false);
   const [studentSearch, setStudentSearch] = useState("");
   const [studentStatusFilter, setStudentStatusFilter] = useState("ALL");
-  const [step4Category, setStep4Category] = useState<"TUITION" | "EXAM" | "REGISTRATION" | "DISCIPLINARY_FINE" | "EXTERNAL_TRANSFER" | "OTHER" | "ALL">("TUITION");
+  const [step4Category, setStep4Category] = useState<"TUITION" | "EXAM" | "REGISTRATION" | "DISCIPLINARY_FINE" | "EXTERNAL_TRANSFER" | "OTHER" | "ALL">("ALL");
   const [step4Month, setStep4Month] = useState<string>("ALL");
 
   // Step 5: Student Financial Profile
@@ -357,20 +387,34 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
     }
   }
 
-  async function handleSelectSection(sectionId: string, targetPage = 1) {
-    setSelectedSectionId(sectionId);
-    setSelectedStudentId(null);
-    setProfile(null);
-    if (targetPage === 1) {
-      setStudentSearch("");
-      setStudentStatusFilter("ALL");
+  async function loadSectionMonthlyOverview(sectionId: string, category = step4Category) {
+    setLoadingMonthlyOverview(true);
+    try {
+      const params = new URLSearchParams();
+      if (category && category !== "ALL") params.set("category", category);
+      const res = await api<{
+        annualSummary: SectionAnnualSummary;
+        monthlyOverview: SectionMonthOverviewItem[];
+      }>(`/api/v1/fees/collection/sections/${sectionId}/monthly-overview?${params.toString()}`);
+      setAnnualSummary(res.annualSummary);
+      setMonthlyOverview(res.monthlyOverview);
+    } catch {
+      // ignore if secondary overview fails; main error handled by student fetch
+    } finally {
+      setLoadingMonthlyOverview(false);
     }
+  }
+
+  async function loadSectionStudents(sectionId: string, targetPage = 1, billingMonth = step4Month, category = step4Category) {
     setSectionPage(targetPage);
     setLoadingStudents(true);
     setError("");
     try {
+      const params = new URLSearchParams({ page: String(targetPage), pageSize: "50" });
+      if (billingMonth && billingMonth !== "ALL") params.set("billingMonth", billingMonth);
+      if (category && category !== "ALL") params.set("category", category);
       const res = await api<{ students: SectionStudentItem[]; total?: number }>(
-        `/api/v1/fees/collection/sections/${sectionId}/students?page=${targetPage}&pageSize=50`
+        `/api/v1/fees/collection/sections/${sectionId}/students?${params.toString()}`
       );
       setStudents(res.students);
       setSectionTotal(res.total ?? res.students.length);
@@ -379,6 +423,22 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
     } finally {
       setLoadingStudents(false);
     }
+  }
+
+  async function handleSelectSection(sectionId: string, targetPage = 1) {
+    setSelectedSectionId(sectionId);
+    setSelectedStudentId(null);
+    setProfile(null);
+    if (targetPage === 1) {
+      setStudentSearch("");
+      setStudentStatusFilter("ALL");
+      setStep4Month("ALL");
+    }
+    const monthArg = targetPage === 1 ? "ALL" : step4Month;
+    await Promise.all([
+      loadSectionMonthlyOverview(sectionId, step4Category),
+      loadSectionStudents(sectionId, targetPage, monthArg, step4Category),
+    ]);
   }
 
   async function handleSelectStudent(studentId: string) {
@@ -476,9 +536,8 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
         ).then((r) => setSectionCards(r.sections));
       }
       if (selectedSectionId) {
-        void api<{ students: SectionStudentItem[] }>(
-          `/api/v1/fees/collection/sections/${selectedSectionId}/students`
-        ).then((r) => setStudents(r.students));
+        void loadSectionMonthlyOverview(selectedSectionId, step4Category);
+        void loadSectionStudents(selectedSectionId, sectionPage, step4Month, step4Category);
       }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Could not record payment.");
@@ -951,7 +1010,7 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
               </h2>
             </div>
             <div className="flex flex-wrap items-center gap-2 self-start">
-              {currentUser?.role === "SCHOOL_ADMIN" && (
+              {(currentUser?.role === "SCHOOL_ADMIN" || currentUser?.role === "SUPER_ADMIN") && (
                 <button
                   type="button"
                   onClick={() => void handleSyncSectionFees()}
@@ -972,23 +1031,65 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
             </div>
           </div>
 
-          {/* Independent Fee Category Tabs + Month Selector */}
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-2.5">
+          {/* Annual Overview (Selected Academic Year & Class/Section) */}
+          {annualSummary && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Annual Section Overview · {selectedYear?.name} ({selectedClass?.label} · {selectedSection.name})
+                </span>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {annualSummary.totalInvoices} collectible invoice(s)
+                </span>
+              </div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-3.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-blue-700">Annual Expected Fees</div>
+                  <div className="mt-1 text-xl font-black text-slate-900">{usd(annualSummary.expectedCents)}</div>
+                </div>
+                <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-3.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Annual Collected Fees</div>
+                  <div className="mt-1 text-xl font-black text-emerald-700">{usd(annualSummary.collectedCents)}</div>
+                </div>
+                <div className="rounded-2xl border border-rose-100 bg-rose-50/50 p-3.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Annual Outstanding</div>
+                  <div className="mt-1 text-xl font-black text-rose-600">{usd(annualSummary.outstandingCents)}</div>
+                </div>
+                <div className="rounded-2xl border border-teal-100 bg-teal-50/50 p-3.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#0F766E]">Students w/ Obligations</div>
+                  <div className="mt-1 text-xl font-black text-slate-900">
+                    {annualSummary.studentsWithObligations}
+                    <span className="text-xs font-semibold text-slate-500 ml-1">/ {annualSummary.totalEnrollments}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Fee Category Filter */}
+          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-3">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mr-1">Fee Category:</span>
               {[
+                { key: "ALL", label: "All Categories" },
                 { key: "TUITION", label: "Tuition Fee" },
                 { key: "EXAM", label: "Examination Fee" },
                 { key: "REGISTRATION", label: "Admission Fee" },
                 { key: "DISCIPLINARY_FINE", label: "Disciplinary Fine" },
                 { key: "EXTERNAL_TRANSFER", label: "External Transfer Fee" },
                 { key: "OTHER", label: "Other Fees" },
-                { key: "ALL", label: "All Categories" },
               ].map((cat) => (
                 <button
                   key={cat.key}
                   type="button"
-                  onClick={() => { setStep4Category(cat.key as any); if (cat.key !== "TUITION") setStep4Month("ALL"); }}
+                  onClick={() => {
+                    const nextCat = cat.key as typeof step4Category;
+                    setStep4Category(nextCat);
+                    if (selectedSectionId) {
+                      void loadSectionMonthlyOverview(selectedSectionId, nextCat);
+                      void loadSectionStudents(selectedSectionId, 1, step4Month, nextCat);
+                    }
+                  }}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
                     step4Category === cat.key
                       ? "bg-[#0F766E] text-white shadow-2xs"
@@ -1000,40 +1101,134 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
               ))}
             </div>
 
-            {step4Category === "TUITION" && (
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 pt-2">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mr-1">Month:</span>
-                {[
-                  { key: "ALL", label: "All Months" },
-                  { key: "JULY", label: "Jul" },
-                  { key: "AUGUST", label: "Aug" },
-                  { key: "SEPTEMBER", label: "Sep" },
-                  { key: "OCTOBER", label: "Oct" },
-                  { key: "NOVEMBER", label: "Nov" },
-                  { key: "DECEMBER", label: "Dec" },
-                  { key: "JANUARY", label: "Jan" },
-                  { key: "FEBRUARY", label: "Feb" },
-                  { key: "MARCH", label: "Mar" },
-                  { key: "APRIL", label: "Apr" },
-                  { key: "MAY", label: "May" },
-                  { key: "JUNE", label: "Jun" },
-                ].map((m) => (
-                  <button
-                    key={m.key}
-                    type="button"
-                    onClick={() => setStep4Month(m.key)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                      step4Month === m.key
-                        ? "bg-blue-600 text-white shadow-2xs"
-                        : "bg-white border border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-blue-700"
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
+            {/* Section Monthly Overview (Chronological Academic Year Months) */}
+            <div className="border-t border-slate-200/70 pt-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Monthly Collection Overview (Click a month to view &amp; collect)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep4Month("ALL");
+                    if (selectedSectionId) void loadSectionStudents(selectedSectionId, 1, "ALL", step4Category);
+                  }}
+                  className={`rounded-lg px-3 py-1 text-[11px] font-bold transition cursor-pointer ${
+                    step4Month === "ALL"
+                      ? "bg-blue-600 text-white shadow-2xs"
+                      : "bg-white border border-slate-200 text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                  }`}
+                >
+                  All Months ({annualSummary?.totalEnrollments ?? sectionTotal} students)
+                </button>
               </div>
-            )}
+
+              {loadingMonthlyOverview ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="h-28 rounded-xl bg-slate-200/60 animate-pulse" />
+                  ))}
+                </div>
+              ) : monthlyOverview.length === 0 ? (
+                <p className="text-xs text-slate-500 py-3">No monthly schedule configured for this academic year.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
+                  {monthlyOverview.map((m) => {
+                    const isSelected = step4Month === m.billingMonth;
+                    const hasInvoices = m.invoiceCount > 0;
+                    const pct = m.expectedCents > 0 ? Math.min(100, Math.round((m.collectedCents / m.expectedCents) * 100)) : 0;
+                    return (
+                      <button
+                        key={m.key}
+                        type="button"
+                        onClick={() => {
+                          setStep4Month(m.billingMonth);
+                          if (selectedSectionId) void loadSectionStudents(selectedSectionId, 1, m.billingMonth, step4Category);
+                        }}
+                        className={`text-left rounded-xl border p-3 transition cursor-pointer ${
+                          isSelected
+                            ? "border-blue-600 bg-blue-50/70 ring-2 ring-blue-500/20 shadow-xs"
+                            : hasInvoices
+                              ? "border-slate-200 bg-white hover:border-blue-300 hover:bg-slate-50/60"
+                              : "border-slate-200/70 bg-slate-50/50 hover:border-slate-300"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`text-xs font-black ${isSelected ? "text-blue-700" : "text-slate-900"}`}>
+                            {m.billingMonth}
+                          </span>
+                          {hasInvoices ? (
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                              {pct}%
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-400">
+                              No Invoices
+                            </span>
+                          )}
+                        </div>
+
+                        {hasInvoices ? (
+                          <>
+                            <div className="mt-2 grid grid-cols-3 gap-1 text-[11px]">
+                              <div>
+                                <span className="block text-[9px] font-bold uppercase text-slate-400">Expected</span>
+                                <span className="font-bold text-slate-800">{usd(m.expectedCents)}</span>
+                              </div>
+                              <div>
+                                <span className="block text-[9px] font-bold uppercase text-emerald-600">Collected</span>
+                                <span className="font-bold text-emerald-700">{usd(m.collectedCents)}</span>
+                              </div>
+                              <div>
+                                <span className="block text-[9px] font-bold uppercase text-rose-500">Outstanding</span>
+                                <span className="font-bold text-rose-600">{usd(m.outstandingCents)}</span>
+                              </div>
+                            </div>
+                            <div className="mt-2 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                              <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-slate-600">
+                              <span>{m.expectedStudents} exp</span>
+                              <span>·</span>
+                              <span className="text-emerald-700">{m.fullyPaidStudents} paid</span>
+                              <span>·</span>
+                              <span className="text-amber-700">{m.partiallyPaidStudents} part</span>
+                              <span>·</span>
+                              <span className="text-rose-600">{m.unpaidStudents} unpaid</span>
+                            </div>
+                          </>
+                        ) : (
+                          <p className="mt-2 text-[11px] text-slate-400">No applicable invoices billed for this month.</p>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
+
+          {/* Selected Month Highlight Strip */}
+          {step4Month !== "ALL" && (() => {
+            const activeMonth = monthlyOverview.find((m) => m.billingMonth === step4Month);
+            if (!activeMonth) return null;
+            return (
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-700">Selected Month</span>
+                  <h4 className="text-sm font-black text-slate-900">{activeMonth.billingMonth} — Student Collection Details</h4>
+                </div>
+                <div className="flex flex-wrap items-center gap-4 text-xs">
+                  <div><span className="text-slate-500">Expected: </span><b className="text-slate-900">{usd(activeMonth.expectedCents)}</b></div>
+                  <div><span className="text-slate-500">Collected: </span><b className="text-emerald-700">{usd(activeMonth.collectedCents)}</b></div>
+                  <div><span className="text-slate-500">Outstanding: </span><b className="text-rose-600">{usd(activeMonth.outstandingCents)}</b></div>
+                  <div className="text-[11px] text-slate-600">
+                    {activeMonth.expectedStudents} Expected · {activeMonth.fullyPaidStudents} Paid · {activeMonth.partiallyPaidStudents} Partial · {activeMonth.unpaidStudents} Unpaid
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1">
@@ -1053,8 +1248,10 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
             >
               <option value="ALL">All Fee Statuses</option>
               <option value="UNPAID">Unpaid</option>
+              <option value="OVERDUE">Overdue</option>
               <option value="PARTIAL">Partial</option>
               <option value="PAID">Paid</option>
+              <option value="WAIVED">Waived</option>
               <option value="FREE">Free Education</option>
             </select>
           </div>
@@ -1066,7 +1263,11 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
               ))}
             </div>
           ) : !filteredStudents.length ? (
-            <p className="py-10 text-center text-sm text-slate-400">No enrolled students match your filter.</p>
+            <p className="py-10 text-center text-sm text-slate-400">
+              {step4Month !== "ALL"
+                ? `No students have applicable invoices for ${step4Month}.`
+                : "No enrolled students match your filter."}
+            </p>
           ) : (
             <>
               {/* Desktop Table */}
@@ -1076,41 +1277,25 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
                     <tr>
                       <th className="px-4 py-3">Roll #</th>
                       <th className="px-4 py-3">Student</th>
-                      <th className="px-4 py-3">Guardian</th>
                       <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Expected</th>
+                      <th className="px-4 py-3">Expected Fee</th>
+                      <th className="px-4 py-3">Discount / Waiver</th>
+                      <th className="px-4 py-3">Net Due</th>
                       <th className="px-4 py-3">Paid</th>
-                      <th className="px-4 py-3">Outstanding</th>
+                      <th className="px-4 py-3">Remaining</th>
                       <th className="px-4 py-3 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filteredStudents.map((s) => {
                       const allInvs = s.invoices ?? [];
-                      const catInvs = allInvs.filter((inv) => {
-                        if (step4Category === "ALL") return true;
-                        if (step4Category === "OTHER") {
-                          return !["TUITION", "EXAM", "REGISTRATION", "DISCIPLINARY_FINE", "EXTERNAL_TRANSFER"].includes(inv.type);
-                        }
-                        if (inv.type !== step4Category) return false;
-                        if (step4Category === "TUITION" && step4Month !== "ALL") {
-                          return (inv.billingMonth || "").trim().toUpperCase().startsWith(step4Month);
-                        }
-                        return true;
-                      });
-                      const rowExpected = step4Category === "ALL" ? s.expectedCents : catInvs.reduce((acc, i) => acc + i.netExpectedCents, 0);
-                      const rowPaid = step4Category === "ALL" ? s.paidCents : catInvs.reduce((acc, i) => acc + i.paidCents, 0);
-                      const rowOut = step4Category === "ALL" ? s.outstandingCents : catInvs.reduce((acc, i) => acc + i.outstandingCents, 0);
-                      const rowStatus = step4Category === "ALL"
-                        ? s.feeStatus
-                        : catInvs.length === 0
-                          ? "NO_FEES"
-                          : rowOut === 0 && rowPaid > 0
-                            ? "PAID"
-                            : rowPaid > 0
-                              ? "PARTIAL"
-                              : "UNPAID";
-                      const firstUnpaid = catInvs.find((i) => i.outstandingCents > 0 && i.status !== "WAIVED") ?? null;
+                      const rowGross = s.grossCents ?? allInvs.reduce((acc, i) => acc + i.grossCents, 0);
+                      const rowDiscount = s.discountCents ?? allInvs.reduce((acc, i) => acc + i.discountCents, 0);
+                      const rowExpected = s.expectedCents;
+                      const rowPaid = s.paidCents;
+                      const rowOut = s.outstandingCents;
+                      const rowStatus = s.feeStatus;
+                      const firstUnpaid = allInvs.find((i) => i.outstandingCents > 0 && i.status !== "WAIVED" && i.status !== "CANCELLED") ?? null;
                       return (
                       <tr key={s.studentId} className="hover:bg-slate-50/70">
                         <td className="px-4 py-3 font-mono font-bold text-slate-500">#{s.rollNumber}</td>
@@ -1129,16 +1314,14 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          <div>{s.guardianName || "—"}</div>
-                          {s.guardianPhone && <div className="text-[11px] text-slate-400">{s.guardianPhone}</div>}
-                        </td>
                         <td className="px-4 py-3">
                           <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${statusPill(rowStatus)}`}>
-                            {rowStatus}
+                            {rowStatus === "PARTIAL" ? "PARTIALLY_PAID" : rowStatus}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-semibold">{usd(rowExpected)}</td>
+                        <td className="px-4 py-3 font-semibold text-slate-700">{usd(rowGross)}</td>
+                        <td className="px-4 py-3 font-semibold text-teal-700">{rowDiscount > 0 ? `-${usd(rowDiscount)}` : "$0"}</td>
+                        <td className="px-4 py-3 font-bold text-slate-900">{usd(rowExpected)}</td>
                         <td className="px-4 py-3 font-semibold text-emerald-700">{usd(rowPaid)}</td>
                         <td className="px-4 py-3 font-black text-rose-600">{usd(rowOut)}</td>
                         <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
@@ -1149,7 +1332,7 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
                               className="inline-flex items-center gap-1 rounded-xl bg-[#0F766E] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-teal-700 cursor-pointer"
                             >
                               <CreditCard className="h-3.5 w-3.5" />
-                              Collect Fee
+                              Collect Payment
                             </button>
                           )}
                           <button
@@ -1172,30 +1355,13 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
               <div className="grid gap-3 md:hidden">
                 {filteredStudents.map((s) => {
                   const allInvs = s.invoices ?? [];
-                  const catInvs = allInvs.filter((inv) => {
-                    if (step4Category === "ALL") return true;
-                    if (step4Category === "OTHER") {
-                      return !["TUITION", "EXAM", "REGISTRATION", "DISCIPLINARY_FINE", "EXTERNAL_TRANSFER"].includes(inv.type);
-                    }
-                    if (inv.type !== step4Category) return false;
-                    if (step4Category === "TUITION" && step4Month !== "ALL") {
-                      return (inv.billingMonth || "").trim().toUpperCase().startsWith(step4Month);
-                    }
-                    return true;
-                  });
-                  const rowExpected = step4Category === "ALL" ? s.expectedCents : catInvs.reduce((acc, i) => acc + i.netExpectedCents, 0);
-                  const rowPaid = step4Category === "ALL" ? s.paidCents : catInvs.reduce((acc, i) => acc + i.paidCents, 0);
-                  const rowOut = step4Category === "ALL" ? s.outstandingCents : catInvs.reduce((acc, i) => acc + i.outstandingCents, 0);
-                  const rowStatus = step4Category === "ALL"
-                    ? s.feeStatus
-                    : catInvs.length === 0
-                      ? "NO_FEES"
-                      : rowOut === 0 && rowPaid > 0
-                        ? "PAID"
-                        : rowPaid > 0
-                          ? "PARTIAL"
-                          : "UNPAID";
-                  const firstUnpaid = catInvs.find((i) => i.outstandingCents > 0 && i.status !== "WAIVED") ?? null;
+                  const rowGross = s.grossCents ?? allInvs.reduce((acc, i) => acc + i.grossCents, 0);
+                  const rowDiscount = s.discountCents ?? allInvs.reduce((acc, i) => acc + i.discountCents, 0);
+                  const rowExpected = s.expectedCents;
+                  const rowPaid = s.paidCents;
+                  const rowOut = s.outstandingCents;
+                  const rowStatus = s.feeStatus;
+                  const firstUnpaid = allInvs.find((i) => i.outstandingCents > 0 && i.status !== "WAIVED" && i.status !== "CANCELLED") ?? null;
                   return (
                   <div key={s.studentId} className="rounded-2xl border border-slate-200 p-4 space-y-3">
                     <div className="flex items-center justify-between">
@@ -1211,13 +1377,14 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
                         </div>
                       </div>
                       <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusPill(rowStatus)}`}>
-                        {rowStatus}
+                        {rowStatus === "PARTIAL" ? "PARTIALLY_PAID" : rowStatus}
                       </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs">
-                      <div><span className="text-slate-400 block text-[10px]">Expected</span><b>{usd(rowExpected)}</b></div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                      <div><span className="text-slate-400 block text-[10px]">Expected</span><b>{usd(rowGross)}</b></div>
+                      <div><span className="text-teal-600 block text-[10px]">Discount</span><b className="text-teal-700">{usd(rowDiscount)}</b></div>
                       <div><span className="text-emerald-600 block text-[10px]">Paid</span><b className="text-emerald-700">{usd(rowPaid)}</b></div>
-                      <div><span className="text-rose-600 block text-[10px]">Balance</span><b className="text-rose-600">{usd(rowOut)}</b></div>
+                      <div><span className="text-rose-600 block text-[10px]">Remaining</span><b className="text-rose-600">{usd(rowOut)}</b></div>
                     </div>
                     <div className="flex gap-2">
                       {firstUnpaid && (
@@ -1226,7 +1393,7 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
                           onClick={() => openPaymentModal(firstUnpaid, s.studentId, s.name)}
                           className="flex-1 rounded-xl bg-[#0F766E] py-2 text-xs font-bold text-white cursor-pointer"
                         >
-                          Collect Fee
+                          Collect Payment
                         </button>
                       )}
                       <button
@@ -1244,12 +1411,12 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
 
               {sectionTotal > 50 && (
                 <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs text-slate-600">
-                  <span>Showing page {sectionPage} ({sectionTotal} total enrolled)</span>
+                  <span>Showing page {sectionPage} ({sectionTotal} total matching)</span>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       disabled={sectionPage <= 1}
-                      onClick={() => selectedSectionId && void handleSelectSection(selectedSectionId, sectionPage - 1)}
+                      onClick={() => selectedSectionId && void loadSectionStudents(selectedSectionId, sectionPage - 1, step4Month, step4Category)}
                       className="rounded-lg border border-slate-200 px-3 py-1 font-bold disabled:opacity-40"
                     >
                       Previous
@@ -1257,7 +1424,7 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
                     <button
                       type="button"
                       disabled={sectionPage * 50 >= sectionTotal}
-                      onClick={() => selectedSectionId && void handleSelectSection(selectedSectionId, sectionPage + 1)}
+                      onClick={() => selectedSectionId && void loadSectionStudents(selectedSectionId, sectionPage + 1, step4Month, step4Category)}
                       className="rounded-lg border border-slate-200 px-3 py-1 font-bold disabled:opacity-40"
                     >
                       Next

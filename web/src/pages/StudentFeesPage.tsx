@@ -3,8 +3,8 @@ import { AlertCircle, CheckCircle2, Clock, FileText, Printer, Receipt, RefreshCw
 import { api } from "../lib/api";
 
 interface StudentFeesResponse {
-  academicYears: Array<{ id: string; name: string; isCurrent: boolean }>;
-  selectedAcademicYear: { id: string; name: string; isCurrent: boolean } | null;
+  academicYears: Array<{ id: string; name: string; isCurrent: boolean; startDate?: string; endDate?: string }>;
+  selectedAcademicYear: { id: string; name: string; isCurrent: boolean; startDate?: string; endDate?: string } | null;
   hasInvoices?: boolean;
   feeSetup?: {
     configured: boolean;
@@ -17,6 +17,9 @@ interface StudentFeesResponse {
     remainingBalance: number;
     overdueBalance?: number;
     paymentStatus: "PAID" | "PARTIAL" | "UNPAID" | "NO_FEES";
+    nextDueAmount?: number;
+    nextDueDate?: string | null;
+    nextDueTitle?: string | null;
   };
   categories?: Array<{ category: string; categoryLabel?: string; amount: number; paid: number; remaining: number }>;
   invoices?: Array<{
@@ -120,7 +123,99 @@ export function StudentFeesPage() {
     );
   }
 
-  const summary = data?.summary ?? { totalFees: 0, totalPaid: 0, remainingBalance: 0, paymentStatus: "NO_FEES" as const };
+  const summary = data?.summary ?? { totalFees: 0, totalPaid: 0, remainingBalance: 0, paymentStatus: "NO_FEES" as const, nextDueAmount: 0, nextDueDate: null, nextDueTitle: null };
+  const paidPct = summary.totalFees > 0 ? Math.min(100, Math.round((summary.totalPaid / summary.totalFees) * 100)) : 0;
+
+  // Build chronological monthly breakdown from Academic Year start/end + actual invoices
+  const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const monthlyBreakdown = (() => {
+    const map = new Map<string, {
+      key: string;
+      label: string;
+      expected: number;
+      discount: number;
+      paid: number;
+      remaining: number;
+      status: "PAID" | "PARTIALLY_PAID" | "UNPAID" | "OVERDUE" | "WAIVED" | "NO_INVOICES";
+      invoices: NonNullable<StudentFeesResponse["invoices"]>;
+    }>();
+    if (data?.selectedAcademicYear?.startDate && data?.selectedAcademicYear?.endDate) {
+      const s = new Date(data.selectedAcademicYear.startDate);
+      const e = new Date(data.selectedAcademicYear.endDate);
+      let y = s.getUTCFullYear();
+      let m = s.getUTCMonth();
+      const endY = e.getUTCFullYear();
+      const endM = e.getUTCMonth();
+      let guard = 0;
+      while ((y < endY || (y === endY && m <= endM)) && guard < 24) {
+        const key = `${y}-${String(m + 1).padStart(2, "0")}`;
+        map.set(key, {
+          key,
+          label: `${MONTH_NAMES[m]} ${y}`,
+          expected: 0,
+          discount: 0,
+          paid: 0,
+          remaining: 0,
+          status: "NO_INVOICES",
+          invoices: [],
+        });
+        m += 1;
+        if (m >= 12) { m = 0; y += 1; }
+        guard += 1;
+      }
+    }
+    for (const inv of data?.invoices ?? []) {
+      if (inv.status === "CANCELLED") continue;
+      let key: string | null = null;
+      let label: string | null = null;
+      if (inv.billingMonth) {
+        const parts = inv.billingMonth.trim().split(/\s+/);
+        const mIdx = MONTH_NAMES.findIndex((n) => n.toLowerCase() === (parts[0] || "").toLowerCase());
+        const yr = parts[1] && /^\d{4}$/.test(parts[1]) ? Number(parts[1]) : null;
+        if (mIdx >= 0 && yr) {
+          key = `${yr}-${String(mIdx + 1).padStart(2, "0")}`;
+          label = `${MONTH_NAMES[mIdx]} ${yr}`;
+        }
+      }
+      if (!key && inv.dueDate) {
+        const d = new Date(inv.dueDate);
+        key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+        label = `${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+      }
+      if (!key || !label) continue;
+      const cur = map.get(key) ?? {
+        key,
+        label,
+        expected: 0,
+        discount: 0,
+        paid: 0,
+        remaining: 0,
+        status: "NO_INVOICES" as const,
+        invoices: [],
+      };
+      cur.invoices.push(inv);
+      cur.discount += inv.discountAmount || 0;
+      if (inv.status !== "WAIVED") {
+        cur.expected += Math.max((inv.originalAmount || 0) - (inv.discountAmount || 0), 0);
+        cur.paid += inv.amountPaid || 0;
+        cur.remaining += inv.remainingBalance || 0;
+      }
+      map.set(key, cur);
+    }
+    return [...map.values()]
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((m) => {
+        if (m.invoices.length === 0) return m;
+        const allWaived = m.invoices.every((i) => i.status === "WAIVED");
+        const hasOverdue = m.invoices.some((i) => i.isOverdue && i.remainingBalance > 0);
+        let status: typeof m.status = "UNPAID";
+        if (allWaived) status = "WAIVED";
+        else if (m.remaining <= 0) status = "PAID";
+        else if (hasOverdue) status = "OVERDUE";
+        else if (m.paid > 0) status = "PARTIALLY_PAID";
+        return { ...m, status };
+      });
+  })();
 
   return (
     <div className="space-y-5 max-w-5xl mx-auto pb-8">
@@ -159,12 +254,15 @@ export function StudentFeesPage() {
               {viewMode === "MONTHLY" && (
                 <select
                   aria-label="Select Month"
-                  value={selectedMonth}
+                  value={monthlyBreakdown.some((m) => m.label.toUpperCase() === selectedMonth) ? selectedMonth : (monthlyBreakdown.find((m) => m.invoices.length > 0)?.label.toUpperCase() || monthlyBreakdown[0]?.label.toUpperCase() || selectedMonth)}
                   onChange={(e) => setSelectedMonth(e.target.value)}
                   className="rounded-xl border border-white/25 bg-white text-slate-900 px-3 py-2 text-xs font-bold shadow-xs outline-none cursor-pointer"
                 >
-                  {["JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER", "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE"].map((m) => (
-                    <option key={m} value={m}>{m}</option>
+                  {(monthlyBreakdown.length > 0
+                    ? monthlyBreakdown.map((m) => ({ value: m.label.toUpperCase(), label: m.label }))
+                    : MONTH_NAMES.map((m) => ({ value: m.toUpperCase(), label: m }))
+                  ).map((m) => (
+                    <option key={m.value} value={m.value}>{m.label}</option>
                   ))}
                 </select>
               )}
@@ -201,12 +299,15 @@ export function StudentFeesPage() {
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <article className="rounded-2xl border border-blue-100 bg-white p-5 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Fees</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Expected</span>
             <span className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600">
               <Wallet className="h-4 w-4" />
             </span>
           </div>
           <p className="mt-2.5 text-2xl font-black text-slate-900">{fmtUsd(summary.totalFees)}</p>
+          <div className="mt-2 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${paidPct}%` }} />
+          </div>
         </article>
 
         <article className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-2xs">
@@ -217,66 +318,137 @@ export function StudentFeesPage() {
             </span>
           </div>
           <p className="mt-2.5 text-2xl font-black text-emerald-600">{fmtUsd(summary.totalPaid)}</p>
+          <p className="mt-1 text-[11px] font-semibold text-emerald-700">{paidPct}% collected</p>
         </article>
 
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Remaining Balance</span>
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Outstanding</span>
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-rose-50 text-rose-600">
               <Clock className="h-4 w-4" />
             </span>
           </div>
           <p className={`mt-2.5 text-2xl font-black ${summary.remainingBalance > 0 ? "text-rose-600" : "text-slate-900"}`}>
             {fmtUsd(summary.remainingBalance)}
           </p>
+          <p className="mt-1 text-[11px] text-slate-500">
+            Status: <b className="text-slate-700">{summary.paymentStatus === "NO_FEES" ? "No Fees Billed" : summary.paymentStatus}</b>
+          </p>
         </article>
 
-        <article className="rounded-2xl border border-blue-100 bg-white p-5 shadow-2xs">
+        <article className="rounded-2xl border border-teal-100 bg-white p-5 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Payment Status</span>
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-blue-50 text-blue-600">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">Next Due Amount</span>
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-teal-50 text-[#0F766E]">
               <ShieldCheck className="h-4 w-4" />
             </span>
           </div>
-          <div className="mt-3">
-            <span
-              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-extrabold border ${
-                summary.paymentStatus === "PAID"
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : summary.paymentStatus === "PARTIAL"
-                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                    : summary.paymentStatus === "NO_FEES"
-                      ? "bg-slate-100 text-slate-600 border-slate-200"
-                      : "bg-rose-50 text-rose-700 border-rose-200"
-              }`}
-            >
-              {summary.paymentStatus === "PAID"
-                ? "Paid"
-                : summary.paymentStatus === "PARTIAL"
-                  ? "Partial"
-                  : summary.paymentStatus === "NO_FEES"
-                    ? "No Fees Billed"
-                    : "Unpaid"}
-            </span>
-          </div>
+          <p className="mt-2.5 text-2xl font-black text-slate-900">{fmtUsd(summary.nextDueAmount ?? 0)}</p>
+          <p className="mt-1 text-[11px] text-slate-500 truncate">
+            {summary.nextDueAmount && summary.nextDueAmount > 0
+              ? `${summary.nextDueTitle || "Due"}${summary.nextDueDate ? ` · ${new Date(summary.nextDueDate).toLocaleDateString()}` : ""}`
+              : "All current dues settled"}
+          </p>
         </article>
       </section>
 
+      {/* Chronological Monthly Breakdown */}
+      {monthlyBreakdown.length > 0 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-black text-slate-900">Monthly Fee Schedule</h2>
+              <p className="text-[11px] text-slate-500">Chronological breakdown for {data?.selectedAcademicYear?.name || "current academic year"}</p>
+            </div>
+            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
+              {monthlyBreakdown.filter((m) => m.invoices.length > 0).length} billed month(s)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {monthlyBreakdown.map((m) => {
+              const pct = m.expected > 0 ? Math.min(100, Math.round((m.paid / m.expected) * 100)) : 0;
+              return (
+                <div
+                  key={m.key}
+                  className={`rounded-xl border p-3.5 transition ${
+                    m.invoices.length === 0
+                      ? "border-slate-200/70 bg-slate-50/60"
+                      : "border-slate-200 bg-white hover:border-blue-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-slate-900">{m.label}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
+                      m.status === "PAID"
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : m.status === "PARTIALLY_PAID"
+                          ? "bg-amber-50 text-amber-700 border-amber-200"
+                          : m.status === "OVERDUE"
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : m.status === "WAIVED"
+                              ? "bg-teal-50 text-[#0F766E] border-teal-200"
+                              : m.status === "UNPAID"
+                                ? "bg-rose-50 text-rose-700 border-rose-200"
+                                : "bg-slate-100 text-slate-500 border-slate-200"
+                    }`}>
+                      {m.status === "NO_INVOICES" ? "Not Billed" : m.status}
+                    </span>
+                  </div>
+                  {m.invoices.length > 0 ? (
+                    <>
+                      <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-[11px]">
+                        <div>
+                          <span className="block text-[9px] font-bold uppercase text-slate-400">Expected</span>
+                          <span className="font-bold text-slate-900">{fmtUsd(m.expected)}</span>
+                        </div>
+                        <div>
+                          <span className="block text-[9px] font-bold uppercase text-emerald-600">Paid</span>
+                          <span className="font-bold text-emerald-700">{fmtUsd(m.paid)}</span>
+                        </div>
+                        <div>
+                          <span className="block text-[9px] font-bold uppercase text-rose-500">Remaining</span>
+                          <span className="font-bold text-rose-600">{fmtUsd(m.remaining)}</span>
+                        </div>
+                      </div>
+                      {m.discount > 0 && (
+                        <p className="mt-1 text-[10px] font-semibold text-[#0F766E]">Discount/Waiver: {fmtUsd(m.discount)}</p>
+                      )}
+                      <div className="mt-2 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+                      </div>
+                    </>
+                  ) : (
+                    <p className="mt-2 text-[11px] text-slate-400">No fee invoice billed for this month.</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {viewMode === "MONTHLY" && data?.invoices && (() => {
+        const effectiveSelectedMonth = monthlyBreakdown.some((m) => m.label.toUpperCase() === selectedMonth)
+          ? selectedMonth
+          : (monthlyBreakdown.find((m) => m.invoices.length > 0)?.label.toUpperCase() || monthlyBreakdown[0]?.label.toUpperCase() || selectedMonth);
         const MONTH_NUM: Record<string, number> = {
           JANUARY: 0, FEBRUARY: 1, MARCH: 2, APRIL: 3, MAY: 4, JUNE: 5,
           JULY: 6, AUGUST: 7, SEPTEMBER: 8, OCTOBER: 9, NOVEMBER: 10, DECEMBER: 11,
         };
-        const targetCalMonth = MONTH_NUM[selectedMonth];
+        const monthToken = effectiveSelectedMonth.trim().split(/\s+/)[0].toUpperCase();
+        const targetCalMonth = MONTH_NUM[monthToken];
         const monthInvoices = data.invoices.filter((inv) => {
-          if (inv.billingMonth) return inv.billingMonth.trim().toUpperCase().startsWith(selectedMonth);
+          if (inv.billingMonth) {
+            const bm = inv.billingMonth.trim().toUpperCase();
+            return bm === effectiveSelectedMonth || bm.startsWith(monthToken);
+          }
           const refDate = inv.dueDate ? new Date(inv.dueDate) : inv.createdAt ? new Date(inv.createdAt) : null;
-          return refDate ? refDate.getUTCMonth() === targetCalMonth : false;
+          return refDate && targetCalMonth !== undefined ? refDate.getUTCMonth() === targetCalMonth : false;
         });
         return (
           <section className="rounded-2xl border border-blue-200 bg-white p-5 shadow-2xs space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-black text-slate-900">{selectedMonth} — Monthly Categorized Breakdown</h2>
+              <h2 className="text-sm font-black text-slate-900">{effectiveSelectedMonth} — Monthly Categorized Breakdown</h2>
               <span className="text-xs font-bold text-slate-500">{monthInvoices.length} item(s)</span>
             </div>
             {monthInvoices.length === 0 ? (

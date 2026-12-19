@@ -556,16 +556,22 @@ export function ParentFeesDashboard() {
 
       {/* TAB 1B: Monthly View Separated by Fee Category */}
       {activeTab === "MONTHLY_CAT" && (() => {
-        const MONTHS = ["JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER", "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE"];
+        const dynamicMonths = data.monthlyOverview.length > 0
+          ? data.monthlyOverview.map((m) => m.month.toUpperCase())
+          : ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
         const MONTH_NUM: Record<string, number> = {
           JANUARY: 0, FEBRUARY: 1, MARCH: 2, APRIL: 3, MAY: 4, JUNE: 5,
           JULY: 6, AUGUST: 7, SEPTEMBER: 8, OCTOBER: 9, NOVEMBER: 10, DECEMBER: 11,
         };
-        const targetCalMonth = MONTH_NUM[selectedMonth];
+        const activeMonthToken = selectedMonth.trim().split(/\s+/)[0].toUpperCase();
+        const targetCalMonth = MONTH_NUM[activeMonthToken];
         const monthInvoices = data.invoices.filter((inv) => {
-          if (inv.billingMonth) return inv.billingMonth.trim().toUpperCase().startsWith(selectedMonth);
+          if (inv.billingMonth) {
+            const bm = inv.billingMonth.trim().toUpperCase();
+            return bm === selectedMonth.toUpperCase() || bm.startsWith(activeMonthToken);
+          }
           const refDate = inv.dueDate ? new Date(inv.dueDate) : new Date(inv.createdAt);
-          return refDate.getUTCMonth() === targetCalMonth;
+          return targetCalMonth !== undefined ? refDate.getUTCMonth() === targetCalMonth : false;
         });
         const CATEGORIES = [
           { key: "TUITION", label: "Tuition Fee" },
@@ -588,7 +594,7 @@ export function ParentFeesDashboard() {
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-[#0F766E] cursor-pointer"
               >
-                {MONTHS.map((m) => (
+                {dynamicMonths.map((m) => (
                   <option key={m} value={m}>{m}</option>
                 ))}
               </select>

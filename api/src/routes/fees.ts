@@ -695,9 +695,11 @@ function computeInvoiceCents(fee: {
   const grossCents = fee.amountCents > 0 ? fee.amountCents : fee.amount * 100;
   const discountCents = fee.discountCents > 0 ? fee.discountCents : fee.discountAmount * 100;
   const paidCents = fee.paidCents > 0 ? fee.paidCents : fee.paidAmount * 100;
-  const netExpectedCents = fee.status === "WAIVED" ? 0 : Math.max(grossCents - discountCents, 0);
-  const outstandingCents = fee.status === "WAIVED" ? 0 : Math.max(netExpectedCents - paidCents, 0);
-  return { grossCents, discountCents, netExpectedCents, paidCents, outstandingCents };
+  const isNonCollectible = fee.status === "WAIVED" || fee.status === "CANCELLED";
+  const netExpectedCents = isNonCollectible ? 0 : Math.max(grossCents - discountCents, 0);
+  const paidOrZeroCents = fee.status === "WAIVED" ? 0 : paidCents;
+  const outstandingCents = isNonCollectible ? 0 : Math.max(netExpectedCents - paidOrZeroCents, 0);
+  return { grossCents, discountCents, netExpectedCents, paidCents: paidOrZeroCents, outstandingCents };
 }
 
 feesRouter.get(
@@ -924,6 +926,317 @@ feesRouter.get(
   }
 );
 
+const COLLECTION_MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+] as const;
+
+const COLLECTION_MONTH_SHORT = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+
+interface AcademicMonthSlot {
+  key: string; // e.g. "2026-09"
+  billingMonth: string; // e.g. "September 2026"
+  shortLabel: string; // e.g. "Sep 2026"
+  year: number;
+  monthIndex: number; // 0..11
+}
+
+function buildAcademicYearMonths(startDate: Date, endDate: Date): AcademicMonthSlot[] {
+  const slots: AcademicMonthSlot[] = [];
+  let y = startDate.getUTCFullYear();
+  let m = startDate.getUTCMonth();
+  const endY = endDate.getUTCFullYear();
+  const endM = endDate.getUTCMonth();
+  let guard = 0;
+  while ((y < endY || (y === endY && m <= endM)) && guard < 24) {
+    slots.push({
+      key: `${y}-${String(m + 1).padStart(2, "0")}`,
+      billingMonth: `${COLLECTION_MONTH_NAMES[m]} ${y}`,
+      shortLabel: `${COLLECTION_MONTH_SHORT[m]} ${y}`,
+      year: y,
+      monthIndex: m,
+    });
+    m += 1;
+    if (m >= 12) {
+      m = 0;
+      y += 1;
+    }
+    guard += 1;
+  }
+  return slots;
+}
+
+function parseBillingMonthSlot(
+  billingMonth: string | null | undefined,
+  dueDate: Date | null | undefined,
+  knownSlots: AcademicMonthSlot[],
+): AcademicMonthSlot | null {
+  const raw = (billingMonth || "").trim();
+  if (raw) {
+    const parts = raw.split(/\s+/);
+    const monthToken = parts[0]?.toLowerCase() ?? "";
+    const monthIdx = COLLECTION_MONTH_NAMES.findIndex(
+      (n, idx) => n.toLowerCase() === monthToken || COLLECTION_MONTH_SHORT[idx].toLowerCase() === monthToken,
+    );
+    if (monthIdx >= 0) {
+      const explicitYear = parts[1] && /^\d{4}$/.test(parts[1]) ? Number(parts[1]) : null;
+      if (explicitYear !== null) {
+        return {
+          key: `${explicitYear}-${String(monthIdx + 1).padStart(2, "0")}`,
+          billingMonth: `${COLLECTION_MONTH_NAMES[monthIdx]} ${explicitYear}`,
+          shortLabel: `${COLLECTION_MONTH_SHORT[monthIdx]} ${explicitYear}`,
+          year: explicitYear,
+          monthIndex: monthIdx,
+        };
+      }
+      const matched = knownSlots.find((s) => s.monthIndex === monthIdx);
+      if (matched) return matched;
+    }
+  }
+  if (dueDate) {
+    const y = dueDate.getUTCFullYear();
+    const m = dueDate.getUTCMonth();
+    return {
+      key: `${y}-${String(m + 1).padStart(2, "0")}`,
+      billingMonth: `${COLLECTION_MONTH_NAMES[m]} ${y}`,
+      shortLabel: `${COLLECTION_MONTH_SHORT[m]} ${y}`,
+      year: y,
+      monthIndex: m,
+    };
+  }
+  return null;
+}
+
+feesRouter.get(
+  "/fees/collection/sections/:sectionId/monthly-overview",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"),
+  async (req, res, next) => {
+    try {
+      const [school, scope] = await Promise.all([
+        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"]),
+        resolveBranchAndScope(req.authUser!.id),
+      ]);
+      const section = await prisma.section.findFirst({
+        where: { id: String(req.params.sectionId), classGroup: { schoolId: school.id } },
+        include: {
+          classGroup: {
+            include: {
+              academicYear: { select: { id: true, name: true, startDate: true, endDate: true } },
+            },
+          },
+        },
+      });
+      if (!section) {
+        throw new HttpError(404, "Section not found in your authorized branch.");
+      }
+      if (
+        (scope.assignedClassIds && scope.assignedClassIds.length && !scope.assignedClassIds.includes(section.classGroupId)) ||
+        (scope.assignedSectionIds && scope.assignedSectionIds.length && !scope.assignedSectionIds.includes(section.id))
+      ) {
+        throw new HttpError(403, "You are not assigned to this class or section.");
+      }
+
+      const categoryFilter = typeof req.query.category === "string" && req.query.category.trim() !== "" && req.query.category !== "ALL"
+        ? req.query.category.trim().toUpperCase()
+        : null;
+
+      const enrollments = await prisma.enrollment.findMany({
+        where: {
+          sectionId: section.id,
+          schoolId: school.id,
+          status: { in: ["ACTIVE", "PROMOTED", "RETAINED", "ALUMNI", "TRANSFERRED"] },
+        },
+        select: {
+          id: true,
+          studentId: true,
+          fees: {
+            where: {
+              OR: [
+                { collectionOwnerSchoolId: school.id },
+                { collectionOwnerSchoolId: null, schoolId: school.id },
+              ],
+              status: { not: "CANCELLED" },
+              ...(categoryFilter ? { type: categoryFilter as any } : {}),
+            },
+            select: {
+              id: true,
+              type: true,
+              billingMonth: true,
+              dueDate: true,
+              status: true,
+              amount: true,
+              discountAmount: true,
+              paidAmount: true,
+              amountCents: true,
+              discountCents: true,
+              paidCents: true,
+            },
+          },
+        },
+      });
+
+      const ay = section.classGroup.academicYear;
+      const baseSlots = buildAcademicYearMonths(ay.startDate, ay.endDate);
+      const slotMap = new Map<string, AcademicMonthSlot>(baseSlots.map((s) => [s.key, s]));
+
+      const now = Date.now();
+      let annualExpectedCents = 0;
+      let annualCollectedCents = 0;
+      let annualOutstandingCents = 0;
+      let annualTotalInvoices = 0;
+      const obligationStudentIds = new Set<string>();
+
+      // Per-month per-student accumulator so student counts never double-count multiple invoices in the same month
+      type StudentMonthAgg = { expectedCents: number; paidCents: number; outstandingCents: number; hasWaived: boolean; hasOverdue: boolean; invoiceCount: number };
+      const monthBuckets = new Map<string, {
+        slot: AcademicMonthSlot;
+        expectedCents: number;
+        collectedCents: number;
+        outstandingCents: number;
+        invoiceCount: number;
+        students: Map<string, StudentMonthAgg>;
+      }>();
+
+      for (const slot of baseSlots) {
+        monthBuckets.set(slot.key, {
+          slot,
+          expectedCents: 0,
+          collectedCents: 0,
+          outstandingCents: 0,
+          invoiceCount: 0,
+          students: new Map(),
+        });
+      }
+
+      for (const enr of enrollments) {
+        for (const f of enr.fees) {
+          const c = computeInvoiceCents(f);
+          annualTotalInvoices += 1;
+          annualExpectedCents += c.netExpectedCents;
+          annualCollectedCents += c.paidCents;
+          annualOutstandingCents += c.outstandingCents;
+          if (c.netExpectedCents > 0 || c.paidCents > 0) {
+            obligationStudentIds.add(enr.studentId);
+          }
+
+          const slot = parseBillingMonthSlot(f.billingMonth, f.dueDate, baseSlots);
+          if (!slot) continue;
+
+          if (!slotMap.has(slot.key)) {
+            slotMap.set(slot.key, slot);
+          }
+          let bucket = monthBuckets.get(slot.key);
+          if (!bucket) {
+            bucket = {
+              slot,
+              expectedCents: 0,
+              collectedCents: 0,
+              outstandingCents: 0,
+              invoiceCount: 0,
+              students: new Map(),
+            };
+            monthBuckets.set(slot.key, bucket);
+          }
+
+          bucket.expectedCents += c.netExpectedCents;
+          bucket.collectedCents += c.paidCents;
+          bucket.outstandingCents += c.outstandingCents;
+          bucket.invoiceCount += 1;
+
+          const curStu = bucket.students.get(enr.studentId) ?? {
+            expectedCents: 0,
+            paidCents: 0,
+            outstandingCents: 0,
+            hasWaived: false,
+            hasOverdue: false,
+            invoiceCount: 0,
+          };
+          curStu.expectedCents += c.netExpectedCents;
+          curStu.paidCents += c.paidCents;
+          curStu.outstandingCents += c.outstandingCents;
+          curStu.invoiceCount += 1;
+          if (f.status === "WAIVED") curStu.hasWaived = true;
+          if (c.outstandingCents > 0 && f.dueDate && f.dueDate.getTime() < now) curStu.hasOverdue = true;
+          bucket.students.set(enr.studentId, curStu);
+        }
+      }
+
+      const monthlyOverview = [...monthBuckets.values()]
+        .sort((a, b) => a.slot.key.localeCompare(b.slot.key))
+        .map((b) => {
+          let expectedStudents = 0;
+          let fullyPaidStudents = 0;
+          let partiallyPaidStudents = 0;
+          let unpaidStudents = 0;
+          let waivedStudents = 0;
+          let overdueStudents = 0;
+
+          for (const st of b.students.values()) {
+            if (st.expectedCents === 0 && st.hasWaived) {
+              waivedStudents += 1;
+              continue;
+            }
+            if (st.expectedCents > 0) {
+              expectedStudents += 1;
+              if (st.outstandingCents === 0) {
+                fullyPaidStudents += 1;
+              } else if (st.paidCents > 0) {
+                partiallyPaidStudents += 1;
+              } else {
+                unpaidStudents += 1;
+              }
+              if (st.hasOverdue) overdueStudents += 1;
+            }
+          }
+
+          return {
+            key: b.slot.key,
+            billingMonth: b.slot.billingMonth,
+            shortLabel: b.slot.shortLabel,
+            expectedCents: b.expectedCents,
+            collectedCents: b.collectedCents,
+            outstandingCents: b.outstandingCents,
+            expectedStudents,
+            fullyPaidStudents,
+            partiallyPaidStudents,
+            unpaidStudents,
+            waivedStudents,
+            overdueStudents,
+            invoiceCount: b.invoiceCount,
+          };
+        });
+
+      res.json({
+        section: {
+          id: section.id,
+          name: section.name,
+          classGroupId: section.classGroup.id,
+          classLabel: levelLabel(section.classGroup.level),
+          academicYearId: ay.id,
+          academicYearName: ay.name,
+          academicYearStartDate: ay.startDate,
+          academicYearEndDate: ay.endDate,
+        },
+        annualSummary: {
+          expectedCents: annualExpectedCents,
+          collectedCents: annualCollectedCents,
+          outstandingCents: annualOutstandingCents,
+          studentsWithObligations: obligationStudentIds.size,
+          totalEnrollments: enrollments.length,
+          totalInvoices: annualTotalInvoices,
+        },
+        monthlyOverview,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 feesRouter.get(
   "/fees/collection/sections/:sectionId/students",
   requireAuth,
@@ -953,11 +1266,55 @@ feesRouter.get(
       const page = Math.max(1, Number(req.query.page || 1));
       const pageSize = Math.min(200, Math.max(1, Number(req.query.pageSize || 50)));
       const search = req.query.search ? String(req.query.search).trim() : "";
+      const billingMonthFilter = typeof req.query.billingMonth === "string" && req.query.billingMonth.trim() !== "" && req.query.billingMonth !== "ALL"
+        ? req.query.billingMonth.trim()
+        : null;
+      const categoryFilter = typeof req.query.category === "string" && req.query.category.trim() !== "" && req.query.category !== "ALL"
+        ? req.query.category.trim().toUpperCase()
+        : null;
+
+      let billingMonthWhere: Prisma.StudentFeeWhereInput | null = null;
+      if (billingMonthFilter) {
+        const parsedSlot = parseBillingMonthSlot(billingMonthFilter, null, []);
+        if (parsedSlot) {
+          const monthStart = new Date(Date.UTC(parsedSlot.year, parsedSlot.monthIndex, 1, 0, 0, 0, 0));
+          const monthEnd = new Date(Date.UTC(parsedSlot.year, parsedSlot.monthIndex + 1, 1, 0, 0, 0, 0));
+          const monthShort = COLLECTION_MONTH_NAMES[parsedSlot.monthIndex];
+          billingMonthWhere = {
+            OR: [
+              { billingMonth: { equals: billingMonthFilter, mode: "insensitive" } },
+              { billingMonth: { equals: parsedSlot.billingMonth, mode: "insensitive" } },
+              { billingMonth: { equals: monthShort, mode: "insensitive" } },
+              {
+                billingMonth: null,
+                dueDate: { gte: monthStart, lt: monthEnd },
+              },
+            ],
+          };
+        } else {
+          billingMonthWhere = { billingMonth: { equals: billingMonthFilter, mode: "insensitive" } };
+        }
+      }
+
+      const feeScopeFilter: Prisma.StudentFeeWhereInput = {
+        AND: [
+          {
+            OR: [
+              { collectionOwnerSchoolId: school.id },
+              { collectionOwnerSchoolId: null, schoolId: school.id },
+            ],
+          },
+          { status: { not: "CANCELLED" } },
+          ...(categoryFilter ? [{ type: categoryFilter as any }] : []),
+          ...(billingMonthWhere ? [billingMonthWhere] : []),
+        ],
+      };
 
       const enrWhere: Prisma.EnrollmentWhereInput = {
         sectionId: section.id,
         schoolId: school.id,
         status: { in: ["ACTIVE", "PROMOTED", "RETAINED", "ALUMNI", "TRANSFERRED"] },
+        ...(billingMonthFilter ? { fees: { some: feeScopeFilter } } : {}),
         ...(search
           ? {
             student: {
@@ -991,34 +1348,41 @@ feesRouter.get(
               },
             },
             fees: {
-              where: {
-                OR: [
-                  { collectionOwnerSchoolId: school.id },
-                  { collectionOwnerSchoolId: null, schoolId: school.id },
-                ],
-              },
+              where: feeScopeFilter,
             },
             feeArrangements: { where: { isActive: true } },
           },
         }),
       ]);
 
+      const now = Date.now();
       const students = enrollments.map((enr) => {
+        let grossCents = 0;
+        let discountCents = 0;
         let expectedCents = 0;
         let paidCents = 0;
         let outstandingCents = 0;
+        let hasOverdue = false;
+        let allWaived = enr.fees.length > 0;
         for (const f of enr.fees) {
           const c = computeInvoiceCents(f);
+          grossCents += c.grossCents;
+          discountCents += c.discountCents;
           expectedCents += c.netExpectedCents;
           paidCents += c.paidCents;
           outstandingCents += c.outstandingCents;
+          if (f.status !== "WAIVED") allWaived = false;
+          if (c.outstandingCents > 0 && f.dueDate && f.dueDate.getTime() < now) hasOverdue = true;
         }
         const hasFree = enr.feeArrangements.some((a) => a.arrangementType === "FREE_EDUCATION");
-        let feeStatus: "PAID" | "PARTIAL" | "UNPAID" | "FREE" | "NO_FEES" = "NO_FEES";
-        if (hasFree || (enr.fees.length > 0 && expectedCents === 0)) {
+        let feeStatus: "PAID" | "PARTIAL" | "UNPAID" | "FREE" | "NO_FEES" | "WAIVED" | "OVERDUE" = "NO_FEES";
+        if (allWaived && enr.fees.length > 0) {
+          feeStatus = "WAIVED";
+        } else if (hasFree || (enr.fees.length > 0 && expectedCents === 0)) {
           feeStatus = "FREE";
         } else if (enr.fees.length > 0) {
-          if (outstandingCents === 0 && paidCents > 0) feeStatus = "PAID";
+          if (outstandingCents === 0 && (paidCents > 0 || expectedCents === 0)) feeStatus = "PAID";
+          else if (hasOverdue) feeStatus = "OVERDUE";
           else if (paidCents > 0) feeStatus = "PARTIAL";
           else feeStatus = "UNPAID";
         }
@@ -1034,6 +1398,8 @@ feesRouter.get(
           guardianName: g ? `${g.firstName} ${g.lastName}`.trim() : null,
           guardianPublicId: g?.publicId ?? null,
           guardianPhone: g?.phone ?? enr.student.phone ?? null,
+          grossCents,
+          discountCents,
           expectedCents,
           paidCents,
           outstandingCents,
