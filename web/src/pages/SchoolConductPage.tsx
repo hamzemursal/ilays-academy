@@ -241,6 +241,7 @@ export function SchoolConductPage() {
   const [decisionFineCategory, setDecisionFineCategory] = useState("REPEATED_LATENESS");
   const [decisionFineAmountUsd, setDecisionFineAmountUsd] = useState("10");
   const [decisionFineDueDate, setDecisionFineDueDate] = useState("");
+  const [decisionFineShare, setDecisionFineShare] = useState<"PARENT_AND_STUDENT" | "PARENT_ONLY" | "STUDENT_ONLY">("PARENT_AND_STUDENT");
   const [decisionReason, setDecisionReason] = useState("");
 
   // Admin Direct Report Creation + Local Draft Support
@@ -595,6 +596,7 @@ export function SchoolConductPage() {
               fineCategory: decisionFineCategory,
               amountCents: Math.round(Number(decisionFineAmountUsd) * 100),
               dueDate: decisionFineDueDate || null,
+              shareAudience: decisionFineShare,
             }
             : {}),
         }),
@@ -621,73 +623,74 @@ export function SchoolConductPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Top Banner Header — Rich Balanced Blue */}
-      <div className="relative overflow-hidden rounded-3xl border border-blue-500/30 bg-gradient-to-br from-blue-600 via-blue-700 to-sky-600 p-6 sm:p-8 text-white shadow-lg shadow-blue-600/15">
-        <div className="pointer-events-none absolute right-0 top-0 -mr-16 -mt-16 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
-        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white border border-white/25 backdrop-blur-xs">
-              <Shield className="h-3.5 w-3.5 text-blue-100" />
-              <span>School Administration · Conduct &amp; Welfare Center</span>
+      {/* Compact Responsive Header Card — Blue Border, White Center, Soft Colored Mini Cards */}
+      <div className="overflow-hidden rounded-2xl border-2 border-blue-600/85 bg-white shadow-sm">
+        <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-blue-500 to-teal-500" />
+        <div className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
+                <Shield className="h-3.5 w-3.5 text-blue-600" />
+                <span>School Administration · Conduct &amp; Welfare</span>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+                Student Conduct &amp; Welfare Reports
+              </h1>
+              <p className="text-xs text-slate-500 max-w-2xl">
+                Review teacher reports, issue disciplinary fines when needed, and control sharing with parents and students.
+              </p>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Student Conduct, Welfare &amp; Case Management
-            </h1>
-            <p className="text-sm text-blue-100 max-w-2xl leading-relaxed">
-              Review teacher conduct reports, click <strong className="text-white">Accept / Approve</strong>, and configure
-              sharing options with parents or students. Teacher identity is kept strictly confidential.
-            </p>
-          </div>
 
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => loadData()}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-xs transition cursor-pointer"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
-            </button>
-            {hasSavedDraft && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
-                type="button"
-                onClick={resumeConductDraft}
-                className="inline-flex items-center gap-2 rounded-2xl bg-amber-400 hover:bg-amber-300 px-4 py-2.5 text-sm font-bold text-slate-900 shadow-sm transition cursor-pointer"
+                onClick={() => loadData()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 transition cursor-pointer"
               >
-                <FileText className="h-4 w-4" />
-                <span>Resume Draft</span>
+                <RefreshCw className={`h-3.5 w-3.5 text-blue-600 ${loading ? "animate-spin" : ""}`} />
+                <span>Refresh</span>
               </button>
-            )}
-            <button
-              onClick={openAdminCreateModal}
-              className="inline-flex items-center gap-2.5 rounded-2xl bg-white hover:bg-blue-50 px-5 py-3 text-sm font-bold text-blue-700 shadow-sm transition transform hover:-translate-y-0.5 cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              <span>New Conduct Report</span>
-            </button>
+              {hasSavedDraft && (
+                <button
+                  type="button"
+                  onClick={resumeConductDraft}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 px-3 py-2 text-xs font-bold text-amber-900 transition cursor-pointer"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  <span>Resume Draft</span>
+                </button>
+              )}
+              <button
+                onClick={openAdminCreateModal}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>New Conduct Report</span>
+              </button>
+            </div>
           </div>
-        </div>
 
-        {/* Stats Metrics */}
-        <div className="mt-6 pt-6 border-t border-white/20 grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div className="bg-white/15 border border-white/20 rounded-2xl p-3 backdrop-blur-xs">
-            <span className="text-[11px] font-semibold text-blue-100 uppercase tracking-wider">Total Reports</span>
-            <div className="text-xl font-bold text-white mt-1">{stats.total}</div>
-          </div>
-          <div className="bg-white/15 border border-white/20 rounded-2xl p-3 backdrop-blur-xs">
-            <span className="text-[11px] font-semibold text-sky-100 uppercase tracking-wider">Submitted</span>
-            <div className="text-xl font-bold text-white mt-1">{stats.submitted}</div>
-          </div>
-          <div className="bg-white/15 border border-white/20 rounded-2xl p-3 backdrop-blur-xs">
-            <span className="text-[11px] font-semibold text-amber-200 uppercase tracking-wider">Under Review</span>
-            <div className="text-xl font-bold text-amber-200 mt-1">{stats.underReview}</div>
-          </div>
-          <div className="bg-white/15 border border-white/20 rounded-2xl p-3 backdrop-blur-xs">
-            <span className="text-[11px] font-semibold text-rose-200 uppercase tracking-wider">Action Required</span>
-            <div className="text-xl font-bold text-rose-200 mt-1">{stats.actionRequired}</div>
-          </div>
-          <div className="bg-white/15 border border-white/20 rounded-2xl p-3 backdrop-blur-xs">
-            <span className="text-[11px] font-semibold text-emerald-200 uppercase tracking-wider">Resolved</span>
-            <div className="text-xl font-bold text-emerald-200 mt-1">{stats.resolved + stats.closed}</div>
+          {/* Compact Soft-Colored Mini Stat Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3">
+              <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Total Reports</span>
+              <div className="text-xl font-black text-blue-950 mt-0.5">{stats.total}</div>
+            </div>
+            <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3">
+              <span className="text-[10px] font-bold text-sky-700 uppercase tracking-wider">Submitted</span>
+              <div className="text-xl font-black text-sky-950 mt-0.5">{stats.submitted}</div>
+            </div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+              <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider">Under Review</span>
+              <div className="text-xl font-black text-amber-950 mt-0.5">{stats.underReview}</div>
+            </div>
+            <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3">
+              <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Action Required</span>
+              <div className="text-xl font-black text-rose-900 mt-0.5">{stats.actionRequired}</div>
+            </div>
+            <div className="col-span-2 sm:col-span-1 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Resolved</span>
+              <div className="text-xl font-black text-emerald-900 mt-0.5">{stats.resolved + stats.closed}</div>
+            </div>
           </div>
         </div>
       </div>
@@ -718,180 +721,180 @@ export function SchoolConductPage() {
 
       {!(selectedReportId && detail) && (
         <>
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && loadData()}
-              placeholder="Search student name, permanent ID, report number, or title..."
-              className="w-full rounded-2xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm focus:border-indigo-500 focus:outline-none"
-            />
+          {/* Filter and Search Bar */}
+          <div className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && loadData()}
+                  placeholder="Search student name, permanent ID, report number, or title..."
+                  className="w-full rounded-2xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={severityFilter}
+                  onChange={(e) => setSeverityFilter(e.target.value)}
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 bg-white focus:outline-none"
+                >
+                  <option value="ALL">All Severities</option>
+                  <option value="LOW">Low</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High</option>
+                  <option value="URGENT">Urgent</option>
+                </select>
+
+                <select
+                  value={sensitiveFilter}
+                  onChange={(e) => setSensitiveFilter(e.target.value)}
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 bg-white focus:outline-none"
+                >
+                  <option value="ALL">All Levels</option>
+                  <option value="TRUE">Safeguarding Only</option>
+                  <option value="FALSE">Standard Only</option>
+                </select>
+
+                <button
+                  onClick={() => loadData()}
+                  className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 transition"
+                >
+                  Filter
+                </button>
+              </div>
+            </div>
+
+            {/* Status Pills */}
+            <div className="flex items-center gap-2 overflow-x-auto pt-3 border-t border-slate-100">
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">Status:</span>
+              {["ALL", "SUBMITTED", "UNDER_REVIEW", "ACTION_REQUIRED", "RESOLVED", "CLOSED"].map((st) => (
+                <button
+                  key={st}
+                  onClick={() => setStatusFilter(st)}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition shrink-0 ${statusFilter === st
+                    ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                >
+                  {st === "ALL" ? "All" : statusStyles[st]?.label || st}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={severityFilter}
-              onChange={(e) => setSeverityFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 bg-white focus:outline-none"
-            >
-              <option value="ALL">All Severities</option>
-              <option value="LOW">Low</option>
-              <option value="MEDIUM">Medium</option>
-              <option value="HIGH">High</option>
-              <option value="URGENT">Urgent</option>
-            </select>
-
-            <select
-              value={sensitiveFilter}
-              onChange={(e) => setSensitiveFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 bg-white focus:outline-none"
-            >
-              <option value="ALL">All Levels</option>
-              <option value="TRUE">Safeguarding Only</option>
-              <option value="FALSE">Standard Only</option>
-            </select>
-
-            <button
-              onClick={() => loadData()}
-              className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 transition"
-            >
-              Filter
-            </button>
-          </div>
-        </div>
-
-        {/* Status Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pt-3 border-t border-slate-100">
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-1">Status:</span>
-          {["ALL", "SUBMITTED", "UNDER_REVIEW", "ACTION_REQUIRED", "RESOLVED", "CLOSED"].map((st) => (
-            <button
-              key={st}
-              onClick={() => setStatusFilter(st)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition shrink-0 ${statusFilter === st
-                ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-            >
-              {st === "ALL" ? "All" : statusStyles[st]?.label || st}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Reports Table */}
-      {loading ? (
-        <div className="flex h-64 items-center justify-center rounded-3xl border border-slate-200 bg-white">
-          <RefreshCw className="h-7 w-7 animate-spin text-indigo-600" />
-        </div>
-      ) : reports.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center">
-          <FileText className="mx-auto h-10 w-10 text-slate-300" />
-          <h4 className="mt-3 text-base font-bold text-slate-800">No reports found</h4>
-          <p className="mt-1 text-sm text-slate-500">Try adjusting your filters or create a new direct report.</p>
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left text-sm text-slate-700">
-              <thead className="bg-slate-50/80 border-b border-slate-200 text-[11px] uppercase font-extrabold text-slate-500 tracking-wider whitespace-nowrap">
-                <tr>
-                  <th className="px-5 py-4 whitespace-nowrap">Report #</th>
-                  <th className="px-5 py-4 whitespace-nowrap">Student</th>
-                  <th className="px-5 py-4 whitespace-nowrap">Incident</th>
-                  <th className="px-5 py-4 whitespace-nowrap">Reporter</th>
-                  <th className="px-5 py-4 whitespace-nowrap">Status</th>
-                  <th className="px-5 py-4 whitespace-nowrap">Sharing Audience</th>
-                  <th className="px-5 py-4 text-right whitespace-nowrap">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {reports.map((r) => {
-                  const statusStyle = statusStyles[r.status] || statusStyles.DRAFT;
-                  return (
-                    <tr
-                      key={r.id}
-                      onClick={() => openReportDetail(r.id)}
-                      className="hover:bg-indigo-50/40 transition cursor-pointer"
-                    >
-                      <td className="px-5 py-4 font-mono font-bold text-xs text-indigo-700">{r.reportNumber}</td>
-                      <td className="px-5 py-4">
-                        <div className="font-bold text-slate-900">{r.studentName}</div>
-                        <div className="text-xs text-slate-400">
-                          {r.classLabel} · Section {r.sectionName} · ID: {r.studentPermanentId}
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 max-w-xs">
-                        <div className="font-semibold text-slate-900 truncate">{r.title}</div>
-                        <div className="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5">
-                          {r.isPositive ? (
-                            <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md">
-                              Merit
+          {/* Reports Table */}
+          {loading ? (
+            <div className="flex h-64 items-center justify-center rounded-3xl border border-slate-200 bg-white">
+              <RefreshCw className="h-7 w-7 animate-spin text-indigo-600" />
+            </div>
+          ) : reports.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-12 text-center">
+              <FileText className="mx-auto h-10 w-10 text-slate-300" />
+              <h4 className="mt-3 text-base font-bold text-slate-800">No reports found</h4>
+              <p className="mt-1 text-sm text-slate-500">Try adjusting your filters or create a new direct report.</p>
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[820px] text-left text-sm text-slate-700">
+                  <thead className="bg-slate-50/80 border-b border-slate-200 text-[11px] uppercase font-extrabold text-slate-500 tracking-wider whitespace-nowrap">
+                    <tr>
+                      <th className="px-5 py-4 whitespace-nowrap">Report #</th>
+                      <th className="px-5 py-4 whitespace-nowrap">Student</th>
+                      <th className="px-5 py-4 whitespace-nowrap">Incident</th>
+                      <th className="px-5 py-4 whitespace-nowrap">Reporter</th>
+                      <th className="px-5 py-4 whitespace-nowrap">Status</th>
+                      <th className="px-5 py-4 whitespace-nowrap">Sharing Audience</th>
+                      <th className="px-5 py-4 text-right whitespace-nowrap">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {reports.map((r) => {
+                      const statusStyle = statusStyles[r.status] || statusStyles.DRAFT;
+                      return (
+                        <tr
+                          key={r.id}
+                          onClick={() => openReportDetail(r.id)}
+                          className="hover:bg-indigo-50/40 transition cursor-pointer"
+                        >
+                          <td className="px-5 py-4 font-mono font-bold text-xs text-indigo-700">{r.reportNumber}</td>
+                          <td className="px-5 py-4">
+                            <div className="font-bold text-slate-900">{r.studentName}</div>
+                            <div className="text-xs text-slate-400">
+                              {r.classLabel} · Section {r.sectionName} · ID: {r.studentPermanentId}
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 max-w-xs">
+                            <div className="font-semibold text-slate-900 truncate">{r.title}</div>
+                            <div className="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5">
+                              {r.isPositive ? (
+                                <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md">
+                                  Merit
+                                </span>
+                              ) : (
+                                <span className="text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded-md">
+                                  Misconduct
+                                </span>
+                              )}
+                              <span>· {new Date(r.incidentDate).toLocaleDateString()}</span>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-xl">
+                              <User className="h-3.5 w-3.5 text-slate-500" />
+                              {r.reporterName}
                             </span>
-                          ) : (
-                            <span className="text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded-md">
-                              Misconduct
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold ${statusStyle.badge}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
+                              {statusStyle.label}
                             </span>
-                          )}
-                          <span>· {new Date(r.incidentDate).toLocaleDateString()}</span>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-xl">
-                          <User className="h-3.5 w-3.5 text-slate-500" />
-                          {r.reporterName}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-bold ${statusStyle.badge}`}>
-                          <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
-                          {statusStyle.label}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        {r.isSensitive ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">
-                            <Lock className="h-3 w-3" /> Safeguarding Restricted
-                          </span>
-                        ) : (
-                          <div className="flex items-center gap-1 text-xs">
-                            {r.isParentVisible && r.isStudentVisible ? (
-                              <span className="bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-lg font-bold text-[11px]">
-                                🌟 Parent & Student
-                              </span>
-                            ) : r.isParentVisible ? (
-                              <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold text-[11px]">
-                                👨‍👩‍👧 Parent Only
-                              </span>
-                            ) : r.isStudentVisible ? (
-                              <span className="bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg font-bold text-[11px]">
-                                🎓 Student Only
+                          </td>
+                          <td className="px-5 py-4">
+                            {r.isSensitive ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">
+                                <Lock className="h-3 w-3" /> Safeguarding Restricted
                               </span>
                             ) : (
-                              <span className="bg-slate-100 text-slate-600 border border-slate-200 px-2.5 py-1 rounded-lg text-[11px] font-medium">
-                                🔒 Internal Only
-                              </span>
+                              <div className="flex items-center gap-1 text-xs">
+                                {r.isParentVisible && r.isStudentVisible ? (
+                                  <span className="bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-lg font-bold text-[11px]">
+                                    🌟 Parent & Student
+                                  </span>
+                                ) : r.isParentVisible ? (
+                                  <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold text-[11px]">
+                                    👨‍👩‍👧 Parent Only
+                                  </span>
+                                ) : r.isStudentVisible ? (
+                                  <span className="bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg font-bold text-[11px]">
+                                    🎓 Student Only
+                                  </span>
+                                ) : (
+                                  <span className="bg-slate-100 text-slate-600 border border-slate-200 px-2.5 py-1 rounded-lg text-[11px] font-medium">
+                                    🔒 Internal Only
+                                  </span>
+                                )}
+                              </div>
                             )}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-5 py-4 text-right">
-                        <button className="rounded-xl p-2 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 transition">
-                          <ChevronRight className="h-5 w-5" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+                          </td>
+                          <td className="px-5 py-4 text-right">
+                            <button className="rounded-xl p-2 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 transition">
+                              <ChevronRight className="h-5 w-5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -1395,40 +1398,67 @@ export function SchoolConductPage() {
                     </div>
 
                     {decisionMode === "ISSUE_FINE" && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <label className="text-xs font-bold text-slate-700">
-                          Fine Category
-                          <select
-                            value={decisionFineCategory}
-                            onChange={(e) => setDecisionFineCategory(e.target.value)}
-                            className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-2.5 text-xs font-semibold"
-                          >
-                            {FINE_CATEGORIES.map((c) => (
-                              <option key={c.value} value={c.value}>{c.label}</option>
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          <label className="text-xs font-bold text-slate-700">
+                            Fine Category
+                            <select
+                              value={decisionFineCategory}
+                              onChange={(e) => setDecisionFineCategory(e.target.value)}
+                              className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-2.5 text-xs font-semibold bg-white"
+                            >
+                              {FINE_CATEGORIES.map((c) => (
+                                <option key={c.value} value={c.value}>{c.label}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="text-xs font-bold text-slate-700">
+                            Amount (USD)
+                            <input
+                              type="number"
+                              min="0.5"
+                              step="0.01"
+                              value={decisionFineAmountUsd}
+                              onChange={(e) => setDecisionFineAmountUsd(e.target.value)}
+                              className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-3 text-xs font-bold bg-white"
+                              required
+                            />
+                          </label>
+                          <label className="text-xs font-bold text-slate-700">
+                            Due Date (optional)
+                            <input
+                              type="date"
+                              value={decisionFineDueDate}
+                              onChange={(e) => setDecisionFineDueDate(e.target.value)}
+                              className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-2.5 text-xs bg-white"
+                            />
+                          </label>
+                        </div>
+                        <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3 space-y-1.5">
+                          <span className="text-[11px] font-bold text-teal-900 block">
+                            Required Fine Sharing (Parent / Student must be notified when charging a fine):
+                          </span>
+                          <div className="flex flex-wrap gap-2">
+                            {[
+                              { id: "PARENT_AND_STUDENT", label: "Parent & Student" },
+                              { id: "PARENT_ONLY", label: "Parent Only" },
+                              { id: "STUDENT_ONLY", label: "Student Only" },
+                            ].map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setDecisionFineShare(opt.id as any)}
+                                className={`rounded-lg px-3 py-1 text-xs font-bold border transition cursor-pointer ${
+                                  decisionFineShare === opt.id
+                                    ? "bg-[#0F766E] text-white border-[#0F766E]"
+                                    : "bg-white text-slate-700 border-slate-200 hover:bg-teal-50"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
                             ))}
-                          </select>
-                        </label>
-                        <label className="text-xs font-bold text-slate-700">
-                          Amount (USD)
-                          <input
-                            type="number"
-                            min="0.5"
-                            step="0.01"
-                            value={decisionFineAmountUsd}
-                            onChange={(e) => setDecisionFineAmountUsd(e.target.value)}
-                            className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-3 text-xs font-bold"
-                            required
-                          />
-                        </label>
-                        <label className="text-xs font-bold text-slate-700">
-                          Due Date (optional)
-                          <input
-                            type="date"
-                            value={decisionFineDueDate}
-                            onChange={(e) => setDecisionFineDueDate(e.target.value)}
-                            className="mt-1 h-9 w-full rounded-xl border border-slate-200 px-2.5 text-xs"
-                          />
-                        </label>
+                          </div>
+                        </div>
                       </div>
                     )}
 
@@ -1489,11 +1519,10 @@ export function SchoolConductPage() {
                         type="button"
                         disabled={actionLoading}
                         onClick={() => handleSetSharingAudience("INTERNAL_ONLY")}
-                        className={`rounded-2xl p-3.5 text-center border-2 transition cursor-pointer ${
-                          !detail.isParentVisible && !detail.isStudentVisible
-                            ? "bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-slate-900/10"
-                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                        }`}
+                        className={`rounded-2xl p-3.5 text-center border-2 transition cursor-pointer ${!detail.isParentVisible && !detail.isStudentVisible
+                          ? "bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-slate-900/10"
+                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                          }`}
                       >
                         <div className="text-xs font-extrabold">🔒 Internal Only</div>
                         <div className={`text-[10px] mt-1 ${!detail.isParentVisible && !detail.isStudentVisible ? "text-slate-300" : "text-slate-500"}`}>School History Only</div>
@@ -1504,11 +1533,10 @@ export function SchoolConductPage() {
                         type="button"
                         disabled={actionLoading}
                         onClick={() => handleSetSharingAudience("PARENT_ONLY")}
-                        className={`rounded-2xl p-3.5 text-center border-2 transition cursor-pointer ${
-                          detail.isParentVisible && !detail.isStudentVisible
-                            ? "bg-emerald-600 text-white border-emerald-600 shadow-md ring-2 ring-emerald-600/10"
-                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                        }`}
+                        className={`rounded-2xl p-3.5 text-center border-2 transition cursor-pointer ${detail.isParentVisible && !detail.isStudentVisible
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-md ring-2 ring-emerald-600/10"
+                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                          }`}
                       >
                         <div className="text-xs font-extrabold">👨‍👩‍👧 Parent</div>
                         <div className={`text-[10px] mt-1 ${detail.isParentVisible && !detail.isStudentVisible ? "text-emerald-100" : "text-slate-500"}`}>Share with Parent</div>
@@ -1519,11 +1547,10 @@ export function SchoolConductPage() {
                         type="button"
                         disabled={actionLoading}
                         onClick={() => handleSetSharingAudience("STUDENT_ONLY")}
-                        className={`rounded-2xl p-3.5 text-center border-2 transition cursor-pointer ${
-                          !detail.isParentVisible && detail.isStudentVisible
-                            ? "bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-600/10"
-                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                        }`}
+                        className={`rounded-2xl p-3.5 text-center border-2 transition cursor-pointer ${!detail.isParentVisible && detail.isStudentVisible
+                          ? "bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-600/10"
+                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                          }`}
                       >
                         <div className="text-xs font-extrabold">🎓 Student</div>
                         <div className={`text-[10px] mt-1 ${!detail.isParentVisible && detail.isStudentVisible ? "text-blue-100" : "text-slate-500"}`}>Share with Student</div>
@@ -1534,11 +1561,10 @@ export function SchoolConductPage() {
                         type="button"
                         disabled={actionLoading}
                         onClick={() => handleSetSharingAudience("PARENT_AND_STUDENT")}
-                        className={`rounded-2xl p-3.5 text-center border-2 transition cursor-pointer ${
-                          detail.isParentVisible && detail.isStudentVisible
-                            ? "bg-[#0F766E] text-white border-[#0F766E] shadow-md ring-2 ring-teal-600/15"
-                            : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                        }`}
+                        className={`rounded-2xl p-3.5 text-center border-2 transition cursor-pointer ${detail.isParentVisible && detail.isStudentVisible
+                          ? "bg-[#0F766E] text-white border-[#0F766E] shadow-md ring-2 ring-teal-600/15"
+                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                          }`}
                       >
                         <div className="text-xs font-extrabold">🌟 Both</div>
                         <div className={`text-[10px] mt-1 ${detail.isParentVisible && detail.isStudentVisible ? "text-teal-100" : "text-slate-500"}`}>Parent &amp; Student</div>
@@ -1645,66 +1671,6 @@ export function SchoolConductPage() {
                   <div className="rounded-xl bg-amber-50/70 p-3.5 border border-amber-200 text-xs text-amber-950">
                     <span className="font-bold">Actions Taken by Teacher:</span>
                     <p className="mt-1 leading-relaxed">{detail.actionsTakenByTeacher}</p>
-                  </div>
-                )}
-              </div>
-
-              {/* 7. STATUS & CASE MANAGEMENT */}
-              <div className="rounded-2xl border border-slate-200 p-5 space-y-3.5 bg-white">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                  Case Management & Staff Assignment
-                </span>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Overall Status</label>
-                    <select
-                      value={newStatus}
-                      onChange={(e) => setNewStatus(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold focus:outline-none"
-                    >
-                      <option value="SUBMITTED">Submitted</option>
-                      <option value="UNDER_REVIEW">Under Review</option>
-                      <option value="ACTION_REQUIRED">Action Required</option>
-                      <option value="RESOLVED">Resolved</option>
-                      <option value="CLOSED">Closed</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Assign Staff Member</label>
-                    <select
-                      value={selectedAssignee}
-                      onChange={(e) => handleAssigneeChange(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold focus:outline-none"
-                    >
-                      <option value="">-- Select Staff Member --</option>
-                      {staffOptions.map((st) => (
-                        <option key={st.id} value={st.id}>
-                          {st.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {newStatus !== detail.status && (
-                  <div className="space-y-2 pt-2 border-t border-slate-100">
-                    <input
-                      type="text"
-                      value={statusComment}
-                      onChange={(e) => setStatusComment(e.target.value)}
-                      placeholder="Enter status change note or outcome details..."
-                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs focus:outline-none bg-white"
-                    />
-                    <button
-                      type="button"
-                      disabled={actionLoading}
-                      onClick={handleStatusChange}
-                      className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700"
-                    >
-                      {actionLoading ? "Updating..." : "Update Status"}
-                    </button>
                   </div>
                 )}
               </div>

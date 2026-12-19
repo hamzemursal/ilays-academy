@@ -1213,6 +1213,7 @@ conductRouter.post("/school/conduct/reports/:id/decision", requireAuth, requireR
       fineCategory: z.nativeEnum(DisciplinaryFineCategory).optional(),
       amountCents: z.number().int().positive().optional(),
       dueDate: z.string().optional().nullable(),
+      shareAudience: z.enum(["PARENT_ONLY", "STUDENT_ONLY", "PARENT_AND_STUDENT"]).optional(),
     }).safeParse(req.body);
     if (!parsed.success) {
       throw new HttpError(400, "Valid decision and reason (min 5 characters) are required.");
@@ -1247,6 +1248,28 @@ conductRouter.post("/school/conduct/reports/:id/decision", requireAuth, requireR
         conductReportId: report.id,
         decisionReason: parsed.data.reason,
       });
+
+      // Issuing a fine must be shared with Parent, Student, or Both (unless safeguarding-restricted)
+      if (!report.isSensitive) {
+        const requestedAudience = parsed.data.shareAudience;
+        const needsAutoShare = !report.isParentVisible && !report.isStudentVisible;
+        if (requestedAudience || needsAutoShare) {
+          const aud = requestedAudience ?? "PARENT_AND_STUDENT";
+          const nextParent = aud === "PARENT_ONLY" || aud === "PARENT_AND_STUDENT";
+          const nextStudent = aud === "STUDENT_ONLY" || aud === "PARENT_AND_STUDENT";
+          const nextVisibility = nextParent
+            ? ConductVisibilityLevel.PARENT_APPROVED
+            : ConductVisibilityLevel.STUDENT_APPROVED;
+          await prisma.conductReport.update({
+            where: { id: report.id },
+            data: {
+              isParentVisible: nextParent,
+              isStudentVisible: nextStudent,
+              visibilityLevel: nextVisibility,
+            },
+          });
+        }
+      }
 
       res.status(201).json({
         decision: "ISSUE_FINE",

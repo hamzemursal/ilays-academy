@@ -86,30 +86,69 @@ export function StudentConductPage() {
 
   return (
     <div className="space-y-5 max-w-6xl mx-auto pb-10">
-      {/* Rich Blue Student Portal Header */}
-      <section className="relative overflow-hidden rounded-3xl border border-blue-500/30 bg-gradient-to-br from-blue-600 via-blue-700 to-sky-600 p-6 sm:p-7 text-white shadow-lg shadow-blue-600/15">
-        <div className="pointer-events-none absolute right-0 top-0 -mr-16 -mt-16 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-100 border border-white/20">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Student Portal · Anshaxa &amp; Horumarka</span>
+      {/* Compact Responsive Header Card — Blue Border, White Center, Colorful Mini Cards */}
+      <section className="overflow-hidden rounded-2xl border-2 border-blue-600/85 bg-white shadow-sm">
+        <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-blue-500 to-teal-500" />
+        <div className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
+                <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
+                <span>Student Portal · Anshaxa &amp; Horumarka</span>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+                Conduct &amp; Merits{studentName ? ` · ${studentName}` : ""}
+              </h1>
+              <p className="text-xs text-slate-500 max-w-xl">
+                View your official recognitions, conduct notices, and any linked disciplinary fines.
+              </p>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Conduct &amp; Merits{studentName ? ` · ${studentName}` : ""}
-            </h1>
-            <p className="text-xs sm:text-sm text-blue-100 max-w-xl">
-              View your school achievements, leadership recognitions, conduct notices, and any linked disciplinary fines.
-            </p>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              className="inline-flex items-center justify-center gap-1.5 self-start sm:self-auto rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-bold text-white transition cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => void loadData()}
-            className="inline-flex items-center justify-center gap-1.5 self-start sm:self-auto rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2 text-xs font-bold text-white transition cursor-pointer"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
-          </button>
+
+          {/* 4 Colorful Mini Stat Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700">Total Records</span>
+                <FileText className="h-3.5 w-3.5 text-blue-600" />
+              </div>
+              <div className="mt-1 text-xl font-black text-blue-950">{reports.length}</div>
+            </div>
+
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Positive Merits</span>
+                <Award className="h-3.5 w-3.5 text-emerald-600" />
+              </div>
+              <div className="mt-1 text-xl font-black text-emerald-900">{positiveMerits.length}</div>
+            </div>
+
+            <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#0F766E]">Action Notices</span>
+                <ShieldCheck className="h-3.5 w-3.5 text-[#0F766E]" />
+              </div>
+              <div className="mt-1 text-xl font-black text-teal-950">{actionPlans.length}</div>
+            </div>
+
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Fine Balance</span>
+                <Wallet className="h-3.5 w-3.5 text-amber-700" />
+              </div>
+              <div className={`mt-1 text-xl font-black ${totalFineRemaining > 0 ? "text-rose-600" : "text-amber-950"}`}>
+                ${totalFineRemaining.toLocaleString("en-US")}
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -118,51 +157,6 @@ export function StudentConductPage() {
           {error}
         </div>
       )}
-
-      {/* 4 Summary KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Records</span>
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
-              <FileText className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-2 text-2xl font-black text-slate-900 tracking-tight">{reports.length}</div>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Positive Merits</span>
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600">
-              <Award className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-2 text-2xl font-black text-emerald-600 tracking-tight">{positiveMerits.length}</div>
-        </div>
-
-        <div className="rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Action Notices</span>
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
-              <ShieldCheck className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-2 text-2xl font-black text-slate-900 tracking-tight">{actionPlans.length}</div>
-        </div>
-
-        <div className="rounded-2xl border border-amber-100 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Fine Balance</span>
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600">
-              <Wallet className="h-4 w-4" />
-            </span>
-          </div>
-          <div className={`mt-2 text-2xl font-black tracking-tight ${totalFineRemaining > 0 ? "text-rose-600" : "text-slate-900"}`}>
-            ${totalFineRemaining.toLocaleString("en-US")}
-          </div>
-        </div>
-      </div>
 
       {/* Records List */}
       {loading ? (
