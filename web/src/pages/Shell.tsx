@@ -403,6 +403,7 @@ export function Shell({
         : user.role === "PARENT"
           ? [
             { to: "/parent/dashboard", label: "Carruurteyda", icon: "children" },
+            { to: "/parent/conduct", label: "Anshaxa & Horumarka", icon: "conduct" },
             { to: "/parent/attendance", label: "Joogitaanka", icon: "attendance" },
             { to: "/parent/fees", label: "Kharashaadka", icon: "finance" },
             { to: "/parent/results", label: "Natiijooyinka", icon: "exams" },

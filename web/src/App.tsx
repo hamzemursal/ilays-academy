@@ -42,6 +42,7 @@ import { SchoolAdminProfilePage } from "./pages/SchoolAdminProfilePage";
 import { TeacherConductPage } from "./pages/TeacherConductPage";
 import { SchoolConductPage } from "./pages/SchoolConductPage";
 import { StudentConductPage } from "./pages/StudentConductPage";
+import { ParentConductPage } from "./pages/ParentConductPage";
 import { AboutIlaysAcademyPage } from "./pages/AboutIlaysAcademyPage";
 
 export function App() {
@@ -131,6 +132,7 @@ export function App() {
       <Route path="/staff/attendance" element={<Protected user={user} role="STAFF" title="Attendance"><AttendancePage /></Protected>} />
       <Route path="/staff/profile" element={<Protected user={user} role="STAFF" title="Staff profile">{user ? <StaffMyProfilePage user={user} /> : null}</Protected>} />
       <Route path="/parent/dashboard" element={<Protected user={user} role="PARENT" title="My children"><ParentDashboard /></Protected>} />
+      <Route path="/parent/conduct" element={<Protected user={user} role="PARENT" title="Anshaxa & Horumarka"><ParentConductPage /></Protected>} />
       <Route path="/parent/attendance" element={<Protected user={user} role="PARENT" title="Attendance"><ParentAttendancePage /></Protected>} />
       <Route path="/parent/results" element={<Protected user={user} role="PARENT" title="Natiijooyinka"><ParentResultsPage /></Protected>} />
       <Route path="/parent/children/:studentId" element={<Protected user={user} role="PARENT" title="Child profile"><ParentChildPage /></Protected>} />
