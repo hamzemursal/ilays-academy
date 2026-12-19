@@ -1081,7 +1081,7 @@ type Profile = {
   }>;
 };
 
-const tabs = ["Profile", "Attendance", "Subjects", "Results", "Fees", "Documents", "Timeline"] as const;
+const tabs = ["Profile", "Attendance", "Subjects", "Results", "Fees", "Conduct", "Documents", "Timeline"] as const;
 
 type DocRow = {
   id: string;
@@ -1167,9 +1167,36 @@ export function StudentProfilePage() {
   });
   const [guardianQuery, setGuardianQuery] = useState("");
   const [guardianHits, setGuardianHits] = useState<Array<{ id: string; publicId: string; firstName: string; lastName: string; phone: string; email: string | null; portalStatus?: string; photoUrl?: string | null }>>([]);
+  const [conductReports, setConductReports] = useState<Array<{
+    id: string;
+    reportNumber: string;
+    category: string;
+    severity: string;
+    isPositive: boolean;
+    title: string;
+    description: string;
+    incidentDate: string;
+    status: string;
+    classLabel: string;
+    sectionName: string;
+    academicYear: string;
+    isParentVisible: boolean;
+    isStudentVisible: boolean;
+    fine?: { id: string; invoiceNumber: string; fineCategoryLabel: string; amountUsd: number; paidUsd: number; status: string } | null;
+  }>>([]);
+  const [conductLoading, setConductLoading] = useState(false);
   const [isManagingGuardians, setIsManagingGuardians] = useState(false);
   const [parentAssignMode, setParentAssignMode] = useState<"search" | "new">("search");
   const [relationship, setRelationship] = useState("GUARDIAN");
+
+  useEffect(() => {
+    if (!profile?.id) return;
+    setConductLoading(true);
+    api<{ reports: typeof conductReports }>(`/api/v1/school/conduct/reports?studentId=${encodeURIComponent(profile.id)}`)
+      .then((res) => setConductReports(res.reports || []))
+      .catch(() => setConductReports([]))
+      .finally(() => setConductLoading(false));
+  }, [profile?.id]);
 
   useEffect(() => {
     if (!showLinkGuardian && !isManagingGuardians && !linkParentOpen) return;
@@ -1772,8 +1799,8 @@ export function StudentProfilePage() {
             </div>
           </div>
 
-          {/* ACTION BUTTONS (Clean, Responsive, Elevated) */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* ACTION BUTTONS (Compact, Responsive, Clean) */}
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -1781,7 +1808,7 @@ export function StudentProfilePage() {
                 setMessage("");
                 setEditing(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 hover:border-slate-300 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition cursor-pointer"
             >
               <Pencil className="h-3.5 w-3.5 text-slate-500" />
               <span>Edit Profile</span>
@@ -1797,10 +1824,10 @@ export function StudentProfilePage() {
                   setPlacementSection("");
                   setTransferClassOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs font-bold text-teal-800 shadow-2xs hover:bg-teal-100 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[11px] font-bold text-teal-800 shadow-2xs hover:bg-teal-100 transition cursor-pointer"
               >
                 <ArrowLeftRight className="h-3.5 w-3.5 text-teal-700" />
-                <span>Transfer to Other Class</span>
+                <span>Transfer Class</span>
               </button>
             ) : null}
 
@@ -1814,7 +1841,7 @@ export function StudentProfilePage() {
                 setGuardianHits([]);
                 setLinkParentOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-bold text-blue-700 shadow-2xs hover:bg-blue-100 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-blue-700 shadow-2xs hover:bg-blue-100 transition cursor-pointer"
             >
               <Users className="h-3.5 w-3.5 text-blue-600" />
               <span>Link Parent</span>
@@ -1834,7 +1861,7 @@ export function StudentProfilePage() {
                 setInviteError("");
                 setInviteOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-blue-500/20 hover:bg-blue-500 disabled:opacity-60 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:bg-blue-500 disabled:opacity-60 transition cursor-pointer"
             >
               <KeyRound className="h-3.5 w-3.5" />
               <span>
@@ -1846,9 +1873,9 @@ export function StudentProfilePage() {
               </span>
             </button>
 
-            {/* Desktop / Tablet Extra Action Buttons */}
-            <div className="hidden sm:flex items-center gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 hover:border-slate-300 transition">
+            {/* Desktop Extra Action Buttons */}
+            <div className="hidden lg:flex items-center gap-1.5">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition">
                 <Upload className="h-3.5 w-3.5 text-slate-500" />
                 <span>{photoBusy ? "Uploading..." : "Upload Photo"}</span>
                 <input
@@ -1867,7 +1894,7 @@ export function StudentProfilePage() {
               <button
                 type="button"
                 onClick={() => setToggleOpen(true)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold shadow-2xs transition cursor-pointer ${profile.status === "ACTIVE"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-bold shadow-2xs transition cursor-pointer ${profile.status === "ACTIVE"
                   ? "border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
                   : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                   }`}
@@ -1881,7 +1908,7 @@ export function StudentProfilePage() {
               <button
                 type="button"
                 onClick={() => setDeleteOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 shadow-2xs hover:bg-rose-100 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 shadow-2xs hover:bg-rose-100 transition cursor-pointer"
                 title="Permanently Delete Student"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -1889,8 +1916,8 @@ export function StudentProfilePage() {
               </button>
             </div>
 
-            {/* Mobile Actions Dropdown Trigger (< sm) */}
-            <div className="relative sm:hidden">
+            {/* Compact More Actions Dropdown (< lg) */}
+            <div className="relative lg:hidden">
               <button
                 type="button"
                 onClick={() => setMoreActionsOpen((prev) => !prev)}
@@ -1946,18 +1973,18 @@ export function StudentProfilePage() {
       </div>
 
       {/* 2. 4 COMPACT ELEVATED METRIC CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Attendance Rate */}
-        <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs hover:border-emerald-300 hover:shadow-xs transition">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
-            <TrendingUp className="h-5 w-5" />
+        <div className="flex items-center gap-3 rounded-xl border border-emerald-200/80 bg-white p-3 sm:p-3.5 shadow-2xs hover:border-emerald-300 transition">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100">
+            <TrendingUp className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Attendance Rate</p>
-            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Attendance Rate</p>
+            <p className="text-lg sm:text-xl font-black text-slate-900">
               {profile.attendanceStats.rate == null ? "—" : `${profile.attendanceStats.rate}%`}
             </p>
-            <p className="text-xs font-medium text-slate-500 truncate">
+            <p className="text-[11px] font-medium text-slate-500 truncate">
               {profile.attendanceStats.total > 0
                 ? `${profile.attendanceStats.present} of ${profile.attendanceStats.total} sessions`
                 : "No sessions recorded"}
@@ -1966,16 +1993,16 @@ export function StudentProfilePage() {
         </div>
 
         {/* Academic Average */}
-        <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs hover:border-purple-300 hover:shadow-xs transition">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-purple-50 text-purple-600 border border-purple-100">
-            <GraduationCap className="h-5 w-5" />
+        <div className="flex items-center gap-3 rounded-xl border border-purple-200/80 bg-white p-3 sm:p-3.5 shadow-2xs hover:border-purple-300 transition">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-purple-50 text-purple-600 border border-purple-100">
+            <GraduationCap className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Academic Average</p>
-            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Academic Average</p>
+            <p className="text-lg sm:text-xl font-black text-slate-900">
               {averageText(profile.averages?.combined ?? profile.averages?.term2 ?? null)}
             </p>
-            <p className="text-xs font-semibold text-purple-600 capitalize truncate">
+            <p className="text-[11px] font-semibold text-purple-600 capitalize truncate">
               {profile.averages?.combinedStatus || profile.averages?.term2Status || "Good standing"}
             </p>
           </div>
@@ -1989,16 +2016,16 @@ export function StudentProfilePage() {
               .filter((f) => f.status !== "CANCELLED" && f.status !== "WAIVED")
               .reduce((sum, fee) => sum + fee.balance, 0);
           return (
-            <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs hover:border-rose-300 hover:shadow-xs transition">
-              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
-                <Wallet className="h-5 w-5" />
+            <div className="flex items-center gap-3 rounded-xl border border-rose-200/80 bg-white p-3 sm:p-3.5 shadow-2xs hover:border-rose-300 transition">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-rose-50 text-rose-600 border border-rose-100">
+                <Wallet className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Fee Balance</p>
-                <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Fee Balance</p>
+                <p className="text-lg sm:text-xl font-black text-slate-900">
                   ${unifiedBalance}
                 </p>
-                <p className="text-xs font-medium text-slate-500 truncate">
+                <p className="text-[11px] font-medium text-slate-500 truncate">
                   {unifiedBalance > 0 ? "Pending collection" : "Fully settled"}
                 </p>
               </div>
@@ -2007,16 +2034,16 @@ export function StudentProfilePage() {
         })()}
 
         {/* Current Placement */}
-        <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs hover:border-blue-300 hover:shadow-xs transition">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
-            <BookOpen className="h-5 w-5" />
+        <div className="flex items-center gap-3 rounded-xl border border-blue-200/80 bg-white p-3 sm:p-3.5 shadow-2xs hover:border-blue-300 transition">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600 border border-blue-100">
+            <BookOpen className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-600">Current Placement</p>
-            <p className="text-sm sm:text-base font-bold text-slate-900 mt-0.5 truncate">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Current Placement</p>
+            <p className="text-sm font-bold text-slate-900 truncate">
               {current ? `${current.level} - Sec ${current.section.name}` : "Not Enrolled"}
             </p>
-            <p className="text-xs font-medium text-slate-500 truncate">
+            <p className="text-[11px] font-medium text-slate-500 truncate">
               {current ? `Yr ${current.academicYear.name} · #${current.rollNumber}` : "No active placement"}
             </p>
           </div>
@@ -2066,14 +2093,15 @@ export function StudentProfilePage() {
         </div>
       ) : null}
 
-      {/* 3. TABS NAVIGATION (Smooth Horizontal Touch Scroll on Mobile) */}
-      <div className="flex items-center gap-4 sm:gap-6 border-b border-slate-200/80 px-2 overflow-x-auto scrollbar-none whitespace-nowrap">
+      {/* 3. TABS NAVIGATION (Compact Pill Tabs, Responsive Touch Scroll) */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-2xs">
         {[
           { id: "Profile", label: "Profile", icon: UserRound },
           { id: "Attendance", label: "Attendance", icon: CalendarCheck },
           { id: "Subjects", label: "Subjects", icon: BookOpen },
           { id: "Results", label: "Results", icon: Award },
           { id: "Fees", label: "Fees", icon: Wallet },
+          { id: "Conduct", label: "Conduct", icon: ShieldAlert },
           { id: "Documents", label: "Documents", icon: FileText },
           { id: "Timeline", label: "Timeline", icon: History },
         ].map((item) => {
@@ -2083,21 +2111,123 @@ export function StudentProfilePage() {
             <button
               key={item.id}
               type="button"
-              className={`flex items-center gap-2 pb-3.5 text-xs font-bold transition-all relative ${isActive
-                ? "text-blue-600"
-                : "text-slate-500 hover:text-slate-900"
-                }`}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                isActive
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-600 hover:bg-blue-50 hover:text-blue-700"
+              }`}
               onClick={() => setTab(item.id as (typeof tabs)[number])}
             >
-              <ItemIcon className="h-4 w-4" />
-              {item.label}
-              {isActive && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />
+              <ItemIcon className="h-3.5 w-3.5" />
+              <span>{item.label}</span>
+              {item.id === "Conduct" && conductReports.length > 0 && (
+                <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-extrabold ${isActive ? "bg-white/20 text-white" : "bg-blue-100 text-blue-700"}`}>
+                  {conductReports.length}
+                </span>
               )}
             </button>
           );
         })}
       </div>
+
+      {/* TAB CONTENT: CONDUCT (ENGLISH) */}
+      {tab === "Conduct" && (
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900">Conduct &amp; Welfare History</h3>
+              <p className="text-xs text-slate-500">Official conduct notices, merits, and linked disciplinary fines for {fullName}.</p>
+            </div>
+            <Link
+              to="/school/conduct"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white transition"
+            >
+              Open Conduct Center
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3">
+              <span className="text-[10px] font-bold uppercase text-blue-700">Total Reports</span>
+              <p className="text-lg font-black text-blue-950 mt-0.5">{conductReports.length}</p>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <span className="text-[10px] font-bold uppercase text-emerald-700">Positive Merits</span>
+              <p className="text-lg font-black text-emerald-900 mt-0.5">{conductReports.filter((r) => r.isPositive).length}</p>
+            </div>
+            <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3">
+              <span className="text-[10px] font-bold uppercase text-rose-700">Incidents</span>
+              <p className="text-lg font-black text-rose-900 mt-0.5">{conductReports.filter((r) => !r.isPositive).length}</p>
+            </div>
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+              <span className="text-[10px] font-bold uppercase text-amber-800">Linked Fines</span>
+              <p className="text-lg font-black text-amber-950 mt-0.5">
+                ${conductReports.reduce((sum, r) => sum + (r.fine?.amountUsd ?? 0), 0).toLocaleString("en-US")}
+              </p>
+            </div>
+          </div>
+
+          {conductLoading ? (
+            <div className="py-8 text-center text-xs text-slate-500">Loading conduct records...</div>
+          ) : conductReports.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
+              No conduct or merit reports recorded for this student yet.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {conductReports.map((r) => (
+                <div
+                  key={r.id}
+                  className={`rounded-xl border p-4 space-y-2.5 ${
+                    r.isPositive ? "border-emerald-200 bg-emerald-50/20" : "border-slate-200 bg-slate-50/40"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                        <span className="rounded-md bg-white border border-slate-200 px-2 py-0.5 font-mono text-slate-700">
+                          {r.reportNumber}
+                        </span>
+                        <span className={`rounded-md px-2 py-0.5 ${r.isPositive ? "bg-emerald-100 text-emerald-800" : "bg-blue-100 text-blue-800"}`}>
+                          {r.category.replace(/_/g, " ")}
+                        </span>
+                        <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-indigo-700">
+                          {r.status.replace(/_/g, " ")}
+                        </span>
+                      </div>
+                      <h4 className="text-sm sm:text-base font-extrabold text-slate-900">{r.title}</h4>
+                      <p className="text-xs text-slate-500">
+                        {r.academicYear} · {r.classLabel} (Section {r.sectionName}) · {new Date(r.incidentDate).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                      <span className={`rounded-full px-2.5 py-0.5 border ${r.isParentVisible ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-500 border-slate-200"}`}>
+                        {r.isParentVisible ? "Parent Visible" : "Parent Hidden"}
+                      </span>
+                      <span className={`rounded-full px-2.5 py-0.5 border ${r.isStudentVisible ? "bg-blue-50 text-blue-700 border-blue-200" : "bg-slate-100 text-slate-500 border-slate-200"}`}>
+                        {r.isStudentVisible ? "Student Visible" : "Student Hidden"}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-700 leading-relaxed bg-white rounded-lg p-3 border border-slate-200/70">
+                    {r.description}
+                  </p>
+                  {r.fine && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-amber-900">
+                        Disciplinary Fine ({r.fine.fineCategoryLabel}) · {r.fine.invoiceNumber}
+                      </span>
+                      <span className="font-extrabold text-slate-900">
+                        Amount: ${r.fine.amountUsd} · Paid: ${r.fine.paidUsd} · Status: {r.fine.status}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* TAB CONTENT: PROFILE (STUDENT INFO & PARENT / GUARDIAN) */}
       {tab === "Profile" && (

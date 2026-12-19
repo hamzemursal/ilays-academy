@@ -741,11 +741,13 @@ conductRouter.get("/school/conduct/reports", requireAuth, requireRole("SCHOOL_AD
     const statusParam = req.query.status as string | undefined;
     const severityParam = req.query.severity as string | undefined;
     const categoryParam = req.query.category as string | undefined;
+    const studentIdParam = typeof req.query.studentId === "string" ? req.query.studentId.trim() : "";
     const searchParam = String(req.query.search ?? "").trim().toLowerCase();
     const isSensitiveParam = req.query.isSensitive as string | undefined;
 
     const whereClause: Prisma.ConductReportWhereInput = {
       schoolId,
+      ...(studentIdParam ? { studentId: studentIdParam } : {}),
       ...(statusParam && statusParam !== "ALL" ? { status: statusParam as ConductStatus } : {}),
       ...(severityParam && severityParam !== "ALL" ? { severity: severityParam as ConductSeverity } : {}),
       ...(categoryParam && categoryParam !== "ALL" ? { category: categoryParam as ConductCategory } : {}),
@@ -791,6 +793,18 @@ conductRouter.get("/school/conduct/reports", requireAuth, requireRole("SCHOOL_AD
           assignedUser: {
             select: { firstName: true, lastName: true },
           },
+          fine: {
+            select: {
+              id: true,
+              invoiceNumber: true,
+              amount: true,
+              amountCents: true,
+              paidAmount: true,
+              paidCents: true,
+              status: true,
+              fineCategory: true,
+            },
+          },
           _count: {
             select: { actions: true, attachments: true },
           },
@@ -829,12 +843,23 @@ conductRouter.get("/school/conduct/reports", requireAuth, requireRole("SCHOOL_AD
       severity: r.severity,
       isPositive: r.isPositive,
       title: r.title,
+      description: r.description,
       incidentDate: r.incidentDate.toISOString(),
       location: r.location,
       status: r.status,
       isSensitive: r.isSensitive,
       isParentVisible: r.isParentVisible,
       isStudentVisible: r.isStudentVisible,
+      fine: r.fine && r.fine.status !== "CANCELLED"
+        ? {
+            id: r.fine.id,
+            invoiceNumber: r.fine.invoiceNumber || r.fine.id,
+            fineCategoryLabel: fineCategoryLabel(r.fine.fineCategory),
+            amountUsd: Number(((r.fine.amountCents > 0 ? r.fine.amountCents : r.fine.amount * 100) / 100).toFixed(2)),
+            paidUsd: Number(((r.fine.paidCents > 0 ? r.fine.paidCents : r.fine.paidAmount * 100) / 100).toFixed(2)),
+            status: r.fine.status,
+          }
+        : null,
       actionCount: r._count.actions,
       attachmentCount: r._count.attachments,
       createdAt: r.createdAt.toISOString(),
