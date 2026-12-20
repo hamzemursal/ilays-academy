@@ -1646,16 +1646,36 @@ export function StaffProfilePage() {
     try {
       await api(`/api/v1/staff/${staffId}`, {
         method: "PATCH",
-        body: JSON.stringify({
-          firstName: profile.firstName,
-          lastName: profile.lastName,
-          phone: profile.phone,
-          designation: editForm.designation,
-          positionId: editForm.positionId || null,
-          description: editForm.description,
-        }),
+        body: JSON.stringify(
+          isSuperAdmin
+            ? {
+                firstName: editForm.firstName.trim(),
+                lastName: editForm.lastName.trim(),
+                phone: editForm.phone.trim(),
+                email: editForm.email.trim(),
+                dateOfBirth: editForm.dateOfBirth || null,
+                gender: editForm.gender || null,
+                address: editForm.address.trim() || null,
+                joinedAt: editForm.joinedAt || null,
+                designation: editForm.designation,
+                positionId: editForm.positionId || null,
+                description: editForm.description,
+              }
+            : {
+                firstName: profile.firstName,
+                lastName: profile.lastName,
+                phone: profile.phone,
+                designation: editForm.designation,
+                positionId: editForm.positionId || null,
+                description: editForm.description,
+              },
+        ),
       });
-      setMessage("Staff job position and responsibilities updated successfully.");
+      setMessage(
+        isSuperAdmin
+          ? "Staff profile and details updated successfully."
+          : "Staff job position and responsibilities updated successfully.",
+      );
       setEditOpen(false);
       await load();
     } catch (caught) {
@@ -1731,9 +1751,9 @@ export function StaffProfilePage() {
           <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-rose-50 text-rose-600">
             <AlertCircle className="h-7 w-7" />
           </div>
-          <h3 className="text-base font-bold text-slate-900">Shaqaalahan lama helin (Staff member not found)</h3>
+          <h3 className="text-base font-bold text-slate-900">Staff member not found</h3>
           <p className="mt-2 text-xs sm:text-sm text-slate-500">
-            {error || "Xogta shaqaalahan lagama helin diiwaanka nidaamka ama waa la tirtiray."}
+            {error || "This staff member's record could not be found or has been removed."}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button
@@ -1741,14 +1761,14 @@ export function StaffProfilePage() {
               onClick={() => load()}
               className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 transition cursor-pointer"
             >
-              <span>Isku day mar kale (Retry)</span>
+              <span>Retry</span>
             </button>
             <Link
               to={isSuperAdmin ? "/superadmin/dashboard?tab=staff" : "/school/staff"}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>Ku noqo Liiska Shaqaalaha</span>
+              <span>Back to Staff List</span>
             </Link>
           </div>
         </div>
@@ -3021,10 +3041,12 @@ export function StaffProfilePage() {
               <div>
                 <h4 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <Pencil className="h-4 w-4 text-blue-600" />
-                  Edit Job Position & Role
+                  {isSuperAdmin ? "Edit Staff Profile & Details" : "Edit Job Position & Role"}
                 </h4>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Update employee assignment, position designation, and responsibilities.
+                  {isSuperAdmin
+                    ? "Update personal identity, contact details, dates, and job position."
+                    : "Update employee assignment, position designation, and responsibilities."}
                 </p>
               </div>
               <button type="button" onClick={() => setEditOpen(false)} className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
@@ -3032,28 +3054,117 @@ export function StaffProfilePage() {
               </button>
             </div>
 
-            {/* Locked Identity Card (Read-only Institutional Record) */}
-            <div className="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <AdminAvatar
-                  photoUrl={profile.photoUrl}
-                  name={profile.name}
-                  size="md"
-                  className="h-10 w-10 rounded-xl shrink-0"
-                />
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900 truncate">{profile.name}</p>
-                  <p className="text-xs text-slate-500 font-mono truncate">{profile.publicId} • {profile.phone}</p>
+            {!isSuperAdmin && (
+              /* Locked Identity Card (Read-only Institutional Record for School Admin) */
+              <div className="mt-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <AdminAvatar
+                    photoUrl={profile.photoUrl}
+                    name={profile.name}
+                    size="md"
+                    className="h-10 w-10 rounded-xl shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900 truncate">{profile.name}</p>
+                    <p className="text-xs text-slate-500 font-mono truncate">{profile.publicId} • {profile.phone}</p>
+                  </div>
                 </div>
+                <span className="shrink-0 rounded-full bg-slate-200/80 px-2.5 py-1 text-[10px] font-bold text-slate-600 flex items-center gap-1">
+                  <ShieldCheck className="h-3 w-3 text-slate-500" />
+                  Locked Identity
+                </span>
               </div>
-              <span className="shrink-0 rounded-full bg-slate-200/80 px-2.5 py-1 text-[10px] font-bold text-slate-600 flex items-center gap-1">
-                <ShieldCheck className="h-3 w-3 text-slate-500" />
-                Locked Identity
-              </span>
-            </div>
+            )}
 
-            {/* Editable Fields: Only Job & Position as requested */}
             <div className="mt-4 space-y-4">
+              {isSuperAdmin && (
+                <div className="space-y-3 rounded-2xl border border-blue-100 bg-blue-50/30 p-3.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+                    Personal &amp; Contact Information
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">First Name *</label>
+                      <input
+                        required
+                        minLength={2}
+                        value={editForm.firstName}
+                        onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Last Name *</label>
+                      <input
+                        required
+                        minLength={2}
+                        value={editForm.lastName}
+                        onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Phone *</label>
+                      <input
+                        required
+                        minLength={5}
+                        value={editForm.phone}
+                        onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
+                      <input
+                        type="email"
+                        value={editForm.email}
+                        onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Date of Birth</label>
+                      <input
+                        type="date"
+                        value={editForm.dateOfBirth}
+                        onChange={(e) => setEditForm({ ...editForm, dateOfBirth: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Gender</label>
+                      <select
+                        value={editForm.gender}
+                        onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500"
+                      >
+                        <option value="">-- Select --</option>
+                        <option value="MALE">Male</option>
+                        <option value="FEMALE">Female</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Joined Date</label>
+                      <input
+                        type="date"
+                        value={editForm.joinedAt}
+                        onChange={(e) => setEditForm({ ...editForm, joinedAt: e.target.value })}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Address</label>
+                      <input
+                        value={editForm.address}
+                        onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                        placeholder="City / District..."
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div>
                 <EditablePositionCombobox
                   categories={categories}

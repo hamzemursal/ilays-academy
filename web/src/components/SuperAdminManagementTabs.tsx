@@ -693,7 +693,7 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
   const [showCreateStaffModal, setShowCreateStaffModal] = useState(false);
   const [creatingTeacher, setCreatingTeacher] = useState(false);
   const [creatingStaff, setCreatingStaff] = useState(false);
-  const [passwordLink, setPasswordLink] = useState<{ url: string; email?: string } | null>(null);
+  const [passwordLink, setPasswordLink] = useState<{ url: string; email?: string; name?: string } | null>(null);
 
   const [teacherForm, setTeacherForm] = useState({
     firstName: "",
@@ -766,7 +766,11 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
       setMessage(`Teacher ${teacherForm.firstName} ${teacherForm.lastName} registered successfully.`);
       setShowCreateTeacherModal(false);
       if (res.setPasswordPath) {
-        setPasswordLink({ url: passwordLinkUrl(res.setPasswordPath), email: teacherForm.email.trim() });
+        setPasswordLink({
+          url: passwordLinkUrl(res.setPasswordPath),
+          email: teacherForm.email.trim(),
+          name: `${teacherForm.firstName.trim()} ${teacherForm.lastName.trim()}`.trim(),
+        });
       }
       await load();
     } catch (err) {
@@ -798,7 +802,11 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
       setMessage(`Staff member ${staffForm.firstName} ${staffForm.lastName} registered successfully.`);
       setShowCreateStaffModal(false);
       if (res.setPasswordPath) {
-        setPasswordLink({ url: passwordLinkUrl(res.setPasswordPath), email: staffForm.email.trim() });
+        setPasswordLink({
+          url: passwordLinkUrl(res.setPasswordPath),
+          email: staffForm.email.trim(),
+          name: `${staffForm.firstName.trim()} ${staffForm.lastName.trim()}`.trim(),
+        });
       }
       await load();
     } catch (err) {
@@ -989,6 +997,8 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                 const profilePath =
                   registryType === "teachers"
                     ? `/school/teachers/${person.id}`
+                    : registryType === "guardians"
+                    ? `/superadmin/parents/${person.id}`
                     : `/school/staff/${person.id}`;
                 return (
                   <tr key={person.id} className="hover:bg-slate-50/70 transition">
@@ -1261,6 +1271,14 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                     className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition"
                   >
                     <span>Open Full Staff File</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                ) : registryType === "guardians" ? (
+                  <Link
+                    to={`/superadmin/parents/${selectedPerson.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition"
+                  >
+                    <span>Open Full Parent File</span>
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
                 ) : (
@@ -1626,6 +1644,7 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
         <PasswordLinkDialog
           url={passwordLink.url}
           email={passwordLink.email}
+          name={passwordLink.name}
           onClose={() => setPasswordLink(null)}
         />
       )}

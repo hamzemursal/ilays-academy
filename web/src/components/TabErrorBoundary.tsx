@@ -33,10 +33,10 @@ export class TabErrorBoundary extends Component<Props, State> {
             <AlertCircle className="h-6 w-6" />
           </div>
           <h3 className="text-base font-bold text-slate-900">
-            Khalad ayaa ka dhacay qeybta {this.props.tabName || "Dashboard-ka"}
+            An error occurred in {this.props.tabName || "this section"}
           </h3>
           <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
-            Waxaa dhacay khalad xagga xogta ah. Fadlan guji batoonka hoose si aad mar kale u tijaabiso ama bogga u cusboonaysiiso.
+            A data loading error occurred. Please click the button below to retry or refresh the page.
           </p>
           {this.state.error && (
             <div className="mt-3 inline-block max-w-lg rounded-xl bg-white border border-rose-200/80 px-3.5 py-2 font-mono text-[11px] text-rose-700 shadow-2xs">
@@ -50,7 +50,7 @@ export class TabErrorBoundary extends Component<Props, State> {
               className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-2 text-xs font-semibold text-white shadow-xs transition cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Isku day mar kale (Retry)
+              Retry
             </button>
           </div>
         </div>

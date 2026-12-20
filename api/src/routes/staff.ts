@@ -548,32 +548,26 @@ staffRouter.get("/staff/:id", async (req, res, next) => {
     let row = await prisma.staffMember.findFirst({
       where: isSuperAdmin
         ? {
-            OR: [
-              { id: targetId },
-              { publicId: targetId },
-              { employeeId: targetId },
-              { userId: targetId },
-            ],
-          }
+          OR: [
+            { id: targetId },
+            { publicId: targetId },
+            { employeeId: targetId },
+            { userId: targetId },
+          ],
+        }
         : {
-            organizationId: school.organizationId,
-            AND: [
-              {
-                OR: [
-                  { id: targetId },
-                  { publicId: targetId },
-                  { employeeId: targetId },
-                  { userId: targetId },
-                ],
-              },
-              {
-                OR: [
-                  { schoolId: school.id },
-                  { employments: { some: { schoolId: school.id } } },
-                ],
-              },
-            ],
-          },
+          organizationId: school.organizationId,
+          OR: [
+            { id: targetId },
+            { publicId: targetId },
+            { employeeId: targetId },
+            { userId: targetId },
+          ],
+          OR: [
+            { schoolId: school.id },
+            { employments: { some: { schoolId: school.id } } },
+          ],
+        },
       include: {
         employee: { select: { employeeCode: true } },
         user: { select: { firstName: true, lastName: true, email: true, status: true, role: true, passwordHash: true, photoUrl: true } },
@@ -787,21 +781,21 @@ staffRouter.patch("/staff/:id", async (req, res, next) => {
     const row = await prisma.staffMember.findFirst({
       where: isSuperAdmin
         ? {
-            OR: [
-              { id: targetId },
-              { publicId: targetId },
-              { employeeId: targetId },
-              { userId: targetId },
-            ],
-          }
+          OR: [
+            { id: targetId },
+            { publicId: targetId },
+            { employeeId: targetId },
+            { userId: targetId },
+          ],
+        }
         : {
-            id: targetId,
-            organizationId: school.organizationId,
-            OR: [
-              { schoolId: school.id },
-              { employments: { some: { schoolId: school.id } } },
-            ],
-          },
+          id: targetId,
+          organizationId: school.organizationId,
+          OR: [
+            { schoolId: school.id },
+            { employments: { some: { schoolId: school.id } } },
+          ],
+        },
       include: {
         employments: {
           where: isSuperAdmin ? undefined : { schoolId: school.id },
@@ -855,6 +849,23 @@ staffRouter.patch("/staff/:id", async (req, res, next) => {
           joinedAt: joinedAt || undefined,
         },
       });
+
+      if (row.employeeId) {
+        const normalizedGender =
+          body.data.gender === "MALE" || body.data.gender === "FEMALE" ? body.data.gender : undefined;
+        await tx.employee.update({
+          where: { id: row.employeeId },
+          data: {
+            firstName: body.data.firstName,
+            lastName: body.data.lastName,
+            email: body.data.email || undefined,
+            phone: body.data.phone,
+            dateOfBirth: dob,
+            gender: body.data.gender === null || body.data.gender === "" ? null : normalizedGender,
+            address: body.data.address !== undefined ? body.data.address : undefined,
+          },
+        });
+      }
 
       const targetSchoolId = (isSuperAdmin && body.data.schoolId) || row.schoolId || school.id;
       await tx.staffEmployment.upsert({

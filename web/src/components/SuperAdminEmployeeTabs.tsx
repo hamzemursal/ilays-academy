@@ -660,7 +660,7 @@ function LegacySuperAdminGlobalEmployeesTab() {
                     <div className="mt-3 pt-2 border-t border-purple-200/60 flex justify-end">
                       <button
                         type="button"
-                        onClick={() => navigate(`/school/staff/${acc.id}`)}
+                        onClick={() => navigate("/superadmin/dashboard?tab=accountants")}
                         className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 hover:text-purple-900 transition"
                       >
                         <span>Open Accountant Page →</span>
@@ -1692,7 +1692,7 @@ export function SuperAdminSchoolAdminsTab({
   const [assigningChosenLoading, setAssigningChosenLoading] = useState(false);
 
   // Shareable Invite / Password Link Dialog
-  const [inviteLink, setInviteLink] = useState<{ email: string; url: string } | null>(null);
+  const [inviteLink, setInviteLink] = useState<{ email: string; url: string; name?: string } | null>(null);
   const [generatingLinkAdminId, setGeneratingLinkAdminId] = useState("");
 
   // Remove Branch Assignment Modal
@@ -1900,6 +1900,7 @@ export function SuperAdminSchoolAdminsTab({
         setInviteLink({
           email: res.email || assignTarget.email,
           url: `${window.location.origin}${res.setPasswordPath}`,
+          name: assignTarget.name,
         });
       }
       setAssignTarget(null);
@@ -1929,6 +1930,7 @@ export function SuperAdminSchoolAdminsTab({
         setInviteLink({
           email: res.email || chosenAdmin?.email || "",
           url: `${window.location.origin}${res.setPasswordPath}`,
+          name: chosenAdmin?.name,
         });
       }
       setChooseAdminModalOpen(false);
@@ -1953,6 +1955,7 @@ export function SuperAdminSchoolAdminsTab({
       setInviteLink({
         email: res.email || adm.email,
         url: `${window.location.origin}${res.setPasswordPath}`,
+        name: adm.name,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to generate link.");
@@ -3491,6 +3494,7 @@ export function SuperAdminSchoolAdminsTab({
       {inviteLink && (
         <PasswordLinkDialog
           email={inviteLink.email}
+          name={inviteLink.name}
           url={inviteLink.url}
           onClose={() => setInviteLink(null)}
         />
@@ -3508,6 +3512,7 @@ export function SuperAdminSchoolAdminsTab({
       {inviteLink && (
         <PasswordLinkDialog
           email={inviteLink.email}
+          name={inviteLink.name}
           url={inviteLink.url}
           onClose={() => setInviteLink(null)}
         />
@@ -3527,7 +3532,7 @@ export function SuperAdminAccountantsTab() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [schools, setSchools] = useState<Array<{ id: string; name: string; code?: string; address?: string | null }>>([]);
-  const [inviteLink, setInviteLink] = useState<{ email: string; url: string } | null>(null);
+  const [inviteLink, setInviteLink] = useState<{ email: string; url: string; name?: string } | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [accountantScope, setAccountantScope] = useState<"BRANCH" | "CENTRAL">("BRANCH");
@@ -3573,7 +3578,10 @@ export function SuperAdminAccountantsTab() {
   }, []);
 
   async function openAccountantProfile(acc: AccountantItem) {
-    navigate(`/school/staff/${acc.id}`);
+    setProfileTarget(acc);
+    setProfileDetails(null);
+    setManagingBranches(false);
+    setSelectedBranchIds(acc.branches.map((b) => b.schoolId));
   }
 
   async function handleSaveBranches() {
@@ -3624,6 +3632,7 @@ export function SuperAdminAccountantsTab() {
         setInviteLink({
           email: res.email || form.email,
           url: `${window.location.origin}${res.setPasswordPath}`,
+          name: `${form.firstName.trim()} ${form.lastName.trim()}`.trim(),
         });
       }
       setForm({
@@ -3652,6 +3661,7 @@ export function SuperAdminAccountantsTab() {
       setInviteLink({
         email: res.email || acc.email,
         url: `${window.location.origin}${res.setPasswordPath}`,
+        name: acc.name,
       });
       setMessage(`New invite link generated for ${acc.name}.`);
     } catch (err) {
@@ -4287,6 +4297,7 @@ export function SuperAdminAccountantsTab() {
       {inviteLink && (
         <PasswordLinkDialog
           email={inviteLink.email}
+          name={inviteLink.name}
           url={inviteLink.url}
           onClose={() => setInviteLink(null)}
         />

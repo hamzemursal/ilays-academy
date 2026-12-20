@@ -127,7 +127,7 @@ export function UnifiedEmployeeManager({
   // Registration modal
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [inviteLink, setInviteLink] = useState<{ email: string; url: string } | null>(null);
+  const [inviteLink, setInviteLink] = useState<{ email: string; url: string; name?: string } | null>(null);
   const [createForm, setCreateForm] = useState({
     firstName: "",
     middleName: "",
@@ -232,7 +232,11 @@ export function UnifiedEmployeeManager({
       setMessage(`Employee ${res.employeeCode} registered successfully.`);
       setCreateOpen(false);
       if (res.setPasswordPath && createForm.email) {
-        setInviteLink({ email: createForm.email.trim(), url: `${window.location.origin}${res.setPasswordPath}` });
+        setInviteLink({
+          email: createForm.email.trim(),
+          url: `${window.location.origin}${res.setPasswordPath}`,
+          name: `${createForm.firstName.trim()} ${createForm.lastName.trim()}`.trim(),
+        });
       }
       setCreateForm({
         firstName: "",
@@ -945,7 +949,7 @@ export function UnifiedEmployeeManager({
         </div>
       )}
 
-      {inviteLink && <PasswordLinkDialog email={inviteLink.email} url={inviteLink.url} onClose={() => setInviteLink(null)} />}
+      {inviteLink && <PasswordLinkDialog email={inviteLink.email} name={inviteLink.name} url={inviteLink.url} onClose={() => setInviteLink(null)} />}
     </div>
   );
 }

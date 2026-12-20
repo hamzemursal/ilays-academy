@@ -2032,7 +2032,7 @@ export function AlumniProfilePage() {
             <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-rose-50 text-rose-600">
               <ShieldAlert className="h-7 w-7" />
             </div>
-            <h3 className="text-base font-bold text-slate-900">Xogta lama heli karo ama fasax uma haysid</h3>
+            <h3 className="text-base font-bold text-slate-900">Record unavailable or access denied</h3>
             <p className="mt-2 text-xs sm:text-sm text-slate-500">{error}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
@@ -2041,14 +2041,14 @@ export function AlumniProfilePage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 transition cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                <span>Isku day mar kale (Retry)</span>
+                <span>Retry</span>
               </button>
               <Link
                 to={isSuperAdminRoute ? "/superadmin/dashboard?tab=alumni" : "/school/alumni"}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
               >
                 <ArrowLeft className="h-4 w-4" />
-                <span>Ku noqo Liiska Alumni</span>
+                <span>Back to Alumni List</span>
               </Link>
             </div>
           </div>
