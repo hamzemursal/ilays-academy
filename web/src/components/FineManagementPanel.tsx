@@ -916,90 +916,143 @@ export function FineManagementPanel() {
       {/* Fine Details Modal */}
       {detailFine && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           onClick={() => setDetailFine(null)}
         >
           <div
-            className="w-full max-w-2xl rounded-3xl bg-white p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-2xl overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl max-h-[92vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-[#0F766E]">{detailFine.invoiceNumber}</span>
-                  <span className={`inline-flex rounded-md border px-2 py-0.5 text-[10px] font-bold ${fineStatusBadge(detailFine.status)}`}>
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-[#1E3A8A] via-[#1D4ED8] to-[#0F766E] px-6 py-5 text-white shrink-0">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-lg bg-white/15 px-2.5 py-0.5 font-mono text-xs font-bold tracking-wide text-white ring-1 ring-white/25">
+                    {detailFine.invoiceNumber}
+                  </span>
+                  <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold shadow-2xs ${fineStatusBadge(detailFine.status)}`}>
                     {detailFine.status}
                   </span>
                 </div>
-                <h3 className="mt-1 text-lg font-black text-slate-900">{detailFine.studentName}</h3>
-                <p className="text-xs text-slate-500">
+                <h3 className="mt-2 text-xl font-black tracking-tight text-white truncate">
+                  {detailFine.studentName}
+                </h3>
+                <p className="mt-0.5 text-xs text-blue-100">
                   {detailFine.permanentId} · {detailFine.classLabel} Sec {detailFine.sectionName} · {detailFine.academicYear}
                 </p>
               </div>
-              <button type="button" onClick={() => setDetailFine(null)} className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setDetailFine(null)}
+                className="rounded-xl p-1.5 text-blue-100 hover:bg-white/15 hover:text-white transition cursor-pointer"
+                aria-label="Close fine details"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
-              <div>
-                <div className="text-[10px] font-bold uppercase text-slate-400">Fine Amount</div>
-                <div className="mt-0.5 text-base font-black text-slate-900">{fmtUsd(detailFine.netAmountCents)}</div>
-              </div>
-              <div>
-                <div className="text-[10px] font-bold uppercase text-[#0F766E]">Paid</div>
-                <div className="mt-0.5 text-base font-black text-[#0F766E]">{fmtUsd(detailFine.paidCents)}</div>
-              </div>
-              <div>
-                <div className="text-[10px] font-bold uppercase text-rose-600">Outstanding</div>
-                <div className="mt-0.5 text-base font-black text-rose-700">{fmtUsd(detailFine.outstandingCents)}</div>
-              </div>
-            </div>
-
-            <div className="space-y-1.5 text-xs">
-              <div><span className="font-bold text-slate-700">Category:</span> {detailFine.fineCategoryLabel}</div>
-              <div><span className="font-bold text-slate-700">Reason:</span> {detailFine.fineReason || detailFine.title}</div>
-              {detailFine.fineIncidentDate && (
-                <div><span className="font-bold text-slate-700">Incident Date:</span> {new Date(detailFine.fineIncidentDate).toLocaleDateString()}</div>
-              )}
-              {detailFine.conductReport && (
-                <div className="flex items-center gap-1.5 text-indigo-700 font-semibold">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Linked Conduct Report: {detailFine.conductReport.reportNumber} ({detailFine.conductReport.category})
+            <div className="p-6 space-y-5 overflow-y-auto">
+              {/* Financial Summary Tiles */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Fine Amount</div>
+                  <div className="mt-1 text-xl font-black text-slate-900">{fmtUsd(detailFine.netAmountCents)}</div>
                 </div>
-              )}
-              {detailFine.cancelledAt && (
-                <div className="rounded-xl border border-slate-200 bg-slate-100 p-2.5 text-slate-700">
-                  <div className="font-bold">Cancelled / Withdrawn on {new Date(detailFine.cancelledAt).toLocaleDateString()}</div>
-                  <div>Reason: {detailFine.cancelReason}</div>
+                <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Paid</div>
+                  <div className="mt-1 text-xl font-black text-emerald-700">{fmtUsd(detailFine.paidCents)}</div>
                 </div>
-              )}
-            </div>
+                <div className="rounded-2xl border border-rose-200/80 bg-rose-50/60 p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-rose-600">Outstanding</div>
+                  <div className="mt-1 text-xl font-black text-rose-700">{fmtUsd(detailFine.outstandingCents)}</div>
+                </div>
+              </div>
 
-            {/* Payment History & Receipts */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-500">Payment History & Receipts</h4>
-              {detailFine.payments.length === 0 ? (
-                <p className="text-xs text-slate-400">No payments recorded for this fine yet.</p>
-              ) : (
-                <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
-                  {detailFine.payments.map((p) => (
-                    <div key={p.id} className="flex items-center justify-between px-3 py-2 text-xs">
-                      <div className="flex items-center gap-2">
-                        <Receipt className="h-3.5 w-3.5 text-[#0F766E]" />
-                        <span className="font-mono font-bold text-slate-800">{p.receiptNumber}</span>
-                        <span className="text-slate-500">{p.paymentMethod}</span>
-                      </div>
-                      <div className="font-bold text-slate-900">
-                        {fmtUsd(p.amountCents)} {p.voidedAt && <span className="text-rose-600">(Voided)</span>}
-                      </div>
+              {/* Disciplinary Report & Reason Card */}
+              <div className="rounded-2xl border border-slate-200/90 bg-slate-50/50 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                      Fine &amp; Conduct Report
+                    </span>
+                    <span className="inline-flex rounded-lg bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
+                      {detailFine.fineCategoryLabel}
+                    </span>
+                  </div>
+                  {detailFine.fineIncidentDate && (
+                    <span className="text-xs font-medium text-slate-500">
+                      Incident Date:{" "}
+                      <strong className="text-slate-800">
+                        {new Date(detailFine.fineIncidentDate).toLocaleDateString()}
+                      </strong>
+                    </span>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                    Official Reason / Description
+                  </div>
+                  <p className="text-sm leading-relaxed text-slate-800 whitespace-pre-line">
+                    {detailFine.fineReason || detailFine.title}
+                  </p>
+                </div>
+
+                {detailFine.conductReport && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-3.5 py-2.5 text-xs">
+                    <div className="flex items-center gap-2 font-bold text-indigo-800">
+                      <ShieldCheck className="h-4 w-4 text-indigo-600 shrink-0" />
+                      <span>Linked Conduct Report:</span>
+                      <span className="font-mono rounded-md bg-white px-2 py-0.5 border border-indigo-200 text-indigo-700">
+                        {detailFine.conductReport.reportNumber}
+                      </span>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                    <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-800">
+                      {detailFine.conductReport.category.replace(/_/g, " ")}
+                    </span>
+                  </div>
+                )}
+
+                {detailFine.cancelledAt && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-900">
+                    <div className="font-bold">
+                      Cancelled / Withdrawn on {new Date(detailFine.cancelledAt).toLocaleDateString()}
+                    </div>
+                    <div className="mt-0.5 text-rose-700">Reason: {detailFine.cancelReason}</div>
+                  </div>
+                )}
+              </div>
+
+              {/* Payment History & Receipts */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-black uppercase tracking-wider text-slate-500">
+                  Payment History &amp; Receipts
+                </h4>
+                {detailFine.payments.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-4 text-center text-xs text-slate-400">
+                    No payments recorded for this fine yet.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white overflow-hidden">
+                    {detailFine.payments.map((p) => (
+                      <div key={p.id} className="flex items-center justify-between px-4 py-2.5 text-xs">
+                        <div className="flex items-center gap-2.5">
+                          <Receipt className="h-4 w-4 text-[#0F766E]" />
+                          <span className="font-mono font-bold text-slate-800">{p.receiptNumber}</span>
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                            {p.paymentMethod}
+                          </span>
+                        </div>
+                        <div className="font-bold text-slate-900">
+                          {fmtUsd(p.amountCents)} {p.voidedAt && <span className="text-rose-600">(Voided)</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
             {/* Cancel / Withdraw Action */}
             {isSchoolAdmin && detailFine.status !== "CANCELLED" && detailFine.status !== "WAIVED" && (
@@ -1070,6 +1123,7 @@ export function FineManagementPanel() {
                 </div>
               </form>
             )}
+            </div>
           </div>
         </div>
       )}

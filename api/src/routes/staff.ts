@@ -557,15 +557,21 @@ staffRouter.get("/staff/:id", async (req, res, next) => {
         }
         : {
           organizationId: school.organizationId,
-          OR: [
-            { id: targetId },
-            { publicId: targetId },
-            { employeeId: targetId },
-            { userId: targetId },
-          ],
-          OR: [
-            { schoolId: school.id },
-            { employments: { some: { schoolId: school.id } } },
+          AND: [
+            {
+              OR: [
+                { id: targetId },
+                { publicId: targetId },
+                { employeeId: targetId },
+                { userId: targetId },
+              ],
+            },
+            {
+              OR: [
+                { schoolId: school.id },
+                { employments: { some: { schoolId: school.id } } },
+              ],
+            },
           ],
         },
       include: {

@@ -291,15 +291,15 @@ feeApprovalsRouter.post(
         }
 
         if (reqRow.status === "PENDING_SUPER_ADMIN") {
-          if (user.role !== "SUPER_ADMIN") {
-            throw new HttpError(403, "Only Super Admin can give final approval.");
+          if (user.role !== "SUPER_ADMIN" && !isCentralAccountant) {
+            throw new HttpError(403, "Only Central Accountant or Super Admin can give final approval.");
           }
           const finalExpiresAt = body.data.expiresAt
             ? new Date(body.data.expiresAt)
             : reqRow.expiresAt;
 
           if (reqRow.requestType === "FREE_EDUCATION" && !finalExpiresAt) {
-            throw new HttpError(400, "Super Admin must specify an expiry date/duration for Free Education.");
+            throw new HttpError(400, "Central Accountant or Super Admin must specify an expiry date/duration for Free Education.");
           }
 
           // Apply financial effect atomically upon final SUPER_ADMIN approval
@@ -545,9 +545,9 @@ feeApprovalsRouter.post(
           }
 
           trail.push({
-            action: "APPROVED_SUPER_ADMIN",
+            action: user.role === "SUPER_ADMIN" ? "APPROVED_SUPER_ADMIN" : "APPROVED_CENTRAL_ACCOUNTANT",
             byUserId: user.id,
-            byRole: user.role,
+            byRole: user.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "CENTRAL_ACCOUNTANT",
             at: now.toISOString(),
             toStatus: "APPROVED",
             expiresAt: finalExpiresAt?.toISOString() ?? null,
