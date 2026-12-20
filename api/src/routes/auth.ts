@@ -320,12 +320,16 @@ authRouter.get("/me", requireAuth, async (req, res) => {
     }
   }
 
+  const isCentralAccountant =
+    user.role === "ACCOUNTANT" && !fullUser?.schoolId && assignedBranches.length === 0;
+
   res.json({
     ...user,
     photoUrl: fullUser?.photoUrl ?? null,
     phone: fullUser?.phone ?? null,
     school: fullUser?.school ?? null,
     assignedBranches,
+    isCentralAccountant,
     organizationName: organizationName ?? "Ilays Academy",
   });
 });

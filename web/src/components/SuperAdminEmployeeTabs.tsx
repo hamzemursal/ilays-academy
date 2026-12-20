@@ -211,7 +211,7 @@ export function SuperAdminGlobalEmployeesTab() {
         const list = Array.isArray(res) ? res : res.schools || [];
         setSchools(list.map((s: any) => ({ id: s.id, name: s.name })));
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   return <UnifiedEmployeeManager mode="SUPER_ADMIN" branches={schools} />;
@@ -3530,6 +3530,7 @@ export function SuperAdminAccountantsTab() {
   const [inviteLink, setInviteLink] = useState<{ email: string; url: string } | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [accountantScope, setAccountantScope] = useState<"BRANCH" | "CENTRAL">("BRANCH");
   const [form, setForm] = useState({
     firstName: "",
     middleName: "",
@@ -3602,13 +3603,23 @@ export function SuperAdminAccountantsTab() {
     e.preventDefault();
     setError("");
     setMessage("");
+    if (accountantScope === "BRANCH" && form.schoolIds.length === 0) {
+      setError("Please select at least one branch for a Branch Accountant, or choose Central Accountant.");
+      return;
+    }
     try {
+      const payload = accountantScope === "CENTRAL" ? { ...form, schoolIds: [] } : form;
       const res = await api<any>("/api/v1/superadmin/accountants", {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
-      setMessage(`Accountant ${res.publicId} created successfully.`);
+      setMessage(
+        accountantScope === "CENTRAL"
+          ? `Central Accountant ${res.publicId} created successfully.`
+          : `Accountant ${res.publicId} created successfully.`,
+      );
       setCreateOpen(false);
+      setAccountantScope("BRANCH");
       if (res.setPasswordPath) {
         setInviteLink({
           email: res.email || form.email,
@@ -3761,6 +3772,11 @@ export function SuperAdminAccountantsTab() {
                         <span className="font-bold text-slate-900 group-hover:text-blue-700 transition">
                           {acc.name}
                         </span>
+                        {(!acc.branches || acc.branches.length === 0) && (
+                          <span className="rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700">
+                            CENTRAL ACCOUNTANT
+                          </span>
+                        )}
                       </button>
                     </td>
                     <td className="py-2 px-3 text-xs text-slate-600 font-mono">{acc.email}</td>
@@ -3928,32 +3944,71 @@ export function SuperAdminAccountantsTab() {
                 />
               </label>
 
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-semibold text-slate-700">Assign to Branch(es) (Optional)</span>
-                  <span className="text-[11px] text-slate-400">Can be assigned or updated later</span>
-                </div>
-                <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-200 p-2 space-y-1">
-                  {schools.length === 0 ? (
-                    <div className="text-slate-400 text-center py-2">No branches available</div>
-                  ) : (
-                    schools.map((sc) => (
-                      <label key={sc.id} className="flex items-center gap-2 p-1.5 hover:bg-slate-50 rounded-lg cursor-pointer transition">
-                        <input
-                          type="checkbox"
-                          checked={form.schoolIds.includes(sc.id)}
-                          onChange={(e) => {
-                            if (e.target.checked) setForm({ ...form, schoolIds: [...form.schoolIds, sc.id] });
-                            else setForm({ ...form, schoolIds: form.schoolIds.filter((id) => id !== sc.id) });
-                          }}
-                          className="rounded text-blue-600 focus:ring-blue-500"
-                        />
-                        <span className="font-medium text-slate-800">{sc.name}</span>
-                      </label>
-                    ))
-                  )}
+              <div className="space-y-2">
+                <span className="font-semibold text-slate-700 block">Accountant Role &amp; Access Scope *</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setAccountantScope("BRANCH")}
+                    className={`rounded-xl border-2 p-3 text-left transition cursor-pointer ${
+                      accountantScope === "BRANCH"
+                        ? "border-blue-600 bg-blue-50/70 text-blue-950"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="text-xs font-extrabold">Branch Accountant</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">Assigned to specific branch(es) for fee collection</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountantScope("CENTRAL");
+                      setForm({ ...form, schoolIds: [] });
+                    }}
+                    className={`rounded-xl border-2 p-3 text-left transition cursor-pointer ${
+                      accountantScope === "CENTRAL"
+                        ? "border-indigo-600 bg-indigo-50/70 text-indigo-950"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="text-xs font-extrabold">Central Accountant (All Branches)</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">Approves discounts, reversals &amp; audits all branches</div>
+                  </button>
                 </div>
               </div>
+
+              {accountantScope === "CENTRAL" ? (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-xs text-indigo-900">
+                  <strong>Central Accountant Scope:</strong> No branch restriction. Reviews branch discount/free-education requests, payment reversals, and organization-wide ledger &amp; reconciliation. School Admins cannot create or modify Central Accountants.
+                </div>
+              ) : (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-semibold text-slate-700">Assign to Branch(es) *</span>
+                    <span className="text-[11px] text-slate-400">Select one or more branches</span>
+                  </div>
+                  <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-200 p-2 space-y-1">
+                    {schools.length === 0 ? (
+                      <div className="text-slate-400 text-center py-2">No branches available</div>
+                    ) : (
+                      schools.map((sc) => (
+                        <label key={sc.id} className="flex items-center gap-2 p-1.5 hover:bg-slate-50 rounded-lg cursor-pointer transition">
+                          <input
+                            type="checkbox"
+                            checked={form.schoolIds.includes(sc.id)}
+                            onChange={(e) => {
+                              if (e.target.checked) setForm({ ...form, schoolIds: [...form.schoolIds, sc.id] });
+                              else setForm({ ...form, schoolIds: form.schoolIds.filter((id) => id !== sc.id) });
+                            }}
+                            className="rounded text-blue-600 focus:ring-blue-500"
+                          />
+                          <span className="font-medium text-slate-800">{sc.name}</span>
+                        </label>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
                 <button
@@ -3967,7 +4022,7 @@ export function SuperAdminAccountantsTab() {
                   type="submit"
                   className="rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 transition shadow-xs cursor-pointer"
                 >
-                  Create Accountant
+                  {accountantScope === "CENTRAL" ? "Create Central Accountant" : "Create Accountant"}
                 </button>
               </div>
             </form>
@@ -4255,6 +4310,7 @@ export function SuperAdminSalaryContractsTab() {
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [accountantScope, setAccountantScope] = useState<"BRANCH" | "CENTRAL">("BRANCH");
   const [form, setForm] = useState({
     employeeId: "",
     jobType: "TEACHER" as "ADMIN" | "TEACHER" | "ACCOUNTANT" | "STAFF",
@@ -4821,6 +4877,7 @@ export function SuperAdminBranchJobTimesTab() {
   const [message, setMessage] = useState("");
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [accountantScope, setAccountantScope] = useState<"BRANCH" | "CENTRAL">("BRANCH");
   const [form, setForm] = useState({
     title: "Morning Shift (Standard Academic)",
     daysOfWeek: "SAT,SUN,MON,TUE,WED",

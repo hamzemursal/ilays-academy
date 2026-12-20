@@ -2,6 +2,7 @@ import { DisciplinaryFineCategory, Prisma } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { writeAudit } from "../lib/audit.js";
+import { notifyCentralAccountants } from "../lib/notifications.js";
 import { fineCategoryLabel, issueDisciplinaryFine } from "../lib/disciplinaryFines.js";
 import { feeTypeToRevenueCode, methodToAssetAccountCode, postJournalEntry } from "../lib/ledger.js";
 import { levelLabel } from "../lib/levels.js";
@@ -1852,6 +1853,19 @@ feesExtendedRouter.post(
         entityId: created.id,
         summary: `Requested reversal of $${(created.requestedAmountCents / 100).toFixed(2)} for receipt ${payment.receiptNumber}: ${created.reason}`,
       });
+
+      if (initialStatus === "PENDING_CENTRAL_ACCOUNTANT") {
+        await notifyCentralAccountants({
+          organizationId: ctx.organizationId,
+          schoolId: ctx.school.id,
+          title: "Payment Reversal Request",
+          body: `Reversal of $${(created.requestedAmountCents / 100).toFixed(2)} for receipt ${payment.receiptNumber} requires Central Accountant review.`,
+          actionUrl: "/accountant/fees",
+          entityType: "PaymentReversalRequest",
+          entityId: created.id,
+          idempotencyPrefix: `reversal-ca:${created.id}`,
+        });
+      }
 
       res.status(201).json(created);
     } catch (error) {

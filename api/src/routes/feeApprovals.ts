@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { writeAudit } from "../lib/audit.js";
+import { notifyCentralAccountants } from "../lib/notifications.js";
 import { postJournalEntry } from "../lib/ledger.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
@@ -199,6 +200,19 @@ feeApprovalsRouter.post(
         entityId: created.id,
         summary: `Submitted ${created.requestType} request for ${enrollment.student.permanentId} (${initialStatus}): ${body.data.reason}`,
       });
+
+      if (initialStatus === "PENDING_CENTRAL_ACCOUNTANT") {
+        await notifyCentralAccountants({
+          organizationId,
+          schoolId: user.schoolId,
+          title: `Fee Approval Request (${created.requestType.replace(/_/g, " ")})`,
+          body: `${user.firstName} ${user.lastName} submitted a ${created.requestType.replace(/_/g, " ").toLowerCase()} request for ${enrollment.student.permanentId}.`,
+          actionUrl: "/accountant/fees",
+          entityType: "FeeApprovalRequest",
+          entityId: created.id,
+          idempotencyPrefix: `fee-approval-ca:${created.id}`,
+        });
+      }
 
       res.status(201).json(created);
     } catch (error) {

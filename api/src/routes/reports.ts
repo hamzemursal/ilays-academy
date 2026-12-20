@@ -289,6 +289,133 @@ reportsRouter.get("/dashboard/teacher", requireAuth, requireRole("TEACHER"), asy
 
 reportsRouter.get("/dashboard/accountant", requireAuth, requireRole("ACCOUNTANT", "SCHOOL_ADMIN"), async (req, res, next) => {
   try {
+    const authUser = await prisma.user.findUnique({
+      where: { id: req.authUser!.id },
+      select: { id: true, role: true, schoolId: true },
+    });
+    if (!authUser) throw new HttpError(403, "You are not allowed to access this record.");
+
+    if (authUser.role === "ACCOUNTANT" && !authUser.schoolId) {
+      const acct = await prisma.accountant.findFirst({
+        where: { userId: authUser.id, status: "ACTIVE" },
+        include: { branches: { where: { status: "ACTIVE" } } },
+      });
+      if (acct && acct.branches.length === 0) {
+        const orgBranches = await prisma.school.findMany({
+          where: { organizationId: acct.organizationId, isActive: true },
+          select: { id: true, name: true, code: true },
+          orderBy: { name: "asc" },
+        });
+        const requestedSchoolId =
+          typeof req.query.schoolId === "string" && req.query.schoolId.trim() && req.query.schoolId !== "ALL"
+            ? req.query.schoolId.trim()
+            : null;
+        const targetSchoolIds = requestedSchoolId
+          ? orgBranches.filter((b) => b.id === requestedSchoolId).map((b) => b.id)
+          : orgBranches.map((b) => b.id);
+
+        const [collected, outstandingAgg, payments, waived, unpaid, partial, pendingCentralApprovals, pendingReversals, branchPaidGroups, branchOutstandingRows] =
+          await Promise.all([
+            prisma.payment.aggregate({
+              where: { voidedAt: null, studentFee: { schoolId: { in: targetSchoolIds } } },
+              _sum: { amount: true },
+              _count: true,
+            }),
+            prisma.studentFee.aggregate({
+              where: { schoolId: { in: targetSchoolIds }, status: { in: ["UNPAID", "PARTIALLY_PAID"] } },
+              _sum: { amount: true, paidAmount: true },
+            }),
+            prisma.payment.findMany({
+              where: { voidedAt: null, studentFee: { schoolId: { in: targetSchoolIds } } },
+              orderBy: { createdAt: "desc" },
+              take: 15,
+              include: {
+                studentFee: {
+                  include: {
+                    enrollment: {
+                      include: {
+                        student: true,
+                        school: { select: { id: true, name: true, code: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            }),
+            prisma.studentFee.count({ where: { schoolId: { in: targetSchoolIds }, status: "WAIVED" } }),
+            prisma.studentFee.count({ where: { schoolId: { in: targetSchoolIds }, status: "UNPAID" } }),
+            prisma.studentFee.count({ where: { schoolId: { in: targetSchoolIds }, status: "PARTIALLY_PAID" } }),
+            prisma.feeApprovalRequest.count({
+              where: {
+                organizationId: acct.organizationId,
+                ...(requestedSchoolId ? { schoolId: requestedSchoolId } : {}),
+                status: "PENDING_CENTRAL_ACCOUNTANT",
+              },
+            }),
+            prisma.paymentReversalRequest.count({
+              where: {
+                organizationId: acct.organizationId,
+                ...(requestedSchoolId ? { schoolId: requestedSchoolId } : {}),
+                status: "PENDING_CENTRAL_ACCOUNTANT",
+              },
+            }),
+            prisma.studentFee.groupBy({
+              by: ["schoolId"],
+              where: { schoolId: { in: orgBranches.map((b) => b.id) }, status: { not: "CANCELLED" } },
+              _sum: { paidAmount: true },
+            }),
+            prisma.studentFee.groupBy({
+              by: ["schoolId"],
+              where: { schoolId: { in: orgBranches.map((b) => b.id) }, status: { in: ["UNPAID", "PARTIALLY_PAID"] } },
+              _sum: { amount: true, paidAmount: true },
+              _count: true,
+            }),
+          ]);
+
+        const paidByBranch = new Map(branchPaidGroups.map((g) => [g.schoolId, g._sum.paidAmount ?? 0]));
+        const outByBranch = new Map(
+          branchOutstandingRows.map((g) => [
+            g.schoolId,
+            {
+              outstanding: Math.max((g._sum.amount ?? 0) - (g._sum.paidAmount ?? 0), 0),
+              openBills: g._count,
+            },
+          ]),
+        );
+
+        res.json({
+          isCentralAccountant: true,
+          branches: orgBranches,
+          selectedSchoolId: requestedSchoolId ?? "ALL",
+          collected: collected._sum.amount ?? 0,
+          paymentCount: collected._count,
+          outstanding: Math.max((outstandingAgg._sum.amount ?? 0) - (outstandingAgg._sum.paidAmount ?? 0), 0),
+          waived,
+          unpaid,
+          partial,
+          pendingCentralApprovals,
+          pendingReversals,
+          branchBreakdown: orgBranches.map((b) => ({
+            schoolId: b.id,
+            schoolName: b.name,
+            schoolCode: b.code,
+            collected: paidByBranch.get(b.id) ?? 0,
+            outstanding: outByBranch.get(b.id)?.outstanding ?? 0,
+            openBills: outByBranch.get(b.id)?.openBills ?? 0,
+          })),
+          recentPayments: payments.map((payment) => ({
+            id: payment.id,
+            receiptNumber: payment.receiptNumber,
+            amount: payment.amount,
+            branchName: payment.studentFee.enrollment.school?.name ?? "",
+            student: `${payment.studentFee.enrollment.student.firstName} ${payment.studentFee.enrollment.student.fatherName}`,
+            createdAt: payment.createdAt,
+          })),
+        });
+        return;
+      }
+    }
+
     const school = await schoolOfUser(req.authUser!.id);
     const [collected, outstandingAgg, payments, waived, unpaid, partial] = await Promise.all([
       prisma.payment.aggregate({
@@ -315,6 +442,7 @@ reportsRouter.get("/dashboard/accountant", requireAuth, requireRole("ACCOUNTANT"
       prisma.studentFee.count({ where: { schoolId: school.id, status: "PARTIALLY_PAID" } }),
     ]);
     res.json({
+      isCentralAccountant: false,
       collected: collected._sum.amount ?? 0,
       paymentCount: collected._count,
       outstanding: Math.max((outstandingAgg._sum.amount ?? 0) - (outstandingAgg._sum.paidAmount ?? 0), 0),

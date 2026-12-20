@@ -1,4 +1,4 @@
-import type { NotificationEventType, Prisma } from "@prisma/client";
+import { NotificationEventType, type Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 
 export type EmitNotificationInput = {
@@ -102,4 +102,43 @@ export async function emitNotifications(input: EmitNotificationInput): Promise<{
   });
 
   return { createdCount: result.count };
+}
+
+/**
+ * Notify all active Central Accountants in an organization (accountants with no assigned branch).
+ */
+export async function notifyCentralAccountants(input: {
+  organizationId: string;
+  schoolId?: string | null;
+  title: string;
+  body: string;
+  actionUrl?: string;
+  entityType: string;
+  entityId: string;
+  idempotencyPrefix: string;
+}): Promise<void> {
+  const centralAccts = await prisma.accountant.findMany({
+    where: {
+      organizationId: input.organizationId,
+      status: "ACTIVE",
+      user: { status: "ACTIVE", schoolId: null },
+      branches: { none: { status: "ACTIVE" } },
+    },
+    select: { userId: true },
+  });
+  const recipientUserIds = centralAccts.map((a) => a.userId);
+  if (recipientUserIds.length === 0) return;
+
+  await emitNotifications({
+    organizationId: input.organizationId,
+    schoolId: input.schoolId ?? null,
+    recipientUserIds,
+    eventType: NotificationEventType.GENERAL,
+    title: input.title,
+    body: input.body,
+    actionUrl: input.actionUrl ?? "/accountant/fees",
+    entityType: input.entityType,
+    entityId: input.entityId,
+    idempotencyPrefix: input.idempotencyPrefix,
+  }).catch(() => {});
 }

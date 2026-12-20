@@ -205,13 +205,26 @@ type TeacherDash = {
 };
 
 type AccountantDash = {
+  isCentralAccountant?: boolean;
+  branches?: Array<{ id: string; name: string; code: string }>;
+  selectedSchoolId?: string;
   collected: number;
   paymentCount: number;
   outstanding: number;
   waived: number;
   unpaid: number;
   partial: number;
-  recentPayments: Array<{ id: string; receiptNumber: string; amount: number; student: string }>;
+  pendingCentralApprovals?: number;
+  pendingReversals?: number;
+  branchBreakdown?: Array<{
+    schoolId: string;
+    schoolName: string;
+    schoolCode: string;
+    collected: number;
+    outstanding: number;
+    openBills: number;
+  }>;
+  recentPayments: Array<{ id: string; receiptNumber: string; amount: number; branchName?: string; student: string; createdAt?: string }>;
 };
 
 type NavIconKey =
@@ -3571,17 +3584,171 @@ export function SchoolDashboard({ user }: { user?: SessionUser }) {
 export function AccountantDashboard() {
   const [data, setData] = useState<AccountantDash | null>(null);
   const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
+  const [selectedBranchId, setSelectedBranchId] = useState("ALL");
   const [error, setError] = useState("");
 
+  async function loadAccountantDash(branchFilter = selectedBranchId) {
+    try {
+      const qs = branchFilter && branchFilter !== "ALL" ? `?schoolId=${encodeURIComponent(branchFilter)}` : "";
+      const res = await api<AccountantDash>(`/api/v1/dashboard/accountant${qs}`);
+      setData(res);
+    } catch (caught: unknown) {
+      setError(caught instanceof Error ? caught.message : "Could not load dashboard.");
+    }
+  }
+
   useEffect(() => {
-    api<AccountantDash>("/api/v1/dashboard/accountant")
-      .then(setData)
-      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not load dashboard."));
+    void loadAccountantDash("ALL");
     api<SessionUser>("/api/v1/auth/me").then(setCurrentUser).catch(() => { });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (error) return <p className="text-red-600">{error}</p>;
   if (!data) return <p className="text-slate-500">Loading dashboard...</p>;
+
+  if (data.isCentralAccountant) {
+    return (
+      <div className="space-y-6 max-w-7xl mx-auto pb-10">
+        {/* Compact Blue-Border / White-Center Header */}
+        <section className="overflow-hidden rounded-2xl border-2 border-blue-600/85 bg-white shadow-sm">
+          <div className="h-1.5 w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-teal-500" />
+          <div className="p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Central Accountant · Organization-Wide Finance</span>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+                Consolidated Finance &amp; Governance
+              </h1>
+              <p className="text-xs text-slate-500">
+                Oversee collections, pending fee approvals, payment reversals, and ledger reconciliation across all branches.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {data.branches && data.branches.length > 0 && (
+                <select
+                  aria-label="Filter by Branch"
+                  value={selectedBranchId}
+                  onChange={(e) => {
+                    setSelectedBranchId(e.target.value);
+                    void loadAccountantDash(e.target.value);
+                  }}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 cursor-pointer"
+                >
+                  <option value="ALL">All Branches ({data.branches.length})</option>
+                  {data.branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} ({b.code})
+                    </option>
+                  ))}
+                </select>
+              )}
+              <Link
+                to="/accountant/fees"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition"
+              >
+                <Wallet className="h-3.5 w-3.5" />
+                <span>Open Finance Center</span>
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* 6 Consolidated KPI Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Total Collected</span>
+            <p className="mt-1 text-xl font-black text-emerald-950">${Number(data.collected || 0).toLocaleString("en-US")}</p>
+          </div>
+          <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700">Outstanding</span>
+            <p className="mt-1 text-xl font-black text-rose-900">${Number(data.outstanding || 0).toLocaleString("en-US")}</p>
+          </div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Pending Approvals</span>
+            <p className="mt-1 text-xl font-black text-amber-950">{data.pendingCentralApprovals ?? 0}</p>
+          </div>
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">Pending Reversals</span>
+            <p className="mt-1 text-xl font-black text-indigo-950">{data.pendingReversals ?? 0}</p>
+          </div>
+          <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700">Payments</span>
+            <p className="mt-1 text-xl font-black text-blue-950">{data.paymentCount}</p>
+          </div>
+          <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#0F766E]">Waived</span>
+            <p className="mt-1 text-xl font-black text-teal-950">{data.waived}</p>
+          </div>
+        </div>
+
+        {/* Branch-by-Branch Financial Breakdown */}
+        {data.branchBreakdown && data.branchBreakdown.length > 0 && (
+          <section className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+              <h2 className="text-sm font-black text-slate-900">Branch Financial Summary</h2>
+              <Link to="/accountant/fees" className="text-xs font-bold text-blue-600 hover:underline">
+                Review Approvals &amp; Reversals →
+              </Link>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500 border-b border-slate-100">
+                  <tr>
+                    <th className="px-4 py-3">Branch</th>
+                    <th className="px-4 py-3">Code</th>
+                    <th className="px-4 py-3">Collected</th>
+                    <th className="px-4 py-3">Outstanding</th>
+                    <th className="px-4 py-3">Open Bills</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {data.branchBreakdown.map((b) => (
+                    <tr key={b.schoolId} className="hover:bg-slate-50/60">
+                      <td className="px-4 py-3 font-bold text-slate-900">{b.schoolName}</td>
+                      <td className="px-4 py-3 font-mono text-slate-600">{b.schoolCode}</td>
+                      <td className="px-4 py-3 font-bold text-emerald-700">${b.collected.toLocaleString("en-US")}</td>
+                      <td className="px-4 py-3 font-bold text-rose-600">${b.outstanding.toLocaleString("en-US")}</td>
+                      <td className="px-4 py-3 font-semibold text-slate-700">{b.openBills}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
+        {/* Recent Payments Across Branches */}
+        <section className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-100">
+            <h2 className="text-sm font-black text-slate-900">Recent Payments Across Branches</h2>
+          </div>
+          {data.recentPayments.length === 0 ? (
+            <p className="p-6 text-center text-xs text-slate-400">No payments recorded yet.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {data.recentPayments.map((payment) => (
+                <div key={payment.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-mono font-bold text-slate-900">{payment.receiptNumber}</span>
+                    <span className="mx-2 text-slate-300">·</span>
+                    <span className="font-semibold text-slate-700">{payment.student}</span>
+                    {payment.branchName && (
+                      <span className="ml-2 rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">
+                        {payment.branchName}
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-black text-emerald-700">${Number(payment.amount || 0).toLocaleString("en-US")}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

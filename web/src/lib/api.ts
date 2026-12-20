@@ -9,6 +9,7 @@ export type SessionUser = {
   schoolId: string | null;
   school?: { id: string; name: string; code: string; type: string } | null;
   assignedBranches?: Array<{ id: string; name: string; code: string; type?: string }> | null;
+  isCentralAccountant?: boolean;
   organizationName?: string | null;
   actingFromSuperAdmin?: boolean;
 };

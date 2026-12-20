@@ -3462,6 +3462,11 @@ employeeManagementRouter.delete(
       });
       if (!branchLink) throw new HttpError(404, "Accountant assignment not found at this school.");
 
+      const otherBranches = branchLink.accountant.branches.filter((b) => b.schoolId !== adminSchool.id);
+      if (req.authUser!.role === "SCHOOL_ADMIN" && otherBranches.length === 0) {
+        throw new HttpError(403, "Only Super Admin can remove an accountant's last branch or manage Central Accountants.");
+      }
+
       await prisma.$transaction(async (tx) => {
         await tx.accountantSchool.update({
           where: { id: branchLink.id },
