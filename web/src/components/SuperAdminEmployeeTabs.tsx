@@ -3950,11 +3950,10 @@ export function SuperAdminAccountantsTab() {
                   <button
                     type="button"
                     onClick={() => setAccountantScope("BRANCH")}
-                    className={`rounded-xl border-2 p-3 text-left transition cursor-pointer ${
-                      accountantScope === "BRANCH"
-                        ? "border-blue-600 bg-blue-50/70 text-blue-950"
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
+                    className={`rounded-xl border-2 p-3 text-left transition cursor-pointer ${accountantScope === "BRANCH"
+                      ? "border-blue-600 bg-blue-50/70 text-blue-950"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
                   >
                     <div className="text-xs font-extrabold">Branch Accountant</div>
                     <div className="text-[11px] text-slate-500 mt-0.5">Assigned to specific branch(es) for fee collection</div>
@@ -3965,11 +3964,10 @@ export function SuperAdminAccountantsTab() {
                       setAccountantScope("CENTRAL");
                       setForm({ ...form, schoolIds: [] });
                     }}
-                    className={`rounded-xl border-2 p-3 text-left transition cursor-pointer ${
-                      accountantScope === "CENTRAL"
-                        ? "border-indigo-600 bg-indigo-50/70 text-indigo-950"
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
+                    className={`rounded-xl border-2 p-3 text-left transition cursor-pointer ${accountantScope === "CENTRAL"
+                      ? "border-indigo-600 bg-indigo-50/70 text-indigo-950"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
                   >
                     <div className="text-xs font-extrabold">Central Accountant (All Branches)</div>
                     <div className="text-[11px] text-slate-500 mt-0.5">Approves discounts, reversals &amp; audits all branches</div>
@@ -3979,7 +3977,7 @@ export function SuperAdminAccountantsTab() {
 
               {accountantScope === "CENTRAL" ? (
                 <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-xs text-indigo-900">
-                  <strong>Central Accountant Scope:</strong> No branch restriction. Reviews branch discount/free-education requests, payment reversals, and organization-wide ledger &amp; reconciliation. School Admins cannot create or modify Central Accountants.
+                  <strong>Central Accountant Scope:</strong> Oversees ILAYS ACADEMY’s organization-wide finances across all branches.
                 </div>
               ) : (
                 <div>
