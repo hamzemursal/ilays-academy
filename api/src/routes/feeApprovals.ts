@@ -87,7 +87,39 @@ feeApprovalsRouter.get(
         take: 200,
       });
 
-      res.json(items);
+      const [students, schools] = await Promise.all([
+        items.length
+          ? prisma.student.findMany({
+              where: { id: { in: Array.from(new Set(items.map((i) => i.studentId))) } },
+              select: { id: true, firstName: true, fatherName: true, grandfatherName: true, permanentId: true },
+            })
+          : [],
+        items.length
+          ? prisma.school.findMany({
+              where: { id: { in: Array.from(new Set(items.map((i) => i.schoolId))) } },
+              select: { id: true, name: true, code: true },
+            })
+          : [],
+      ]);
+      const studentMap = new Map(
+        students.map((s) => [
+          s.id,
+          {
+            id: s.id,
+            name: [s.firstName, s.fatherName, s.grandfatherName].filter(Boolean).join(" "),
+            permanentId: s.permanentId,
+          },
+        ]),
+      );
+      const schoolMap = new Map(schools.map((s) => [s.id, s]));
+
+      res.json(
+        items.map((item) => ({
+          ...item,
+          student: studentMap.get(item.studentId) ?? null,
+          school: schoolMap.get(item.schoolId) ?? null,
+        })),
+      );
     } catch (error) {
       next(error);
     }

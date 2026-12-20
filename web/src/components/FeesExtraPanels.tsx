@@ -91,7 +91,7 @@ function usd(cents: number | null | undefined) {
   return `$${((cents ?? 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export function OutstandingFeesPanel() {
+export function OutstandingFeesPanel({ schoolId }: { schoolId?: string } = {}) {
   const [data, setData] = useState<OutstandingResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -107,6 +107,7 @@ export function OutstandingFeesPanel() {
       const qs = new URLSearchParams({
         page: String(targetPage),
         pageSize: "20",
+        ...(schoolId ? { schoolId } : {}),
         ...(search.trim() ? { search: search.trim() } : {}),
         ...(typeFilter !== "ALL" ? { type: typeFilter } : {}),
         ...(overdueOnly ? { overdueOnly: "true" } : {}),

@@ -256,7 +256,15 @@ function statusPill(status: string) {
   }
 }
 
-export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser | null }) {
+export function GuidedFeeCollection({
+  currentUser,
+  schoolId,
+  readOnly = false,
+}: {
+  currentUser: SessionUser | null;
+  schoolId?: string;
+  readOnly?: boolean;
+}) {
   const [hierarchy, setHierarchy] = useState<HierarchyResponse | null>(null);
   const [loadingHierarchy, setLoadingHierarchy] = useState(true);
   const [error, setError] = useState("");
@@ -314,11 +322,15 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
   const [submittingPlan, setSubmittingPlan] = useState(false);
   const [summaryRefreshKey, setSummaryRefreshKey] = useState(0);
 
+  const schoolQuery = schoolId ? `schoolId=${encodeURIComponent(schoolId)}` : "";
+
   async function loadHierarchy() {
     setLoadingHierarchy(true);
     setError("");
     try {
-      const data = await api<HierarchyResponse>("/api/v1/fees/collection/hierarchy");
+      const data = await api<HierarchyResponse>(
+        `/api/v1/fees/collection/hierarchy${schoolQuery ? `?${schoolQuery}` : ""}`,
+      );
       setHierarchy(data);
       if (!selectedYearId && data.academicYears.length > 0) {
         const defaultYear = data.academicYears.find((y) => y.isCurrent) ?? data.academicYears[0];
@@ -381,7 +393,7 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
     setError("");
     try {
       const res = await api<{ sections: SectionCardItem[] }>(
-        `/api/v1/fees/collection/classes/${classGroupId}/sections`
+        `/api/v1/fees/collection/classes/${classGroupId}/sections${schoolQuery ? `?${schoolQuery}` : ""}`
       );
       setSectionCards(res.sections);
     } catch (e: unknown) {
@@ -395,6 +407,7 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
     setLoadingMonthlyOverview(true);
     try {
       const params = new URLSearchParams();
+      if (schoolId) params.set("schoolId", schoolId);
       if (category && category !== "ALL") params.set("category", category);
       const res = await api<{
         annualSummary: SectionAnnualSummary;
@@ -415,6 +428,7 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
     setError("");
     try {
       const params = new URLSearchParams({ page: String(targetPage), pageSize: "50" });
+      if (schoolId) params.set("schoolId", schoolId);
       if (billingMonth && billingMonth !== "ALL") params.set("billingMonth", billingMonth);
       if (category && category !== "ALL") params.set("category", category);
       const res = await api<{ students: SectionStudentItem[]; total?: number }>(
@@ -450,8 +464,10 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
     setLoadingProfile(true);
     setError("");
     try {
+      const pParams = new URLSearchParams({ academicYearId: selectedYearId ?? "" });
+      if (schoolId) pParams.set("schoolId", schoolId);
       const res = await api<StudentProfileResponse>(
-        `/api/v1/fees/collection/students/${studentId}/profile?academicYearId=${selectedYearId ?? ""}`
+        `/api/v1/fees/collection/students/${studentId}/profile?${pParams.toString()}`
       );
       setProfile(res);
     } catch (e: unknown) {
@@ -1365,7 +1381,7 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
                         <td className="px-4 py-3 font-semibold text-emerald-700">{usd(rowPaid)}</td>
                         <td className="px-4 py-3 font-black text-rose-600">{usd(rowOut)}</td>
                         <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
-                          {firstUnpaid && (
+                          {!readOnly && firstUnpaid && (
                             <button
                               type="button"
                               onClick={() => openPaymentModal(firstUnpaid, s.studentId, s.name)}
@@ -1427,7 +1443,7 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
                       <div><span className="text-rose-600 block text-[10px]">Remaining</span><b className="text-rose-600">{usd(rowOut)}</b></div>
                     </div>
                     <div className="flex gap-2">
-                      {firstUnpaid && (
+                      {!readOnly && firstUnpaid && (
                         <button
                           type="button"
                           onClick={() => openPaymentModal(firstUnpaid, s.studentId, s.name)}
@@ -1649,6 +1665,8 @@ export function GuidedFeeCollection({ currentUser }: { currentUser: SessionUser 
                             <td className="px-4 py-3 text-right space-x-1.5">
                               {!inv.isCollectibleHere ? (
                                 <span className="text-[11px] font-semibold text-slate-400">Transferred</span>
+                              ) : readOnly ? (
+                                <span className="text-[11px] font-semibold text-slate-400">Audit View</span>
                               ) : inv.outstandingCents > 0 && inv.status !== "WAIVED" ? (
                                 <>
                                   <button

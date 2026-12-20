@@ -84,7 +84,13 @@ function statusBadge(status: MonthlyStatusItem["paymentStatus"]) {
   }
 }
 
-export function MonthlyFeeStatusPanel({ onOpenStudent }: { onOpenStudent?: (studentId: string, academicYearId: string) => void }) {
+export function MonthlyFeeStatusPanel({
+  onOpenStudent,
+  schoolId,
+}: {
+  onOpenStudent?: (studentId: string, academicYearId: string) => void;
+  schoolId?: string;
+}) {
   const [years, setYears] = useState<HierarchyYear[]>([]);
   const [academicYearId, setAcademicYearId] = useState("");
   const [month, setMonth] = useState("SEPTEMBER");
@@ -98,7 +104,8 @@ export function MonthlyFeeStatusPanel({ onOpenStudent }: { onOpenStudent?: (stud
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api<{ academicYears: HierarchyYear[] }>("/api/v1/fees/collection/hierarchy")
+    const hq = schoolId ? `?schoolId=${encodeURIComponent(schoolId)}` : "";
+    api<{ academicYears: HierarchyYear[] }>(`/api/v1/fees/collection/hierarchy${hq}`)
       .then((res) => {
         setYears(res.academicYears);
         const cur = res.academicYears.find((y) => y.isCurrent) ?? res.academicYears[0];
@@ -112,7 +119,7 @@ export function MonthlyFeeStatusPanel({ onOpenStudent }: { onOpenStudent?: (stud
         }
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load academic hierarchy."));
-  }, []);
+  }, [schoolId]);
 
   const selectedYear = useMemo(() => years.find((y) => y.id === academicYearId) ?? null, [years, academicYearId]);
   const selectedClass = useMemo(() => selectedYear?.classes.find((c) => c.id === classGroupId) ?? null, [selectedYear, classGroupId]);
@@ -129,13 +136,14 @@ export function MonthlyFeeStatusPanel({ onOpenStudent }: { onOpenStudent?: (stud
       status: statusFilter,
       page: String(page),
       pageSize: "25",
+      ...(schoolId ? { schoolId } : {}),
       ...(search.trim() ? { search: search.trim() } : {}),
     });
     api<MonthlyStatusResponse>(`/api/v1/fees/monthly-status?${qs.toString()}`)
       .then(setData)
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load monthly status."))
       .finally(() => setLoading(false));
-  }, [academicYearId, month, classGroupId, sectionId, statusFilter, search, page]);
+  }, [academicYearId, month, classGroupId, sectionId, statusFilter, search, page, schoolId]);
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 

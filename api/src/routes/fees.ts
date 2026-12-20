@@ -13,9 +13,48 @@ import { HttpError } from "../middleware/error.js";
 import { getLinkedEmployeeId } from "../middleware/assignmentAuth.js";
 import { resolveBranchAndScope } from "./feesExtended.js";
 
-async function schoolStaff(userId: string, roles: Array<"SCHOOL_ADMIN" | "ACCOUNTANT" | "STAFF">) {
+async function schoolStaff(
+  userId: string,
+  roles: Array<"SCHOOL_ADMIN" | "ACCOUNTANT" | "STAFF">,
+  requestedSchoolId?: string,
+) {
   const user = await prisma.user.findUnique({ where: { id: userId }, include: { school: true } });
-  if (!user || !user.school?.isActive) {
+  if (!user) {
+    throw new HttpError(403, "You are not allowed to access this record.");
+  }
+
+  // 0. Central Accountant (no fixed branch; must select a branch in the same organization)
+  if (user.role === "ACCOUNTANT" && roles.includes("ACCOUNTANT") && !user.schoolId) {
+    const accountant = await prisma.accountant.findFirst({
+      where: { userId, status: "ACTIVE" },
+      include: { branches: { where: { status: "ACTIVE" } } },
+    });
+    if (accountant && accountant.branches.length === 0) {
+      if (!requestedSchoolId) {
+        throw new HttpError(400, "Please select a school branch first.");
+      }
+      const targetSchool = await prisma.school.findFirst({
+        where: { id: requestedSchoolId, organizationId: accountant.organizationId, isActive: true },
+      });
+      if (!targetSchool) {
+        throw new HttpError(404, "Selected school branch was not found.");
+      }
+      return targetSchool;
+    }
+  }
+
+  // 0b. Super Admin with explicit branch query
+  if (user.role === "SUPER_ADMIN" && requestedSchoolId) {
+    const targetSchool = await prisma.school.findFirst({
+      where: { id: requestedSchoolId, isActive: true },
+    });
+    if (!targetSchool) {
+      throw new HttpError(404, "Selected school branch was not found.");
+    }
+    return targetSchool;
+  }
+
+  if (!user.school?.isActive) {
     throw new HttpError(403, "You are not allowed to access this record.");
   }
 
@@ -95,9 +134,37 @@ function feeStatus(amount: number, paidAmount: number, waived: boolean): "UNPAID
 
 export const feesRouter = Router();
 
+feesRouter.get(
+  "/fees/branches",
+  requireAuth,
+  requireRole("SUPER_ADMIN", "SCHOOL_ADMIN", "ACCOUNTANT"),
+  async (req, res, next) => {
+    try {
+      const scope = await resolveBranchAndScope(req.authUser!.id);
+      if (scope.user.role === "SUPER_ADMIN" || scope.isCentralAccountant) {
+        const schools = await prisma.school.findMany({
+          where: { organizationId: scope.organizationId, isActive: true },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, code: true },
+        });
+        res.json(schools);
+        return;
+      }
+      if (scope.school) {
+        res.json([{ id: scope.school.id, name: scope.school.name, code: scope.school.code }]);
+        return;
+      }
+      res.json([]);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
 feesRouter.get("/fees", requireAuth, requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"), async (req, res, next) => {
   try {
-    const school = await schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"]);
+    const requestedSchoolId = req.query.schoolId ? String(req.query.schoolId) : undefined;
+    const school = await schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"], requestedSchoolId);
     const scope = String(req.query.scope || "collectible");
     const page = Math.max(1, Number(req.query.page || 1));
     const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize || 25)));
@@ -708,8 +775,9 @@ feesRouter.get(
   requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"),
   async (req, res, next) => {
     try {
+      const requestedSchoolId = req.query.schoolId ? String(req.query.schoolId) : undefined;
       const [school, scope] = await Promise.all([
-        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"]),
+        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"], requestedSchoolId),
         resolveBranchAndScope(req.authUser!.id),
       ]);
       const todayStart = new Date();
@@ -818,8 +886,9 @@ feesRouter.get(
   requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"),
   async (req, res, next) => {
     try {
+      const requestedSchoolId = req.query.schoolId ? String(req.query.schoolId) : undefined;
       const [school, scope] = await Promise.all([
-        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"]),
+        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"], requestedSchoolId),
         resolveBranchAndScope(req.authUser!.id),
       ]);
       if (scope.assignedClassIds && scope.assignedClassIds.length && !scope.assignedClassIds.includes(String(req.params.classGroupId))) {
@@ -1016,8 +1085,9 @@ feesRouter.get(
   requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"),
   async (req, res, next) => {
     try {
+      const requestedSchoolId = req.query.schoolId ? String(req.query.schoolId) : undefined;
       const [school, scope] = await Promise.all([
-        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"]),
+        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"], requestedSchoolId),
         resolveBranchAndScope(req.authUser!.id),
       ]);
       const section = await prisma.section.findFirst({
@@ -1243,8 +1313,9 @@ feesRouter.get(
   requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"),
   async (req, res, next) => {
     try {
+      const requestedSchoolId = req.query.schoolId ? String(req.query.schoolId) : undefined;
       const [school, scope] = await Promise.all([
-        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"]),
+        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"], requestedSchoolId),
         resolveBranchAndScope(req.authUser!.id),
       ]);
       const section = await prisma.section.findFirst({
@@ -1489,7 +1560,8 @@ feesRouter.get(
   requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"),
   async (req, res, next) => {
     try {
-      const school = await schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"]);
+      const requestedSchoolId = req.query.schoolId ? String(req.query.schoolId) : undefined;
+      const school = await schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"], requestedSchoolId);
       const studentId = String(req.params.studentId);
       const academicYearId = req.query.academicYearId ? String(req.query.academicYearId) : undefined;
 
@@ -1819,8 +1891,9 @@ feesRouter.get(
   requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"),
   async (req, res, next) => {
     try {
+      const requestedSchoolId = req.query.schoolId ? String(req.query.schoolId) : undefined;
       const [school, scope] = await Promise.all([
-        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"]),
+        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"], requestedSchoolId),
         resolveBranchAndScope(req.authUser!.id),
       ]);
       const academicYearId = String(req.query.academicYearId || "").trim();
@@ -2005,8 +2078,9 @@ feesRouter.get(
   requireRole("SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"),
   async (req, res, next) => {
     try {
+      const requestedSchoolId = req.query.schoolId ? String(req.query.schoolId) : undefined;
       const [school, scope] = await Promise.all([
-        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"]),
+        schoolStaff(req.authUser!.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"], requestedSchoolId),
         resolveBranchAndScope(req.authUser!.id),
       ]);
 

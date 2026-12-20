@@ -32,6 +32,16 @@ type ApprovalItem = {
     amountCents: number;
     status: string;
   } | null;
+  student?: {
+    id: string;
+    name: string;
+    permanentId: string;
+  } | null;
+  school?: {
+    id: string;
+    name: string;
+    code: string;
+  } | null;
 };
 
 type TrialBalanceResponse = {
@@ -91,6 +101,12 @@ export function FeeApprovalsPanel({ currentUser }: { currentUser: SessionUser | 
   const [overrideType, setOverrideType] = useState("EMERGENCY_DISCOUNT");
   const [overrideAmountUsd, setOverrideAmountUsd] = useState("10");
   const [overrideReason, setOverrideReason] = useState("");
+  const [expiryModalItem, setExpiryModalItem] = useState<ApprovalItem | null>(null);
+  const [expiryDateInput, setExpiryDateInput] = useState("2027-06-30");
+  const [expiryNote, setExpiryNote] = useState("");
+  const [rejectModalItem, setRejectModalItem] = useState<ApprovalItem | null>(null);
+  const [rejectReasonInput, setRejectReasonInput] = useState("");
+  const [submittingDecision, setSubmittingDecision] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -108,40 +124,69 @@ export function FeeApprovalsPanel({ currentUser }: { currentUser: SessionUser | 
     void load();
   }, []);
 
-  async function handleAdvance(item: ApprovalItem) {
+  async function executeAdvance(item: ApprovalItem, expiresAt?: string, note?: string) {
     setError("");
     setMessage("");
-    let expiresAt: string | undefined;
-    if (item.requestType === "FREE_EDUCATION" && item.status === "PENDING_SUPER_ADMIN" && !item.expiresAt) {
-      const input = window.prompt("Enter Free Education expiry date (YYYY-MM-DD):", "2027-06-30");
-      if (!input) return;
-      expiresAt = new Date(input).toISOString();
-    }
+    setSubmittingDecision(true);
     try {
       await api(`/api/v1/fee-approvals/${item.id}/advance`, {
         method: "POST",
-        body: JSON.stringify({ expiresAt }),
+        body: JSON.stringify({ expiresAt, note: note?.trim() || undefined }),
       });
-      setMessage(`Advanced ${item.requestType} request.`);
+      setMessage(`Approved / advanced ${item.requestType.replace(/_/g, " ")} request.`);
+      setExpiryModalItem(null);
+      setExpiryNote("");
       await load();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Could not advance approval.");
+    } finally {
+      setSubmittingDecision(false);
     }
   }
 
-  async function handleReject(item: ApprovalItem) {
-    const reason = window.prompt("Enter rejection reason:");
-    if (!reason || reason.trim().length < 3) return;
+  async function handleAdvance(item: ApprovalItem) {
     setError("");
+    setMessage("");
+    if (item.requestType === "FREE_EDUCATION" && item.status === "PENDING_SUPER_ADMIN" && !item.expiresAt) {
+      setExpiryDateInput("2027-06-30");
+      setExpiryNote("");
+      setExpiryModalItem(item);
+      return;
+    }
+    await executeAdvance(item);
+  }
+
+  async function handleConfirmExpiryModal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!expiryModalItem || !expiryDateInput) return;
+    await executeAdvance(expiryModalItem, new Date(expiryDateInput).toISOString(), expiryNote);
+  }
+
+  function handleReject(item: ApprovalItem) {
+    setError("");
+    setMessage("");
+    setRejectReasonInput("");
+    setRejectModalItem(item);
+  }
+
+  async function handleConfirmReject(e: React.FormEvent) {
+    e.preventDefault();
+    if (!rejectModalItem || rejectReasonInput.trim().length < 3) return;
+    setError("");
+    setSubmittingDecision(true);
     try {
-      await api(`/api/v1/fee-approvals/${item.id}/reject`, {
+      await api(`/api/v1/fee-approvals/${rejectModalItem.id}/reject`, {
         method: "POST",
-        body: JSON.stringify({ reason: reason.trim() }),
+        body: JSON.stringify({ reason: rejectReasonInput.trim() }),
       });
       setMessage("Request rejected.");
+      setRejectModalItem(null);
+      setRejectReasonInput("");
       await load();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Could not reject request.");
+    } finally {
+      setSubmittingDecision(false);
     }
   }
 
@@ -273,6 +318,7 @@ export function FeeApprovalsPanel({ currentUser }: { currentUser: SessionUser | 
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100">
               <tr>
+                <th className="px-4 py-3">Student &amp; Branch</th>
                 <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">Invoice</th>
                 <th className="px-4 py-3">Requested</th>
@@ -284,17 +330,24 @@ export function FeeApprovalsPanel({ currentUser }: { currentUser: SessionUser | 
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-slate-400">Loading approval queue...</td>
+                  <td colSpan={7} className="p-8 text-center text-slate-400">Loading approval queue...</td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-slate-400">No approval requests found.</td>
+                  <td colSpan={7} className="p-8 text-center text-slate-400">No approval requests found.</td>
                 </tr>
               ) : (
                 items.map((item) => {
                   const isPending = item.status.startsWith("PENDING_");
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3">
+                        <div className="font-bold text-slate-900">{item.student?.name || "Student"}</div>
+                        <div className="text-[11px] text-slate-500 font-mono">
+                          {item.student?.permanentId || item.studentId}
+                          {item.school ? ` · ${item.school.name}` : ""}
+                        </div>
+                      </td>
                       <td className="px-4 py-3 font-bold text-slate-800">{item.requestType.replace(/_/g, " ")}</td>
                       <td className="px-4 py-3 text-slate-600">{item.studentFee?.invoiceNumber || "Ongoing Arrangement"}</td>
                       <td className="px-4 py-3 font-semibold text-slate-900">
@@ -325,7 +378,7 @@ export function FeeApprovalsPanel({ currentUser }: { currentUser: SessionUser | 
                             </button>
                             <button
                               type="button"
-                              onClick={() => void handleReject(item)}
+                              onClick={() => handleReject(item)}
                               className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100"
                             >
                               <XCircle className="h-3 w-3" />
@@ -342,6 +395,153 @@ export function FeeApprovalsPanel({ currentUser }: { currentUser: SessionUser | 
           </table>
         </div>
       </div>
+
+      {/* Free Education Expiry Modal */}
+      {expiryModalItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setExpiryModalItem(null)}
+        >
+          <form
+            onSubmit={handleConfirmExpiryModal}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl"
+          >
+            <div className="bg-gradient-to-r from-[#1E3A8A] via-[#1D4ED8] to-[#0F766E] px-6 py-4 text-white">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                  <ShieldAlert className="h-3 w-3" />
+                  Final Approval
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setExpiryModalItem(null)}
+                  className="rounded-lg p-1 text-blue-100 hover:bg-white/15 hover:text-white cursor-pointer"
+                >
+                  <XCircle className="h-4 w-4" />
+                </button>
+              </div>
+              <h3 className="mt-2 text-lg font-black tracking-tight">Approve Free Education</h3>
+              <p className="text-xs text-blue-100 mt-0.5">
+                Set the validity end date for this student’s Free Education arrangement.
+              </p>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs space-y-1">
+                <div className="font-bold text-slate-900">
+                  {expiryModalItem.studentFee?.invoiceNumber
+                    ? `Invoice ${expiryModalItem.studentFee.invoiceNumber} — ${expiryModalItem.studentFee.title}`
+                    : "Ongoing Free Education Arrangement"}
+                </div>
+                <div className="text-slate-600">Reason: {expiryModalItem.reason}</div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Free Education Expiry Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={expiryDateInput}
+                  onChange={(e) => setExpiryDateInput(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-sm font-semibold text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Approval Note (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={expiryNote}
+                  onChange={(e) => setExpiryNote(e.target.value)}
+                  placeholder="Optional note for audit trail..."
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 text-xs text-slate-900 outline-none focus:border-blue-500 focus:bg-white"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setExpiryModalItem(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingDecision || !expiryDateInput}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F766E] px-4 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50 cursor-pointer"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {submittingDecision ? "Approving..." : "Confirm & Approve"}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Reject Request Modal */}
+      {rejectModalItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setRejectModalItem(null)}
+        >
+          <form
+            onSubmit={handleConfirmReject}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-2xl"
+          >
+            <div className="bg-gradient-to-r from-rose-700 to-rose-600 px-6 py-4 text-white">
+              <h3 className="text-lg font-black tracking-tight">Reject Approval Request</h3>
+              <p className="text-xs text-rose-100 mt-0.5">
+                Provide a clear reason for rejecting this {rejectModalItem.requestType.replace(/_/g, " ").toLowerCase()} request.
+              </p>
+            </div>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Rejection Reason * (min 3 chars)
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  minLength={3}
+                  value={rejectReasonInput}
+                  onChange={(e) => setRejectReasonInput(e.target.value)}
+                  placeholder="Enter rejection reason..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs text-slate-900 outline-none focus:border-rose-500 focus:bg-white"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setRejectModalItem(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingDecision || rejectReasonInput.trim().length < 3}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  {submittingDecision ? "Rejecting..." : "Confirm Reject"}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
