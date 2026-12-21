@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma.js";
 import { levelLabel, levelsForSchool } from "../lib/levels.js";
 import { studentPhotoPath } from "../lib/photos.js";
 import { loadExaminations, type PublishedMark } from "../lib/examAverages.js";
+import { getAcademicExcellenceRankings, type RankingPeriod } from "../lib/academicExcellence.js";
 import { writeAudit } from "../lib/audit.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
@@ -573,6 +574,44 @@ academicRouter.post("/class-groups/:id/sections", async (req, res, next) => {
     }
 
     res.status(201).json({ id: section.id, name: section.name });
+  } catch (error) {
+    next(error);
+  }
+});
+
+academicRouter.get("/sections/:id/top-achievers", async (req, res, next) => {
+  try {
+    const school = await schoolOfAdmin(req.authUser!.id);
+    const section = await prisma.section.findFirst({
+      where: { id: String(req.params.id), classGroup: { schoolId: school.id } },
+      select: { id: true, name: true, classGroup: { select: { academicYearId: true, level: true } } },
+    });
+    if (!section) throw new HttpError(404, "Section was not found.");
+
+    const rawPeriod = String(req.query.period || "TERM_1").toUpperCase();
+    const period: RankingPeriod =
+      rawPeriod === "TERM_2" || rawPeriod === "FULL_YEAR" ? rawPeriod : "TERM_1";
+    const academicYearId = typeof req.query.academicYearId === "string" && req.query.academicYearId.trim()
+      ? req.query.academicYearId.trim()
+      : section.classGroup.academicYearId;
+    const includeAll = req.query.all === "true";
+
+    const data = await getAcademicExcellenceRankings({
+      scope: "SECTION",
+      schoolId: school.id,
+      sectionId: section.id,
+      academicYearId,
+      period,
+      includeAll,
+    });
+    res.json({
+      ...data,
+      section: {
+        id: section.id,
+        name: section.name,
+        classLabel: levelLabel(section.classGroup.level),
+      },
+    });
   } catch (error) {
     next(error);
   }

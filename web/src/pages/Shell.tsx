@@ -63,6 +63,8 @@ import { PasswordLinkDialog } from "../components/PasswordLinkDialog";
 import { AdminAvatar, ImageViewerModal } from "../components/AdminAvatar";
 import { ProfileModal } from "../components/ProfileModal";
 import { TabErrorBoundary } from "../components/TabErrorBoundary";
+import { SuperAdminCommandCenter } from "../components/SuperAdminCommandCenter";
+import { BranchCommandDashboard } from "../components/BranchCommandDashboard";
 import { SuperAdminAlumniTab } from "../components/SuperAdminAlumniTab";
 import {
   SuperAdminStaffPositionsTab,
@@ -510,22 +512,22 @@ export function Shell({
                             : location.pathname.startsWith("/school/sections")
                               ? "Browse and manage classes, sections, and students by academic year."
                               : location.pathname.startsWith("/school/results")
-                              ? "Review submitted marks, approve them, then publish the approved results."
-                              : location.pathname.startsWith("/school/exams")
-                                ? "Choose the year, dates, classes, sections, and subjects. You can edit the exam later."
-                                : location.pathname.startsWith("/school/subjects")
-                                  ? "Every subject offered at this school."
-                                  : location.pathname.startsWith("/school")
-                                    ? "Manage students, staff, academics, and school operations."
-                                    : location.pathname.startsWith("/superadmin")
-                                      ? "Every school in your organization, by division."
-                                      : location.pathname.startsWith("/accountant")
-                                        ? "Track collections, balances, and recent payments."
-                                        : location.pathname.startsWith("/student")
-                                          ? "View Your attendance,  class, published results, and academic year."
-                                          : location.pathname.startsWith("/staff/attendance")
-                                            ? "Class attendance management and daily recording for authorized branch classes."
-                                            : "Your staff workspace.";
+                                ? "Review submitted marks, approve them, then publish the approved results."
+                                : location.pathname.startsWith("/school/exams")
+                                  ? "Choose the year, dates, classes, sections, and subjects. You can edit the exam later."
+                                  : location.pathname.startsWith("/school/subjects")
+                                    ? "Every subject offered at this school."
+                                    : location.pathname.startsWith("/school")
+                                      ? "Manage students, staff, academics, and school operations."
+                                      : location.pathname.startsWith("/superadmin")
+                                        ? "Every school in your organization, by division."
+                                        : location.pathname.startsWith("/accountant")
+                                          ? "Track collections, balances, and recent payments."
+                                          : location.pathname.startsWith("/student")
+                                            ? "View Your attendance,  class, published results, and academic year."
+                                            : location.pathname.startsWith("/staff/attendance")
+                                              ? "Class attendance management and daily recording for authorized branch classes."
+                                              : "Your staff workspace.";
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -736,13 +738,12 @@ export function Shell({
             </button>
           ) : null}
           <button
-            className={`mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-              schoolMenu
+            className={`mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${schoolMenu
                 ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
                 : isSuperAdminMenu
                   ? "bg-white/10 text-white hover:bg-white/20 border border-white/20"
                   : "bg-slate-800 text-slate-200 hover:bg-slate-700"
-            }`}
+              }`}
             onClick={onLogout}
           >
             <LogOut className="h-3.5 w-3.5" /> {user.role === "PARENT" || user.role === "STUDENT" ? "Ka bax" : "Log out"}
@@ -1079,9 +1080,10 @@ export function Shell({
 
 export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const rawTab = (searchParams.get("tab") || "schools").toUpperCase();
+  const rawTab = (searchParams.get("tab") || "overview").toUpperCase();
   const normalizedTab = rawTab === "STAFF_POSITIONS" ? "STAFF" : rawTab;
   const validTabs = [
+    "OVERVIEW",
     "SCHOOLS",
     "ALUMNI",
     "EMPLOYEES",
@@ -1096,7 +1098,7 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
     "GLOBAL_REGISTRY",
   ] as const;
   type SuperTab = (typeof validTabs)[number];
-  const activeSuperTab: SuperTab = validTabs.includes(normalizedTab as any) ? (normalizedTab as SuperTab) : "SCHOOLS";
+  const activeSuperTab: SuperTab = validTabs.includes(normalizedTab as any) ? (normalizedTab as SuperTab) : "OVERVIEW";
 
   function setActiveSuperTab(tab: SuperTab) {
     setSearchParams({ tab: tab.toLowerCase() });
@@ -1540,7 +1542,9 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
 
   return (
     <div className="space-y-6">
-      {activeSuperTab === "SCHOOLS" ? (
+      {activeSuperTab === "OVERVIEW" ? (
+        <SuperAdminCommandCenter />
+      ) : activeSuperTab === "SCHOOLS" ? (
         <>
           {/* Executive Command Center Banner — Rich Balanced Blue */}
           <section className="relative overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-br from-blue-600 via-blue-700 to-sky-600 p-4 sm:p-5 text-white shadow-lg shadow-blue-600/15">
@@ -2973,612 +2977,7 @@ export function SchoolDashboard({ user }: { user?: SessionUser }) {
   if (error) return <p className="text-red-600">{error}</p>;
   if (!data) return <p className="text-slate-500">Loading dashboard...</p>;
 
-  const adminName = user ? `${user.firstName} ${user.lastName}`.trim() : "Admin";
-  const schoolName = data.school.name || "School";
-
-  // Formatted date string matching "Mon, 26 May 2025" style
-  const now = new Date();
-  const day = now.getDate();
-  const month = now.toLocaleDateString("en-US", { month: "short" });
-  const weekday = now.toLocaleDateString("en-US", { weekday: "short" });
-  const year = now.getFullYear();
-  const dateFormatted = `${weekday}, ${day} ${month} ${year}`;
-
-  const presentCount = data.attendanceToday?.present ?? (data.attendanceRate != null ? `${data.attendanceRate}%` : "—");
-  const absentCount = data.attendanceToday?.absent ?? "—";
-  const lateCount = data.attendanceToday?.late ?? "—";
-  const onLeaveCount = data.attendanceToday?.onLeave ?? "—";
-
-  const trendRows = data.enrollmentTrends && data.enrollmentTrends.length > 0
-    ? data.enrollmentTrends
-    : [{ id: "current", name: data.academicYear || "Current", isCurrent: true, count: data.enrolledThisYear ?? data.activeEnrollments }];
-  const maxTrendCount = Math.max(...trendRows.map((t) => t.count), 1);
-  const totalStaffAndAccountants = data.staff + (data.accountants ?? 0);
-
-  return (
-    <div className="space-y-3">
-      {/* 1. Welcome Hero Banner - Compact & Responsive */}
-      <section className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-50/80 via-indigo-50/40 to-white p-3.5 sm:p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="relative z-10 space-y-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 text-white px-2.5 py-0.5 text-[10px] font-bold shadow-2xs">
-              <School className="h-3 w-3" />
-              {schoolName}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-[10px] font-bold border border-emerald-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Active Campus
-            </span>
-            {data.academicYear && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-white text-slate-700 px-2 py-0.5 text-[10px] font-semibold border border-slate-200 shadow-2xs">
-                <GraduationCap className="h-3 w-3 text-blue-600" />
-                {data.academicYear}
-              </span>
-            )}
-          </div>
-          <h2 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 truncate">
-            Welcome back, <span className="text-[#1D4ED8]">{adminName}!</span>
-          </h2>
-          <p className="text-[11px] sm:text-xs font-medium text-slate-500">
-            Live branch overview for <span className="font-bold text-slate-700">{schoolName}</span> — students, faculty, parents, attendance, and finance.
-          </p>
-        </div>
-
-        {/* Date & Export Action */}
-        <div className="relative z-10 grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs">
-            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-blue-50 text-[#1D4ED8] border border-blue-100">
-              <Calendar className="h-3.5 w-3.5" />
-            </div>
-            <div className="leading-tight min-w-0">
-              <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Today</div>
-              <div className="text-[11px] font-bold text-slate-900 truncate">{dateFormatted}</div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setReportModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1D4ED8] hover:bg-blue-700 px-3 py-2 text-xs font-bold text-white shadow-2xs transition cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Export Reports</span>
-          </button>
-        </div>
-      </section>
-
-      {/* 2. Compact Colorful KPI Mini-Cards (8 Cards, 2 rows on desktop, 2 cols on mobile) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        {/* 1. Total Students */}
-        <Link to="/school/students" className="group rounded-xl border border-blue-200/80 bg-gradient-to-br from-white via-blue-50/40 to-blue-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-blue-300 transition-all">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700">Total Students</span>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-blue-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
-              <Users className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{data.students.toLocaleString()}</p>
-          <div className="mt-1.5 pt-1.5 border-t border-blue-100/80 flex items-center justify-between text-[10px] text-slate-500">
-            <span>Active Enrolled</span>
-            <span className="font-bold text-blue-700">{data.activeEnrollments.toLocaleString()}</span>
-          </div>
-        </Link>
-
-        {/* 2. Admitted This Year */}
-        <Link to="/school/students" className="group rounded-xl border border-sky-200/80 bg-gradient-to-br from-white via-sky-50/40 to-cyan-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-sky-300 transition-all">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-sky-700">New This Year</span>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-sky-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
-              <UserPlus className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{(data.newAdmissionsThisYear ?? 0).toLocaleString()}</p>
-          <div className="mt-1.5 pt-1.5 border-t border-sky-100/80 flex items-center justify-between text-[10px] text-slate-500">
-            <span>Year Total</span>
-            <span className="font-bold text-sky-700">{(data.enrolledThisYear ?? data.activeEnrollments).toLocaleString()}</span>
-          </div>
-        </Link>
-
-        {/* 3. Teachers */}
-        <Link to="/school/teachers" className="group rounded-xl border border-indigo-200/80 bg-gradient-to-br from-white via-indigo-50/40 to-indigo-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-indigo-300 transition-all">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">Total Teachers</span>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-indigo-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
-              <User className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{data.teachers.toLocaleString()}</p>
-          <div className="mt-1.5 pt-1.5 border-t border-indigo-100/80 flex items-center justify-between text-[10px] text-slate-500">
-            <span>Active Faculty</span>
-            <span className="font-bold text-indigo-700">Assigned</span>
-          </div>
-        </Link>
-
-        {/* 4. Staff & Accountants */}
-        <Link to="/school/staff" className="group rounded-xl border border-violet-200/80 bg-gradient-to-br from-white via-violet-50/40 to-purple-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-violet-300 transition-all">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-violet-700">Staff &amp; Finance</span>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-violet-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
-              <ClipboardList className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{totalStaffAndAccountants.toLocaleString()}</p>
-          <div className="mt-1.5 pt-1.5 border-t border-violet-100/80 flex items-center justify-between text-[10px] text-slate-500">
-            <span>Staff: <strong className="text-violet-700">{data.staff}</strong></span>
-            <span>Acc: <strong className="text-violet-700">{data.accountants ?? 0}</strong></span>
-          </div>
-        </Link>
-
-        {/* 5. Parents / Guardians */}
-        <Link to="/school/parents" className="group rounded-xl border border-teal-200/80 bg-gradient-to-br from-white via-teal-50/40 to-emerald-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-teal-300 transition-all">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">Total Parents</span>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-teal-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
-              <UsersRound className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{data.parents.toLocaleString()}</p>
-          <div className="mt-1.5 pt-1.5 border-t border-teal-100/80 flex items-center justify-between text-[10px] text-slate-500">
-            <span>Guardians</span>
-            <span className="font-bold text-teal-700">Linked</span>
-          </div>
-        </Link>
-
-        {/* 6. Alumni / Graduates */}
-        <Link to="/school/alumni" className="group rounded-xl border border-amber-200/80 bg-gradient-to-br from-white via-amber-50/40 to-orange-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-amber-300 transition-all">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700">Total Alumni</span>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-amber-500 text-white shadow-2xs group-hover:scale-105 transition-transform">
-              <GraduationCap className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{data.graduates.toLocaleString()}</p>
-          <div className="mt-1.5 pt-1.5 border-t border-amber-100/80 flex items-center justify-between text-[10px] text-slate-500">
-            <span>Graduates</span>
-            <span className="font-bold text-amber-700">Verified</span>
-          </div>
-        </Link>
-
-        {/* 7. Fee Collections */}
-        <Link to="/school/fees" className="group rounded-xl border border-emerald-200/80 bg-gradient-to-br from-white via-emerald-50/40 to-green-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-emerald-300 transition-all">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Fee Collected</span>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-emerald-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
-              <Wallet className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">${data.fees.collected.toLocaleString()}</p>
-          <div className="mt-1.5 pt-1.5 border-t border-emerald-100/80 flex items-center justify-between text-[10px] text-slate-500">
-            <span>Unpaid</span>
-            <span className="font-bold text-rose-600">${data.fees.outstanding.toLocaleString()}</span>
-          </div>
-        </Link>
-
-        {/* 8. Classes & Sections */}
-        <Link to="/school/academic-years" className="group rounded-xl border border-rose-200/80 bg-gradient-to-br from-white via-rose-50/35 to-pink-100/20 p-3 shadow-2xs hover:shadow-sm hover:border-rose-300 transition-all">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700">Classes</span>
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-rose-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
-              <Layers className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <p className="mt-1.5 text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{(data.classesCount ?? 0).toLocaleString()}</p>
-          <div className="mt-1.5 pt-1.5 border-t border-rose-100/80 flex items-center justify-between text-[10px] text-slate-500">
-            <span>Sections</span>
-            <span className="font-bold text-rose-700">{(data.sectionsCount ?? 0).toLocaleString()}</span>
-          </div>
-        </Link>
-      </div>
-
-      {/* 3. Middle Row: 3 Visual Analytics Cards - Compact & Real Data */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        {/* Card 1: Real Enrollment by Academic Year (col-span-5) */}
-        <div className="lg:col-span-5 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-start justify-between gap-2 mb-2">
-            <div>
-              <div className="flex items-center gap-1.5">
-                <BarChart2 className="h-4 w-4 text-[#1D4ED8]" />
-                <h3 className="font-bold text-slate-900 text-xs sm:text-sm">Enrollment by Academic Year</h3>
-              </div>
-              <p className="text-[10px] text-slate-400 mt-0.5">Actual student enrollments per academic year</p>
-            </div>
-            <span className="inline-flex items-center gap-1 rounded-md border border-blue-100 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
-              {data.academicYear || "Current"}
-            </span>
-          </div>
-
-          {/* Bar Chart Visualization using Real Data */}
-          <div className="mt-1 flex items-end justify-between gap-2 h-28 pt-4 border-b border-slate-100 pb-2 px-1">
-            {trendRows.map((item) => {
-              const pct = Math.max(Math.round((item.count / maxTrendCount) * 100), item.count > 0 ? 12 : 4);
-              return (
-                <div key={item.id} className="flex-1 flex flex-col items-center gap-1 h-full justify-end group min-w-0">
-                  <span className="text-[10px] font-bold text-slate-700">{item.count}</span>
-                  <div
-                    className={`w-full max-w-[36px] rounded-t-lg transition-all ${item.isCurrent ? "bg-blue-600 group-hover:bg-blue-700" : "bg-indigo-400/80 group-hover:bg-indigo-500"}`}
-                    style={{ height: `${pct}%` }}
-                  />
-                  <span className="text-[9px] font-semibold text-slate-500 truncate max-w-full" title={item.name}>
-                    {item.name}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Current Year Enrolled</span>
-            <span className="font-bold text-slate-900">{(data.enrolledThisYear ?? data.activeEnrollments).toLocaleString()} Students</span>
-          </div>
-        </div>
-
-        {/* Card 2: Attendance Overview (col-span-3) */}
-        <div className="lg:col-span-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="flex items-center gap-1.5">
-              <Activity className="h-4 w-4 text-[#1D4ED8]" />
-              <h3 className="font-bold text-slate-900 text-xs sm:text-sm">Attendance Overview</h3>
-            </div>
-            <Link to="/school/attendance" className="text-slate-400 hover:text-[#1D4ED8] transition-colors" title="Open Attendance">
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <div className="flex items-center justify-center py-1 gap-3">
-            {/* SVG Donut Ring */}
-            <div className="relative grid place-items-center w-20 h-20 shrink-0">
-              <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="38" stroke="#f1f5f9" strokeWidth="11" fill="none" />
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="38"
-                  stroke="#10b981"
-                  strokeWidth="11"
-                  strokeDasharray="238"
-                  strokeDashoffset={data.attendanceRate != null && data.attendanceRate > 0 ? 238 - (238 * data.attendanceRate) / 100 : 238}
-                  strokeLinecap="round"
-                  fill="none"
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-xs font-extrabold text-slate-900 leading-none">
-                  {data.attendanceRate != null ? `${data.attendanceRate}%` : "0%"}
-                </span>
-                <span className="text-[9px] font-bold text-emerald-700 mt-0.5">Rate</span>
-              </div>
-            </div>
-
-            {/* Donut Legend */}
-            <div className="space-y-1 text-xs flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-1">
-                <span className="flex items-center gap-1 text-slate-600 text-[10px]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
-                  Present
-                </span>
-                <span className="font-bold text-xs text-slate-900">{presentCount}</span>
-              </div>
-              <div className="flex items-center justify-between gap-1">
-                <span className="flex items-center gap-1 text-slate-600 text-[10px]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
-                  Absent
-                </span>
-                <span className="font-bold text-xs text-slate-900">{absentCount}</span>
-              </div>
-              <div className="flex items-center justify-between gap-1">
-                <span className="flex items-center gap-1 text-slate-600 text-[10px]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
-                  Late
-                </span>
-                <span className="font-bold text-xs text-slate-900">{lateCount}</span>
-              </div>
-              <div className="flex items-center justify-between gap-1">
-                <span className="flex items-center gap-1 text-slate-600 text-[10px]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shrink-0" />
-                  Excused
-                </span>
-                <span className="font-bold text-xs text-slate-900">{onLeaveCount}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-1.5 border-t border-slate-100 text-center">
-            <Link to="/school/attendance" className="text-[11px] font-bold text-[#1D4ED8] hover:underline">
-              View Detailed Attendance →
-            </Link>
-          </div>
-        </div>
-
-        {/* Card 3: Fee Collection Overview (col-span-4) */}
-        <div className="lg:col-span-4 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="flex items-center gap-1.5">
-              <Wallet className="h-4 w-4 text-[#1D4ED8]" />
-              <h3 className="font-bold text-slate-900 text-xs sm:text-sm">Fee Collection Health</h3>
-            </div>
-            <Link to="/school/fees" className="text-slate-400 hover:text-[#1D4ED8] transition-colors" title="Open Finance">
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <div className="space-y-2 py-1">
-            <div className="flex items-baseline justify-between">
-              <span className="text-[11px] text-slate-500 font-medium">Collection Progress</span>
-              <span className="text-xs font-black text-emerald-700">
-                {data.fees.collected + data.fees.outstanding > 0
-                  ? `${Math.round((data.fees.collected / (data.fees.collected + data.fees.outstanding)) * 100)}%`
-                  : "0%"}
-              </span>
-            </div>
-            {/* Progress bar */}
-            <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
-              <div
-                className="bg-emerald-500 h-full rounded-full transition-all duration-500"
-                style={{
-                  width: `${data.fees.collected + data.fees.outstanding > 0
-                    ? Math.round((data.fees.collected / (data.fees.collected + data.fees.outstanding)) * 100)
-                    : 0
-                    }%`,
-                }}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2 border border-slate-100">
-              <div>
-                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Total Collected</p>
-                <p className="text-sm font-extrabold text-emerald-700 mt-0.5">${data.fees.collected.toLocaleString()}</p>
-              </div>
-              <div>
-                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Outstanding</p>
-                <p className="text-sm font-extrabold text-rose-600 mt-0.5">${data.fees.outstanding.toLocaleString()}</p>
-              </div>
-            </div>
-            <div className="flex items-center justify-between text-[10px] text-slate-500 px-0.5">
-              <span>Paid: <strong className="text-emerald-700">{data.fees.paid}</strong></span>
-              <span>Partial: <strong className="text-amber-600">{data.fees.partial}</strong></span>
-              <span>Unpaid: <strong className="text-rose-600">{data.fees.unpaid}</strong></span>
-            </div>
-          </div>
-
-          <div className="pt-1.5 border-t border-slate-100 text-center">
-            <Link to="/school/fees" className="text-[11px] font-bold text-[#1D4ED8] hover:underline">
-              Manage Tuition &amp; Fees →
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Bottom Row: Recent Live Activities & Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        {/* Card 1: Recent Real Activities (col-span-7) */}
-        <div className="lg:col-span-7 rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-[#1D4ED8]" />
-              <h3 className="font-bold text-slate-900 text-sm">Recent Campus Activities</h3>
-            </div>
-            <Link to="/school/audit" className="text-[11px] font-bold text-[#1D4ED8] hover:underline">
-              View Audit Log →
-            </Link>
-          </div>
-
-          <div className="py-2 space-y-2">
-            {data.recentActivities && data.recentActivities.length > 0 ? (
-              data.recentActivities.map((act) => (
-                <div key={act.id} className="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50/80 border border-slate-100 hover:bg-white hover:border-slate-200 hover:shadow-2xs transition">
-                  <div className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg font-bold ${act.type === "PAYMENT" ? "bg-emerald-50 text-emerald-600 border border-emerald-100" :
-                    act.type === "ENROLLMENT" ? "bg-blue-50 text-blue-600 border border-blue-100" : "bg-amber-50 text-amber-600 border border-amber-100"
-                    }`}>
-                    {act.type === "PAYMENT" ? <Wallet className="h-3.5 w-3.5" /> :
-                      act.type === "ENROLLMENT" ? <UserPlus className="h-3.5 w-3.5" /> : <ClipboardList className="h-3.5 w-3.5" />}
-                  </div>
-                  <div className="min-w-0 flex-1 leading-tight">
-                    <p className="text-xs font-bold text-slate-900">{act.title}</p>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">{act.subtitle}</p>
-                  </div>
-                  <span className="text-[10px] text-slate-400 whitespace-nowrap font-medium">
-                    {new Date(act.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <div className="py-6 text-center text-slate-400">
-                <Sparkles className="mx-auto h-7 w-7 text-slate-300" />
-                <p className="mt-1.5 text-xs font-bold text-slate-700">No recent campus activities logged</p>
-                <p className="text-[10px] text-slate-400 mt-0.5">Live student enrollments, fee collections, and events will appear here.</p>
-              </div>
-            )}
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Branch: <strong className="text-slate-800">{schoolName}</strong></span>
-            <span>Code: <code className="font-mono text-blue-700 font-bold">{data.school.code || "BR-01"}</code></span>
-          </div>
-        </div>
-
-        {/* Card 2: Quick Actions (col-span-5) */}
-        <div className="lg:col-span-5 rounded-2xl border-2 border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
-            <div className="flex items-center gap-1.5">
-              <Star className="h-3.5 w-3.5 text-[#1D4ED8] fill-[#1D4ED8]" />
-              <h3 className="font-bold text-slate-900 text-sm">Quick Actions</h3>
-            </div>
-            <span className="text-[10px] font-semibold text-slate-400">Shortcuts</span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 py-1.5">
-            {/* Add Student */}
-            <Link
-              to="/school/students/new"
-              className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-blue-50/70 hover:bg-blue-100/70 border border-blue-200/60 transition-all text-center group"
-            >
-              <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#1D4ED8] text-white shadow-2xs group-hover:scale-105 transition-transform">
-                <UserPlus className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold text-blue-900 mt-1.5">New Student</span>
-            </Link>
-
-            {/* Manage Teachers */}
-            <Link
-              to="/school/teachers"
-              className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-purple-50/70 hover:bg-purple-100/70 border border-purple-200/60 transition-all text-center group"
-            >
-              <div className="grid h-8 w-8 place-items-center rounded-lg bg-purple-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
-                <User className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold text-purple-900 mt-1.5">Teachers</span>
-            </Link>
-
-            {/* Collect Fees */}
-            <Link
-              to="/school/fees"
-              className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-emerald-50/70 hover:bg-emerald-100/70 border border-emerald-200/60 transition-all text-center group"
-            >
-              <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
-                <Wallet className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold text-emerald-900 mt-1.5">Collect Fees</span>
-            </Link>
-
-            {/* Mark Attendance */}
-            <Link
-              to="/school/attendance"
-              className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-amber-50/70 hover:bg-amber-100/70 border border-amber-200/60 transition-all text-center group"
-            >
-              <div className="grid h-8 w-8 place-items-center rounded-lg bg-amber-500 text-white shadow-2xs group-hover:scale-105 transition-transform">
-                <CheckSquare className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold text-amber-900 mt-1.5">Attendance</span>
-            </Link>
-
-            {/* Announcements */}
-            <Link
-              to="/school/announcements"
-              className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-rose-50/70 hover:bg-rose-100/70 border border-rose-200/60 transition-all text-center group"
-            >
-              <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-500 text-white shadow-2xs group-hover:scale-105 transition-transform">
-                <MessageSquare className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold text-rose-900 mt-1.5">Notices</span>
-            </Link>
-
-            {/* Generate Report */}
-            <button
-              type="button"
-              onClick={() => setReportModalOpen(true)}
-              className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-sky-50/70 hover:bg-sky-100/70 border border-sky-200/60 transition-all text-center group cursor-pointer"
-            >
-              <div className="grid h-8 w-8 place-items-center rounded-lg bg-sky-600 text-white shadow-2xs group-hover:scale-105 transition-transform">
-                <BarChart3 className="h-4 w-4" />
-              </div>
-              <span className="text-xs font-bold text-sky-900 mt-1.5">Reports</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Interactive Report Generator Modal */}
-      {reportModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm overflow-y-auto animate-in fade-in">
-          <div className="relative w-full max-w-lg rounded-3xl bg-white p-6 sm:p-8 shadow-2xl space-y-6">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="grid h-10 w-10 place-items-center rounded-2xl bg-sky-50 text-sky-600">
-                  <BarChart3 className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">Generate School Report</h3>
-                  <p className="text-xs text-slate-500">Instant CSV exports & analytics summaries.</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReportModalOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {/* Option 1: Fees */}
-              <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200/80 hover:border-blue-200 bg-white hover:bg-slate-50/50 transition">
-                <div className="flex items-center gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-600">
-                    <Wallet className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900">Fee Defaulters & Balance Report</h4>
-                    <p className="text-[11px] text-slate-500">Student balances, unpaid bills, and statuses.</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={downloadingReport !== null}
-                  onClick={() => downloadReport("fees")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition disabled:opacity-50"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>{downloadingReport === "fees" ? "Exporting..." : "Export CSV"}</span>
-                </button>
-              </div>
-
-              {/* Option 2: Attendance */}
-              <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200/80 hover:border-blue-200 bg-white hover:bg-slate-50/50 transition">
-                <div className="flex items-center gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-[#2563eb]">
-                    <CheckSquare className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900">Attendance Summary by Section</h4>
-                    <p className="text-[11px] text-slate-500">Daily presence, absence, and percentage rates.</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={downloadingReport !== null}
-                  onClick={() => downloadReport("attendance")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition disabled:opacity-50"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>{downloadingReport === "attendance" ? "Exporting..." : "Export CSV"}</span>
-                </button>
-              </div>
-
-              {/* Option 3: Full Reports Hub */}
-              <div className="flex items-center justify-between p-4 rounded-2xl border border-slate-200/80 hover:border-blue-200 bg-white hover:bg-slate-50/50 transition">
-                <div className="flex items-center gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-purple-50 text-purple-600">
-                    <GraduationCap className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900">Alumni & Complete Reports Center</h4>
-                    <p className="text-[11px] text-slate-500">Open full reporting dashboard with search and tables.</p>
-                  </div>
-                </div>
-                <Link
-                  to="/school/reports"
-                  onClick={() => setReportModalOpen(false)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 transition"
-                >
-                  <span>Open Hub</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setReportModalOpen(false)}
-                className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  return <BranchCommandDashboard baseData={data} />;
 }
 
 export function AccountantDashboard() {

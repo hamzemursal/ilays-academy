@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ClassFeeOverviewCard, SectionFeeOverviewPanel } from "../components/ClassSectionFeeWidgets";
+import { AcademicExcellencePanel } from "../components/AcademicExcellencePanel";
 import {
   ArrowLeft,
   ArrowRight,
@@ -1680,7 +1681,7 @@ export function SectionPage() {
   const { sectionId } = useParams();
   const [data, setData] = useState<SectionDetail | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"students" | "fees" | "teachers" | "subjects" | "exams" | "attendance" | "timetable">("students");
+  const [tab, setTab] = useState<"students" | "fees" | "teachers" | "subjects" | "exams" | "achievers" | "attendance" | "timetable">("students");
   const [studentSearch, setStudentSearch] = useState("");
   const [studentStatusFilter, setStudentStatusFilter] = useState<"ACTIVE" | "TRANSFERRED_OUT" | "ALL">("ACTIVE");
   const [showSubjectAssign, setShowSubjectAssign] = useState(false);
@@ -2306,6 +2307,18 @@ export function SectionPage() {
           >
             {data.examinations?.length ?? 0}
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTab("achievers")}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${tab === "achievers"
+            ? "bg-[#0F766E] text-white shadow-xs"
+            : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+            }`}
+        >
+          <Award className="h-3.5 w-3.5" />
+          <span>Top Achievers</span>
         </button>
 
         <button
@@ -3156,6 +3169,11 @@ export function SectionPage() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {/* Tab: Section Top Achievers */}
+      {tab === "achievers" && sectionId ? (
+        <AcademicExcellencePanel scope="SECTION" sectionId={sectionId} />
       ) : null}
 
       {/* Tab 4: Exams & Results */}

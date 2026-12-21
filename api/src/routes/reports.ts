@@ -1,5 +1,7 @@
 import { Router } from "express";
+import { getAcademicExcellenceRankings, type RankingPeriod } from "../lib/academicExcellence.js";
 import { prisma } from "../lib/prisma.js";
+import { getBranchAnalytics, type AnalyticsPeriod } from "../lib/dashboardAnalytics.js";
 import { levelLabel, terminalLevelsForSchool } from "../lib/levels.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
@@ -11,6 +13,78 @@ async function schoolOfUser(userId: string) {
 }
 
 export const reportsRouter = Router();
+
+reportsRouter.get("/dashboard/school/analytics", requireAuth, requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+  try {
+    const school = await schoolOfUser(req.authUser!.id);
+    const requestedBranchId =
+      (typeof req.query.schoolId === "string" && req.query.schoolId.trim()) ||
+      (typeof req.query.branchId === "string" && req.query.branchId.trim()) ||
+      "";
+    if (requestedBranchId && requestedBranchId !== school.id) {
+      throw new HttpError(403, "You are not authorized to access analytics for another branch.");
+    }
+
+    const rawPeriod = String(req.query.period || "MONTHLY").toUpperCase();
+    const period: AnalyticsPeriod =
+      rawPeriod === "QUARTERLY" || rawPeriod === "YEARLY" ? rawPeriod : "MONTHLY";
+    const academicYearId = typeof req.query.academicYearId === "string" && req.query.academicYearId.trim()
+      ? req.query.academicYearId.trim()
+      : undefined;
+    const startDate = typeof req.query.startDate === "string" && req.query.startDate.trim()
+      ? new Date(req.query.startDate)
+      : undefined;
+    const endDate = typeof req.query.endDate === "string" && req.query.endDate.trim()
+      ? new Date(req.query.endDate)
+      : undefined;
+
+    const data = await getBranchAnalytics(school.id, {
+      academicYearId,
+      period,
+      startDate: startDate && !Number.isNaN(startDate.getTime()) ? startDate : undefined,
+      endDate: endDate && !Number.isNaN(endDate.getTime()) ? endDate : undefined,
+    });
+    res.json(data);
+  } catch (error) {
+    next(error);
+  }
+});
+
+reportsRouter.get("/dashboard/school/academic-excellence", requireAuth, requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+  try {
+    const school = await schoolOfUser(req.authUser!.id);
+    const requestedBranchId =
+      (typeof req.query.schoolId === "string" && req.query.schoolId.trim()) ||
+      (typeof req.query.branchId === "string" && req.query.branchId.trim()) ||
+      "";
+    if (requestedBranchId && requestedBranchId !== school.id) {
+      throw new HttpError(403, "You are not authorized to access academic rankings for another branch.");
+    }
+
+    const rawPeriod = String(req.query.period || "TERM_1").toUpperCase();
+    const period: RankingPeriod =
+      rawPeriod === "TERM_2" || rawPeriod === "FULL_YEAR" ? rawPeriod : "TERM_1";
+    const academicYearId = typeof req.query.academicYearId === "string" && req.query.academicYearId.trim()
+      ? req.query.academicYearId.trim()
+      : undefined;
+    const classLevel = typeof req.query.classLevel === "string" && req.query.classLevel.trim()
+      ? req.query.classLevel.trim()
+      : undefined;
+    const includeAll = req.query.all === "true";
+
+    const data = await getAcademicExcellenceRankings({
+      scope: "BRANCH",
+      schoolId: school.id,
+      academicYearId,
+      classLevel,
+      period,
+      includeAll,
+    });
+    res.json(data);
+  } catch (error) {
+    next(error);
+  }
+});
 
 reportsRouter.get("/dashboard/school", requireAuth, requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
   try {

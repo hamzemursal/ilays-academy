@@ -1,5 +1,7 @@
 import { Router } from "express";
+import { getAcademicExcellenceRankings, type RankingPeriod } from "../lib/academicExcellence.js";
 import { prisma } from "../lib/prisma.js";
+import { getSuperAdminAnalytics, type AnalyticsPeriod } from "../lib/dashboardAnalytics.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 
 export const dashboardRouter = Router();
@@ -255,4 +257,65 @@ dashboardRouter.get("/summary", requireAuth, requireRole("SUPER_ADMIN"), async (
       };
     }),
   });
+});
+
+dashboardRouter.get("/superadmin/analytics", requireAuth, requireRole("SUPER_ADMIN"), async (req, res, next) => {
+  try {
+    const rawPeriod = String(req.query.period || "MONTHLY").toUpperCase();
+    const period: AnalyticsPeriod =
+      rawPeriod === "QUARTERLY" || rawPeriod === "YEARLY" ? rawPeriod : "MONTHLY";
+    const schoolId = typeof req.query.branchId === "string" && req.query.branchId.trim()
+      ? req.query.branchId.trim()
+      : undefined;
+    const academicYearName = typeof req.query.academicYear === "string" && req.query.academicYear.trim()
+      ? req.query.academicYear.trim()
+      : undefined;
+    const startDate = typeof req.query.startDate === "string" && req.query.startDate.trim()
+      ? new Date(req.query.startDate)
+      : undefined;
+    const endDate = typeof req.query.endDate === "string" && req.query.endDate.trim()
+      ? new Date(req.query.endDate)
+      : undefined;
+
+    const data = await getSuperAdminAnalytics({
+      schoolId,
+      academicYearName,
+      period,
+      startDate: startDate && !Number.isNaN(startDate.getTime()) ? startDate : undefined,
+      endDate: endDate && !Number.isNaN(endDate.getTime()) ? endDate : undefined,
+    });
+    res.json(data);
+  } catch (error) {
+    next(error);
+  }
+});
+
+dashboardRouter.get("/superadmin/academic-excellence", requireAuth, requireRole("SUPER_ADMIN"), async (req, res, next) => {
+  try {
+    const rawPeriod = String(req.query.period || "TERM_1").toUpperCase();
+    const period: RankingPeriod =
+      rawPeriod === "TERM_2" || rawPeriod === "FULL_YEAR" ? rawPeriod : "TERM_1";
+    const schoolId = typeof req.query.branchId === "string" && req.query.branchId.trim()
+      ? req.query.branchId.trim()
+      : undefined;
+    const academicYearName = typeof req.query.academicYear === "string" && req.query.academicYear.trim()
+      ? req.query.academicYear.trim()
+      : undefined;
+    const classLevel = typeof req.query.classLevel === "string" && req.query.classLevel.trim()
+      ? req.query.classLevel.trim()
+      : undefined;
+    const includeAll = req.query.all === "true";
+
+    const data = await getAcademicExcellenceRankings({
+      scope: "ORGANIZATION",
+      schoolId,
+      academicYearName,
+      classLevel,
+      period,
+      includeAll,
+    });
+    res.json(data);
+  } catch (error) {
+    next(error);
+  }
 });
