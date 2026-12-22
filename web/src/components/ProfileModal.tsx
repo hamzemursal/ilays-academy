@@ -132,16 +132,22 @@ export function ProfileModal({
     setError("");
     setSuccess("");
 
-    const isEmailChanging = email.trim().toLowerCase() !== user.email.toLowerCase();
-    if (isEmailChanging && !currentPassword && !isSuperAdmin) {
-      setError("Please enter your current password below to authorize changing your email address.");
+    const cleanedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanedEmail)) {
+      setError("Please enter a valid email address (for example: name@domain.com).");
+      return;
+    }
+
+    const isEmailChanging = cleanedEmail !== user.email.toLowerCase();
+    if (isEmailChanging && !currentPassword) {
+      setError("Please enter your current password below to verify changing your email address.");
       setChangePassword(true);
       return;
     }
 
     if (changePassword && newPassword) {
-      if (!currentPassword && !isSuperAdmin) {
-        setError("Please enter your current password.");
+      if (!currentPassword) {
+        setError("Please enter your current password to set a new password.");
         return;
       }
       if (newPassword.length < 8) {
@@ -358,12 +364,24 @@ export function ProfileModal({
               </div>
 
               <div className="space-y-3 pt-2 border-t border-indigo-100 animate-in fade-in duration-150">
-                <p className="text-[11px] text-slate-500 font-medium">
-                  As Super Admin, you can set a new master password directly below without entering your previous password.
+                <p className="text-[11px] text-slate-600 font-medium">
+                  For security, changing your email address or password requires your current password.
                 </p>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Current Password {(email.trim().toLowerCase() !== user.email.toLowerCase() || Boolean(newPassword)) ? "*" : "(Required to change email or password)"}
+                  </label>
+                  <input
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Enter your current password"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none"
+                  />
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">New Master Password</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">New Password</label>
                     <input
                       type="password"
                       value={newPassword}
