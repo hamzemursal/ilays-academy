@@ -142,3 +142,47 @@ export async function sendSuperAdminPasswordChangedEmail(input: {
   `;
   await sendEmail({ to: input.to, subject, text, html });
 }
+
+/**
+ * Sends a secure single-use account activation link to a newly invited Super Admin.
+ * Never includes a password.
+ */
+export async function sendSuperAdminInvitationEmail(input: {
+  to: string;
+  firstName: string;
+  invitedByName: string;
+  inviteUrl: string;
+  expiresHours: number;
+}): Promise<void> {
+  const subject = "Invitation: Activate Your EMP Super Admin Account";
+  const text = [
+    `Hello ${input.firstName},`,
+    "",
+    `${input.invitedByName} has invited you to join the EMP platform as a Super Admin.`,
+    "",
+    `Activate your account and create your own password using this single-use link (valid for ${input.expiresHours} hours):`,
+    input.inviteUrl,
+    "",
+    "If you were not expecting this invitation, you can safely ignore this email.",
+  ].join("\n");
+  const html = `
+    <div style="font-family: sans-serif; max-width: 540px; margin: 0 auto; color: #0f172a;">
+      <h2 style="margin-bottom: 8px;">EMP Super Admin Invitation</h2>
+      <p>Hello ${input.firstName},</p>
+      <p><strong>${input.invitedByName}</strong> has invited you to join the EMP platform as a <strong>Super Admin</strong>.</p>
+      <p>Click the button below to activate your account and create your own password:</p>
+      <div style="margin: 22px 0;">
+        <a href="${input.inviteUrl}" style="display: inline-block; background: #1d4ed8; color: #ffffff; text-decoration: none; padding: 12px 22px; border-radius: 10px; font-weight: 700;">
+          Activate Super Admin Account
+        </a>
+      </div>
+      <p style="font-size: 13px; color: #475569;">
+        This invitation link is single-use and expires in <strong>${input.expiresHours} hours</strong>.
+      </p>
+      <p style="font-size: 12px; color: #64748b;">
+        If you were not expecting this invitation, you can safely ignore this email.
+      </p>
+    </div>
+  `;
+  await sendEmail({ to: input.to, subject, text, html });
+}

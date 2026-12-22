@@ -1018,11 +1018,10 @@ export function TeacherAssignmentsPage() {
                             </div>
                           </div>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              group.status === "Active"
-                                ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20"
-                                : "bg-slate-100 text-slate-600"
-                            }`}
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${group.status === "Active"
+                              ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20"
+                              : "bg-slate-100 text-slate-600"
+                              }`}
                           >
                             {group.status}
                           </span>
@@ -1771,7 +1770,7 @@ export function TeacherMarksPage() {
                 const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
                 const wb = XLSX.utils.book_new();
                 XLSX.utils.book_append_sheet(wb, ws, open.subject.slice(0, 31));
-                XLSX.writeFile(wb, `${open.subject}-${open.level}-Sec_${open.section}.xlsx`);
+                XLSX.writeFile(wb, `${open.subject}-${open.classLabel}-Sec_${open.section}.xlsx`);
               }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 px-3.5 py-2 text-xs font-bold text-emerald-800 shadow-2xs transition cursor-pointer"
             >
@@ -1798,7 +1797,7 @@ export function TeacherMarksPage() {
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement("a");
                 a.href = url;
-                a.download = `${open.subject}-${open.level}-Sec_${open.section}.csv`;
+                a.download = `${open.subject}-${open.classLabel}-Sec_${open.section}.csv`;
                 a.click();
                 URL.revokeObjectURL(url);
               }}

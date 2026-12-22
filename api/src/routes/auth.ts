@@ -23,6 +23,128 @@ function setSessionCookies(res: import("express").Response, key: string, accessT
   writeSession(res, key, accessToken, refreshToken);
 }
 
+async function buildSessionPayload(baseUser: {
+  id: string;
+  email: string;
+  role: import("@prisma/client").UserRole;
+  firstName: string;
+  lastName: string;
+  schoolId: string | null;
+  status: string;
+  actingFromSuperAdmin?: boolean;
+}) {
+  const fullUser = await prisma.user.findUnique({
+    where: { id: baseUser.id },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      firstName: true,
+      lastName: true,
+      phone: true,
+      photoUrl: true,
+      schoolId: true,
+      status: true,
+      personKey: true,
+      school: {
+        select: {
+          id: true,
+          name: true,
+          code: true,
+          type: true,
+          organizationId: true,
+          organization: { select: { id: true, name: true } },
+        },
+      },
+    },
+  });
+
+  let organizationName: string | null = fullUser?.school?.organization?.name ?? null;
+  if (!organizationName && fullUser?.personKey) {
+    const student = await prisma.student.findFirst({
+      where: {
+        OR: [{ permanentId: fullUser.personKey }, { secondaryPermanentId: fullUser.personKey }],
+      },
+      include: { organization: { select: { name: true } } },
+    });
+    organizationName = student?.organization?.name ?? null;
+  }
+  if (!organizationName && baseUser.role === "PARENT") {
+    const guardian = await prisma.guardian.findFirst({
+      where: { userId: baseUser.id },
+      include: { organization: { select: { name: true } } },
+    });
+    organizationName = guardian?.organization?.name ?? null;
+  }
+  if (!organizationName && baseUser.schoolId) {
+    const sch = await prisma.school.findUnique({
+      where: { id: baseUser.schoolId },
+      include: { organization: { select: { name: true } } },
+    });
+    organizationName = sch?.organization?.name ?? null;
+  }
+
+  let assignedBranches: Array<{ id: string; name: string; code: string; type: string }> = [];
+  if (baseUser.role === "SCHOOL_ADMIN") {
+    const adminRecord = await prisma.schoolAdmin.findFirst({
+      where: { userId: baseUser.id },
+      include: {
+        branches: {
+          where: { status: "ACTIVE", school: { isActive: true } },
+          include: { school: { select: { id: true, name: true, code: true, type: true } } },
+        },
+      },
+    });
+    if (adminRecord && adminRecord.branches.length > 0) {
+      assignedBranches = adminRecord.branches.map((b) => b.school);
+    } else if (fullUser?.school) {
+      assignedBranches = [
+        {
+          id: fullUser.school.id,
+          name: fullUser.school.name,
+          code: fullUser.school.code,
+          type: fullUser.school.type,
+        },
+      ];
+    }
+  } else if (baseUser.role === "ACCOUNTANT") {
+    const accountantRecord = await prisma.accountant.findFirst({
+      where: { userId: baseUser.id },
+      include: {
+        branches: {
+          where: { status: "ACTIVE", school: { isActive: true } },
+          include: { school: { select: { id: true, name: true, code: true, type: true } } },
+        },
+      },
+    });
+    if (accountantRecord && accountantRecord.branches.length > 0) {
+      assignedBranches = accountantRecord.branches.map((b) => b.school);
+    } else if (fullUser?.school) {
+      assignedBranches = [
+        {
+          id: fullUser.school.id,
+          name: fullUser.school.name,
+          code: fullUser.school.code,
+          type: fullUser.school.type,
+        },
+      ];
+    }
+  }
+
+  const isCentralAccountant =
+    baseUser.role === "ACCOUNTANT" && !fullUser?.schoolId && assignedBranches.length === 0;
+
+  return {
+    ...baseUser,
+    photoUrl: fullUser?.photoUrl ?? null,
+    phone: fullUser?.phone ?? null,
+    school: fullUser?.school ?? null,
+    assignedBranches,
+    isCentralAccountant,
+    organizationName: organizationName ?? "Ilays Academy",
+  };
+}
+
 export const authRouter = Router();
 
 const setPasswordSchema = z.object({
@@ -75,6 +197,9 @@ authRouter.post("/set-password", async (req, res, next) => {
         throw new HttpError(403, "This School Admin account has not been assigned to an active branch yet.");
       }
     }
+    if (targetUser.role === "SUPER_ADMIN" && targetUser.status === "DISABLED") {
+      throw new HttpError(403, "This Super Admin account is disabled. Contact an active Super Admin.");
+    }
     const passwordHash = await hashPassword(body.data.password);
     await prisma.$transaction(async (tx) => {
       const claimed = await tx.inviteToken.updateMany({
@@ -91,6 +216,15 @@ authRouter.post("/set-password", async (req, res, next) => {
         data: { passwordHash, status: "ACTIVE" },
       });
     });
+    if (targetUser.role === "SUPER_ADMIN" && targetUser.status === "INVITED") {
+      await writeAudit({
+        actorUserId: targetUser.id,
+        action: "SUPERADMIN_ACCOUNT_ACTIVATED",
+        entityType: "User",
+        entityId: targetUser.id,
+        summary: `Super Admin ${targetUser.email} activated account via invitation link from IP ${req.ip || "unknown"}.`,
+      });
+    }
     res.json({ ok: true, role: targetUser.role, schoolId: targetUser.schoolId });
   } catch (error) {
     next(error);
@@ -150,13 +284,17 @@ authRouter.post("/login", async (req, res, next) => {
     });
     const sessionKey = newSessionKey();
     setSessionCookies(res, sessionKey, accessToken, refresh.token);
-    res.json({
+    const sessionPayload = await buildSessionPayload({
       id: sessionUser.id,
       email: sessionUser.email,
       role: sessionUser.role,
       firstName: sessionUser.firstName,
       lastName: sessionUser.lastName,
       schoolId: sessionUser.schoolId,
+      status: sessionUser.status,
+    });
+    res.json({
+      ...sessionPayload,
       sessionKey,
     });
   } catch (error) {
@@ -221,117 +359,8 @@ authRouter.post("/logout", async (req, res, next) => {
 });
 
 authRouter.get("/me", requireAuth, async (req, res) => {
-  const user = req.authUser!;
-  const fullUser = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: {
-      id: true,
-      email: true,
-      role: true,
-      firstName: true,
-      lastName: true,
-      phone: true,
-      photoUrl: true,
-      schoolId: true,
-      status: true,
-      personKey: true,
-      school: {
-        select: {
-          id: true,
-          name: true,
-          code: true,
-          type: true,
-          organizationId: true,
-          organization: { select: { id: true, name: true } },
-        },
-      },
-    },
-  });
-
-  let organizationName: string | null = fullUser?.school?.organization?.name ?? null;
-  if (!organizationName && fullUser?.personKey) {
-    const student = await prisma.student.findFirst({
-      where: {
-        OR: [{ permanentId: fullUser.personKey }, { secondaryPermanentId: fullUser.personKey }],
-      },
-      include: { organization: { select: { name: true } } },
-    });
-    organizationName = student?.organization?.name ?? null;
-  }
-  if (!organizationName && user.role === "PARENT") {
-    const guardian = await prisma.guardian.findFirst({
-      where: { userId: user.id },
-      include: { organization: { select: { name: true } } },
-    });
-    organizationName = guardian?.organization?.name ?? null;
-  }
-  if (!organizationName && user.schoolId) {
-    const sch = await prisma.school.findUnique({
-      where: { id: user.schoolId },
-      include: { organization: { select: { name: true } } },
-    });
-    organizationName = sch?.organization?.name ?? null;
-  }
-
-  let assignedBranches: Array<{ id: string; name: string; code: string; type: string }> = [];
-  if (user.role === "SCHOOL_ADMIN") {
-    const adminRecord = await prisma.schoolAdmin.findFirst({
-      where: { userId: user.id },
-      include: {
-        branches: {
-          where: { status: "ACTIVE", school: { isActive: true } },
-          include: { school: { select: { id: true, name: true, code: true, type: true } } },
-        },
-      },
-    });
-    if (adminRecord && adminRecord.branches.length > 0) {
-      assignedBranches = adminRecord.branches.map((b) => b.school);
-    } else if (fullUser?.school) {
-      assignedBranches = [
-        {
-          id: fullUser.school.id,
-          name: fullUser.school.name,
-          code: fullUser.school.code,
-          type: fullUser.school.type,
-        },
-      ];
-    }
-  } else if (user.role === "ACCOUNTANT") {
-    const accountantRecord = await prisma.accountant.findFirst({
-      where: { userId: user.id },
-      include: {
-        branches: {
-          where: { status: "ACTIVE", school: { isActive: true } },
-          include: { school: { select: { id: true, name: true, code: true, type: true } } },
-        },
-      },
-    });
-    if (accountantRecord && accountantRecord.branches.length > 0) {
-      assignedBranches = accountantRecord.branches.map((b) => b.school);
-    } else if (fullUser?.school) {
-      assignedBranches = [
-        {
-          id: fullUser.school.id,
-          name: fullUser.school.name,
-          code: fullUser.school.code,
-          type: fullUser.school.type,
-        },
-      ];
-    }
-  }
-
-  const isCentralAccountant =
-    user.role === "ACCOUNTANT" && !fullUser?.schoolId && assignedBranches.length === 0;
-
-  res.json({
-    ...user,
-    photoUrl: fullUser?.photoUrl ?? null,
-    phone: fullUser?.phone ?? null,
-    school: fullUser?.school ?? null,
-    assignedBranches,
-    isCentralAccountant,
-    organizationName: organizationName ?? "Ilays Academy",
-  });
+  const payload = await buildSessionPayload(req.authUser!);
+  res.json(payload);
 });
 
 const updateProfileSchema = z.object({
@@ -379,10 +408,9 @@ authRouter.patch("/profile", requireAuth, async (req, res, next) => {
     const user = await prisma.user.findUnique({ where: { id: req.authUser!.id } });
     if (!user) throw new HttpError(404, "User not found.");
 
-    // If changing password or email, require current password verification (Super Admin can bypass currentPassword)
-    const isSuperAdmin = user.role === "SUPER_ADMIN" || Boolean((req.authUser as any)?.actingFromSuperAdmin);
-    const isEmailChanging = email && email.toLowerCase() !== user.email.toLowerCase();
-    if ((newPassword || isEmailChanging) && !isSuperAdmin) {
+    // If changing password or email, require current password verification (including Super Admin)
+    const isEmailChanging = Boolean(email && email.toLowerCase() !== user.email.toLowerCase());
+    if (newPassword || isEmailChanging) {
       if (!currentPassword) {
         throw new HttpError(400, "Current password is required to change email or password.");
       }
@@ -430,31 +458,64 @@ authRouter.patch("/profile", requireAuth, async (req, res, next) => {
       },
     });
 
+    if (user.role === "SUPER_ADMIN" && (isEmailChanging || newPassword)) {
+      const changes = [
+        isEmailChanging ? `email changed to ${updated.email}` : null,
+        newPassword ? "password updated" : null,
+      ].filter(Boolean).join(" and ");
+      await writeAudit({
+        actorUserId: user.id,
+        action: "SUPERADMIN_PROFILE_SECURITY_UPDATED",
+        entityType: "User",
+        entityId: user.id,
+        summary: `Super Admin ${user.email} updated profile security (${changes}) from IP ${req.ip || "unknown"}.`,
+      });
+    }
+
     res.json({ ok: true, user: updated });
   } catch (error) {
     next(error);
   }
 });
 
-// SUPER ADMIN: DIRECT PASSWORD RESET & INVITE LINK GENERATION
+// SUPER ADMIN: SELF-SERVICE PASSWORD RESET (CROSS-ADMIN OVERWRITE BLOCKED)
 authRouter.post("/superadmin/reset-password", requireAuth, requireRole("SUPER_ADMIN"), async (req, res, next) => {
   try {
     if (req.authUser!.actingFromSuperAdmin) {
       throw new HttpError(403, "Exit branch view to perform Super Admin account security actions.");
     }
-    const { newPassword, targetUserId } = req.body || {};
-    const targetId = targetUserId || req.authUser!.id;
+    const { newPassword, currentPassword, targetUserId } = req.body || {};
+    if (targetUserId && targetUserId !== req.authUser!.id) {
+      await writeAudit({
+        actorUserId: req.authUser!.id,
+        action: "SUPERADMIN_UNAUTHORIZED_PASSWORD_RESET_ATTEMPT",
+        entityType: "User",
+        entityId: String(targetUserId),
+        summary: `Blocked cross-admin password reset attempt by ${req.authUser!.email} targeting user ${targetUserId}.`,
+      });
+      throw new HttpError(403, "You cannot overwrite another Super Admin's password. Use the invitation or recovery workflow.");
+    }
+    const targetId = req.authUser!.id;
     const targetUser = await prisma.user.findUnique({ where: { id: targetId } });
     if (!targetUser || targetUser.role !== "SUPER_ADMIN") {
-      throw new HttpError(404, "Target Super Admin account was not found.");
+      throw new HttpError(404, "Super Admin account was not found.");
     }
 
     if (newPassword) {
       if (typeof newPassword !== "string" || newPassword.length < 8) {
         throw new HttpError(400, "Password must be at least 8 characters.");
       }
-      if (targetUser.passwordHash && (await verifyPassword(targetUser.passwordHash, newPassword))) {
-        throw new HttpError(400, "Please choose a new password that is different from your previous password.");
+      if (targetUser.passwordHash) {
+        if (!currentPassword || typeof currentPassword !== "string") {
+          throw new HttpError(400, "Current password is required to set a new password.");
+        }
+        const matches = await verifyPassword(targetUser.passwordHash, currentPassword);
+        if (!matches) {
+          throw new HttpError(400, "Current password is not correct.");
+        }
+        if (await verifyPassword(targetUser.passwordHash, newPassword)) {
+          throw new HttpError(400, "Please choose a new password that is different from your previous password.");
+        }
       }
       const passwordHash = await hashPassword(newPassword);
       const now = new Date();

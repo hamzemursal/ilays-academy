@@ -141,6 +141,7 @@ dashboardRouter.get("/summary", requireAuth, requireRole("SUPER_ADMIN"), async (
         _count: {
           select: {
             enrollments: { where: { status: "ACTIVE" } },
+            guardianSchools: { where: { status: "ACTIVE" } },
             users: true,
           },
         },
@@ -235,6 +236,7 @@ dashboardRouter.get("/summary", requireAuth, requireRole("SUPER_ADMIN"), async (
         isDemo: school.isDemo,
         organization: school.organization?.name || "Ilays Academy",
         activeEnrollments: school._count.enrollments,
+        parents: school._count.guardianSchools,
         users: school._count.users,
         teachers: roleCount(school.id, ["TEACHER"]),
         staff: roleCount(school.id, ["SCHOOL_ADMIN", "ACCOUNTANT", "STAFF"]),

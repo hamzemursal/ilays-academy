@@ -7,11 +7,14 @@ import {
   DollarSign,
   Layers,
   Loader2,
+  Lock,
+  Pencil,
   RefreshCw,
   Save,
   Settings2,
   ShieldAlert,
   Sparkles,
+  Unlock,
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
@@ -77,6 +80,7 @@ export function FeesSetupPanel() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -115,6 +119,7 @@ export function FeesSetupPanel() {
     setChargeableMonths(item.chargeableMonths);
     setChargeAdmissionMonth(item.chargeAdmissionMonth);
     setDueDayOfMonth(item.dueDayOfMonth || 5);
+    setIsEditing(false);
   }
 
   useEffect(() => {
@@ -124,6 +129,7 @@ export function FeesSetupPanel() {
 
   const selectedClass = data?.classes.find((c) => c.classGroupId === selectedClassId) || null;
   const isReadOnly = Boolean(data?.readOnly);
+  const editorLocked = isReadOnly || !isEditing;
   const annualExpected = (monthlyFee > 0 ? monthlyFee : 0) * chargeableMonths.length;
 
   function toggleMonth(monthKey: string) {
@@ -162,6 +168,7 @@ export function FeesSetupPanel() {
         }),
       });
       setConfirmSaveOpen(false);
+      setIsEditing(false);
       setMessage(
         `Saved fee structure for ${selectedClass.label} ($${monthlyFee}/mo · ${chargeableMonths.length} chargeable months · $${annualExpected}/yr). Existing invoices remain unchanged.`,
       );
@@ -382,22 +389,69 @@ export function FeesSetupPanel() {
 
           {/* Right: Configuration Editor */}
           {selectedClass && (
-            <section className="lg:col-span-2 rounded-2xl border border-blue-100 bg-white p-5 shadow-2xs space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <section className="lg:col-span-2 rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs space-y-5">
+              {/* Top Header */}
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900">{selectedClass.label} — Fee Configuration</h3>
-                  <p className="text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base sm:text-lg font-black text-slate-950">
+                      {selectedClass.label} — Fee Configuration
+                    </h3>
+                    {!isReadOnly && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${
+                          isEditing
+                            ? "bg-amber-50 text-amber-800 border-amber-200"
+                            : "bg-slate-100 text-slate-600 border-slate-200"
+                        }`}
+                      >
+                        {isEditing ? <Unlock className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                        {isEditing ? "Editing Unlocked" : "Protected · Locked"}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5">
                     {selectedClass.activeEnrollmentsCount} active student(s) · {selectedClass.existingInvoicesCount} historical/open invoice(s)
                   </p>
                 </div>
-                <div className="rounded-xl bg-teal-50 border border-teal-200 px-3.5 py-2 text-right">
-                  <p className="text-[10px] font-bold uppercase text-teal-700">Annual Expected Fee</p>
-                  <p className="text-lg font-black text-teal-900">${annualExpected.toLocaleString()} / yr</p>
+
+                <div className="flex items-center gap-2.5">
+                  <div className="rounded-2xl bg-gradient-to-br from-teal-50 to-emerald-50/70 border border-teal-200/80 px-4 py-2 text-right">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#0F766E]">Annual Expected Fee</p>
+                    <p className="text-lg font-black text-teal-950">${annualExpected.toLocaleString()} / yr</p>
+                  </div>
                 </div>
               </div>
 
+              {/* Protection Banner when Locked */}
+              {!isReadOnly && !isEditing && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-white px-4 py-3">
+                  <div className="flex items-center gap-2.5 text-xs text-slate-700">
+                    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-blue-600 text-white shadow-2xs">
+                      <Lock className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-900">Configuration is locked against accidental edits</p>
+                      <p className="text-[11px] text-slate-500">
+                        Click <strong>{selectedClass.configured ? "Edit Fee Configuration" : "Configure Fee Setup"}</strong> to unlock and modify amounts or months.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditing(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>{selectedClass.configured ? "Edit Fee Configuration" : "Configure Fee Setup"}</span>
+                  </button>
+                </div>
+              )}
+
               {/* Monthly Fee, Admission Fee, Exam Fee & Due Day */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-2xl p-3.5 border transition ${
+                isEditing ? "border-blue-200 bg-blue-50/20" : "border-slate-100 bg-slate-50/50"
+              }`}>
                 <label className="text-xs font-bold text-slate-700">
                   Monthly Fee (USD) *
                   <div className="relative mt-1">
@@ -406,10 +460,10 @@ export function FeesSetupPanel() {
                       type="number"
                       min={1}
                       step={1}
-                      disabled={isReadOnly}
+                      disabled={editorLocked}
                       value={monthlyFee}
                       onChange={(e) => setMonthlyFee(Math.max(0, Number(e.target.value)))}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-8 pr-3 text-sm font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white disabled:opacity-60"
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-sm font-bold text-slate-900 outline-none focus:border-blue-500 disabled:bg-slate-100/80 disabled:text-slate-700 disabled:cursor-not-allowed"
                     />
                   </div>
                 </label>
@@ -420,10 +474,10 @@ export function FeesSetupPanel() {
                     type="number"
                     min={0}
                     step={1}
-                    disabled={isReadOnly}
+                    disabled={editorLocked}
                     value={admissionFee}
                     onChange={(e) => setAdmissionFee(Math.max(0, Number(e.target.value)))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white disabled:opacity-60"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-blue-500 disabled:bg-slate-100/80 disabled:text-slate-700 disabled:cursor-not-allowed"
                   />
                 </label>
 
@@ -433,10 +487,10 @@ export function FeesSetupPanel() {
                     type="number"
                     min={0}
                     step={1}
-                    disabled={isReadOnly}
+                    disabled={editorLocked}
                     value={examFee}
                     onChange={(e) => setExamFee(Math.max(0, Number(e.target.value)))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white disabled:opacity-60"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-blue-500 disabled:bg-slate-100/80 disabled:text-slate-700 disabled:cursor-not-allowed"
                   />
                 </label>
 
@@ -446,21 +500,21 @@ export function FeesSetupPanel() {
                     type="number"
                     min={1}
                     max={28}
-                    disabled={isReadOnly}
+                    disabled={editorLocked}
                     value={dueDayOfMonth}
                     onChange={(e) => setDueDayOfMonth(Math.min(28, Math.max(1, Number(e.target.value))))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-blue-500 focus:bg-white disabled:opacity-60"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-blue-500 disabled:bg-slate-100/80 disabled:text-slate-700 disabled:cursor-not-allowed"
                   />
                 </label>
               </div>
 
               {/* July - June Chargeable Months */}
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-800">
                     Chargeable Months (July – June) · {chargeableMonths.length}/12 selected
                   </span>
-                  {!isReadOnly && (
+                  {!editorLocked && (
                     <div className="flex gap-2 text-[11px]">
                       <button
                         type="button"
@@ -487,10 +541,10 @@ export function FeesSetupPanel() {
                       <button
                         key={m}
                         type="button"
-                        disabled={isReadOnly}
+                        disabled={editorLocked}
                         onClick={() => toggleMonth(m)}
-                        className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
-                          isReadOnly ? "cursor-default" : "cursor-pointer"
+                        className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                          editorLocked ? "cursor-not-allowed opacity-90" : "cursor-pointer"
                         } ${
                           active
                             ? "border-blue-600 bg-blue-600 text-white shadow-2xs"
@@ -498,7 +552,7 @@ export function FeesSetupPanel() {
                         }`}
                       >
                         <span>{MONTH_LABELS[m] || m}</span>
-                        {active && <Check className="h-3 w-3 shrink-0" />}
+                        {active && <Check className="h-3.5 w-3.5 shrink-0" />}
                       </button>
                     );
                   })}
@@ -506,10 +560,12 @@ export function FeesSetupPanel() {
               </div>
 
               {/* Admission Month Rule */}
-              <label className="flex items-start gap-2.5 rounded-xl border border-blue-100 bg-blue-50/40 p-3.5 cursor-pointer">
+              <label className={`flex items-start gap-2.5 rounded-2xl border p-3.5 ${
+                editorLocked ? "border-slate-200 bg-slate-50/70 cursor-not-allowed" : "border-blue-100 bg-blue-50/40 cursor-pointer"
+              }`}>
                 <input
                   type="checkbox"
-                  disabled={isReadOnly}
+                  disabled={editorLocked}
                   checked={chargeAdmissionMonth}
                   onChange={(e) => setChargeAdmissionMonth(e.target.checked)}
                   className="mt-0.5 rounded border-slate-300"
@@ -527,29 +583,50 @@ export function FeesSetupPanel() {
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
                   <button
                     type="button"
-                    disabled={applying || !selectedClass.configured}
+                    disabled={applying || !selectedClass.configured || isEditing}
                     onClick={() => void handleApplyToEnrollments()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 px-3.5 py-2 text-xs font-bold text-teal-800 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 px-4 py-2 text-xs font-bold text-[#0F766E] disabled:opacity-50 cursor-pointer"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>{applying ? "Generating..." : "Generate Missing Monthly Invoices"}</span>
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => {
-                      if (selectedClass.existingInvoicesCount > 0) {
-                        setConfirmSaveOpen(true);
-                      } else {
-                        void executeSave();
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs disabled:opacity-60 cursor-pointer"
-                  >
-                    <Save className="h-3.5 w-3.5" />
-                    <span>{saving ? "Saving..." : "Save Fee Structure"}</span>
-                  </button>
+                  {isEditing ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => selectClass(selectedClass)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        <span>Cancel</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => {
+                          if (selectedClass.existingInvoicesCount > 0) {
+                            setConfirmSaveOpen(true);
+                          } else {
+                            void executeSave();
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-xs disabled:opacity-60 cursor-pointer"
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        <span>{saving ? "Saving..." : "Save Fee Structure"}</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsEditing(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 px-4 py-2 text-xs font-bold text-blue-700 cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>{selectedClass.configured ? "Edit Fee Configuration" : "Configure Fee Setup"}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </section>

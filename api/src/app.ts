@@ -9,6 +9,7 @@ import { parentsRouter } from "./routes/parents.js";
 import { promotionRouter } from "./routes/promotion.js";
 import { authRouter } from "./routes/auth.js";
 import { superadminRecoveryRouter } from "./routes/superadminRecovery.js";
+import { superadminInvitationPublicRouter, superadminManagementRouter } from "./routes/superadminManagement.js";
 import { dashboardRouter } from "./routes/dashboard.js";
 import { studentsRouter } from "./routes/students.js";
 import { studentDraftsRouter } from "./routes/studentDrafts.js";
@@ -104,9 +105,11 @@ export function createApp() {
   app.use("/api/v1/auth/login", loginAccountLimiter);
   app.use("/api/v1/auth/set-password", setPasswordAccountLimiter);
   app.use("/api/v1/auth/superadmin/recovery", superAdminRecoveryLimiter);
+  app.use("/api/v1/auth/superadmin/invitation", superAdminRecoveryLimiter);
 
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/auth", superadminRecoveryRouter);
+  app.use("/api/v1/auth", superadminInvitationPublicRouter);
   app.use("/api/v1/dashboard", dashboardRouter);
   app.use("/api/v1", attendanceRouter);
   app.use("/api/v1", parentsRouter);
@@ -134,6 +137,7 @@ export function createApp() {
   app.use("/api/v1", auditRouter);
   app.use("/api/v1", schoolSettingsRouter);
   app.use("/api/v1", superadminRouter);
+  app.use("/api/v1", superadminManagementRouter);
   app.use("/api/v1", employeeManagementRouter);
   app.use("/api/v1", unifiedEmployeesRouter);
   app.use("/api/v1", branchAssignmentRouter);

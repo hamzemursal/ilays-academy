@@ -130,6 +130,37 @@ export function PortalLoginCard({ portal, onSuccess }: { portal: PortalLoginKey;
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [resendOpen, setResendOpen] = useState(false);
+  const [resendEmail, setResendEmail] = useState("");
+  const [resendPending, setResendPending] = useState(false);
+  const [resendMessage, setResendMessage] = useState("");
+  const [resendError, setResendError] = useState("");
+
+  async function handleSelfResend(event: React.FormEvent) {
+    event.preventDefault();
+    setResendError("");
+    setResendMessage("");
+    const cleaned = resendEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+      setResendError("Please enter a valid email address.");
+      return;
+    }
+    setResendPending(true);
+    try {
+      const res = await api<{ ok: boolean; message: string }>("/api/v1/auth/superadmin/invitation/resend", {
+        method: "POST",
+        body: JSON.stringify({ email: cleaned }),
+      });
+      setResendMessage(
+        res.message ||
+          "If an eligible pending Super Admin invitation exists for this email, a new activation link has been sent.",
+      );
+    } catch (caught) {
+      setResendError(caught instanceof Error ? caught.message : "Could not process invitation request.");
+    } finally {
+      setResendPending(false);
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -137,19 +168,25 @@ export function PortalLoginCard({ portal, onSuccess }: { portal: PortalLoginKey;
     setError("");
     try {
       const previous = sessionStorage.getItem("emp_session");
-      const user = await api<SessionUser & { sessionKey?: string }>("/api/v1/auth/login", {
+      const loginResponse = await api<SessionUser & { sessionKey?: string }>("/api/v1/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
       const allowed = config.allowedRoles ?? [config.role];
-      if (!allowed.includes(user.role)) {
+      if (!allowed.includes(loginResponse.role)) {
         await api("/api/v1/auth/logout", { method: "POST" });
         if (previous) sessionStorage.setItem("emp_session", previous);
         setError(config.denied);
         return;
       }
-      onSuccess(user);
-      navigate(homeByRole[user.role] ?? "/login");
+      const isHydrated =
+        Array.isArray(loginResponse.assignedBranches) &&
+        loginResponse.school !== undefined;
+      const hydratedUser = isHydrated
+        ? loginResponse
+        : await api<SessionUser>("/api/v1/auth/me");
+      onSuccess(hydratedUser);
+      navigate(homeByRole[hydratedUser.role] ?? "/login");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Login failed.");
     } finally {
@@ -208,10 +245,49 @@ export function PortalLoginCard({ portal, onSuccess }: { portal: PortalLoginKey;
             </span>
           </label>
           {portal === "super" && (
-            <div className="mt-2.5 text-right">
-              <Link to="/superadmin/recover" className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+            <div className="mt-2.5 flex items-center justify-between gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setResendOpen((prev) => !prev);
+                  setResendMessage("");
+                  setResendError("");
+                }}
+                className="font-semibold text-slate-600 hover:text-indigo-700 cursor-pointer"
+              >
+                Need a new invitation?
+              </button>
+              <Link to="/superadmin/recover" className="font-semibold text-indigo-600 hover:text-indigo-800">
                 Forgot Password?
               </Link>
+            </div>
+          )}
+          {portal === "super" && resendOpen && (
+            <div className="mt-3 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3.5 text-left space-y-2.5">
+              <p className="text-xs font-bold text-slate-800">Resend Super Admin Invitation</p>
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Invited administrators who have not yet activated their account can request a new activation email here.
+              </p>
+              <div className="flex items-center gap-2">
+                <input
+                  type="email"
+                  value={resendEmail}
+                  onChange={(e) => setResendEmail(e.target.value)}
+                  placeholder="Enter your invited email"
+                  aria-label="Invited Super Admin Email"
+                  className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-400"
+                />
+                <button
+                  type="button"
+                  disabled={resendPending}
+                  onClick={handleSelfResend}
+                  className="rounded-xl bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-800 disabled:opacity-60 cursor-pointer shrink-0"
+                >
+                  {resendPending ? "Sending..." : "Send"}
+                </button>
+              </div>
+              {resendError && <p className="text-[11px] font-semibold text-rose-700">{resendError}</p>}
+              {resendMessage && <p className="text-[11px] font-semibold text-teal-800">{resendMessage}</p>}
             </div>
           )}
           {error ? <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p> : null}
