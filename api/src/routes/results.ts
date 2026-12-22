@@ -7,6 +7,37 @@ import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import { formatApiBranch, serializeBranchContact } from "../lib/branchUtils.js";
+import { emitNotifications } from "../lib/notifications.js";
+
+async function notifyTeachersForExam(
+  examId: string,
+  schoolId: string,
+  organizationId: string,
+  yearName: string,
+  term: string,
+  sectionIds: string[],
+) {
+  if (!sectionIds.length) return;
+  const assignments = await prisma.teacherAssignment.findMany({
+    where: { schoolId, sectionId: { in: sectionIds } },
+    select: { teacher: { select: { userId: true } } },
+  });
+  const recipientUserIds = assignments.map((a) => a.teacher.userId).filter(Boolean);
+  if (!recipientUserIds.length) return;
+  const termLabel = term === "TERM_2" ? "Term 2" : "Term 1";
+  await emitNotifications({
+    organizationId,
+    schoolId,
+    recipientUserIds,
+    eventType: "GENERAL",
+    title: `Exam Scheduled — Enter Marks (${termLabel})`,
+    body: `${termLabel} exam (${yearName}) is now open. Please open Marks Entry to submit your students' marks.`,
+    actionUrl: "/teacher/marks",
+    entityType: "Exam",
+    entityId: examId,
+    idempotencyPrefix: `exam-open:${examId}`,
+  });
+}
 
 const subjectPickSchema = z.object({
   classGroupId: z.string().min(1),
@@ -264,6 +295,7 @@ resultsRouter.post("/exams", requireAuth, requireRole("SCHOOL_ADMIN"), async (re
       const mergedSectionIds = [...new Set([...existingExamSections.map((s) => s.sectionId), ...body.data.sectionIds])];
 
       await syncExamScope(existing.id, school.id, year.id, body.data.generalMax, startDate, endDate, mergedSectionIds, body.data.subjects, passMark);
+      await notifyTeachersForExam(existing.id, school.id, school.organizationId, year.name, body.data.term, mergedSectionIds);
       return res.status(200).json(existing);
     }
 
@@ -278,6 +310,7 @@ resultsRouter.post("/exams", requireAuth, requireRole("SCHOOL_ADMIN"), async (re
       },
     });
     await syncExamScope(exam.id, school.id, year.id, body.data.generalMax, startDate, endDate, body.data.sectionIds, body.data.subjects, passMark);
+    await notifyTeachersForExam(exam.id, school.id, school.organizationId, year.name, body.data.term, body.data.sectionIds);
     res.status(201).json(exam);
   } catch (error) {
     next(error);
