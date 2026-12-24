@@ -3,11 +3,13 @@ import { Router } from "express";
 import { z } from "zod";
 import { writeAudit } from "../lib/audit.js";
 import { loadExaminations, type PublishedMark } from "../lib/examAverages.js";
+import { getBranchExitFeeConfig, isSecondaryLevel, resolveStandardExitFeeCents } from "../lib/exitFeeConfig.js";
 import { generateTransferCertificateDocx, generateStudentTranscriptDocx, type TranscriptYearData } from "../lib/externalTransferDocx.js";
 import { enrollClass8InForm1 } from "../lib/form1Enrollment.js";
 import { syncGuardiansOfStudent } from "../lib/guardianLifecycle.js";
 import { postJournalEntry } from "../lib/ledger.js";
 import { levelLabel } from "../lib/levels.js";
+import { listStudentOfficialDocuments } from "../lib/officialDocuments.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
@@ -1117,24 +1119,46 @@ transfersRouter.get(["/external/:enrollmentId", "/transfers/external/:enrollment
       throw new HttpError(404, "External transfer draft was not found for this enrollment.");
     }
 
-    const externalTransferFee = draft.feeId
-      ? await prisma.studentFee.findUnique({
-          where: { id: draft.feeId },
-          select: {
-            id: true,
-            invoiceNumber: true,
-            type: true,
-            title: true,
-            amountCents: true,
-            discountCents: true,
-            paidCents: true,
-            status: true,
-            dueDate: true,
-          },
-        })
-      : null;
+    const [externalTransferFee, branchExitFeeConfig, officialDocuments] = await Promise.all([
+      draft.feeId
+        ? prisma.studentFee.findUnique({
+            where: { id: draft.feeId },
+            select: {
+              id: true,
+              invoiceNumber: true,
+              type: true,
+              title: true,
+              amountCents: true,
+              discountCents: true,
+              paidCents: true,
+              status: true,
+              dueDate: true,
+            },
+          })
+        : Promise.resolve(null),
+      getBranchExitFeeConfig(school.id),
+      listStudentOfficialDocuments(school.id, draft.studentId),
+    ]);
 
-    res.json({ ...draft, externalTransferFee });
+    const levelCode = draft.enrollment.classGroup.level;
+    const isSecondary = isSecondaryLevel(levelCode);
+    const applicableStandardFeeCents = resolveStandardExitFeeCents(branchExitFeeConfig, levelCode);
+
+    res.json({
+      ...draft,
+      externalTransferFee,
+      branchExitFeeConfig,
+      isSecondary,
+      applicableStandardFeeCents,
+      officialDocuments: officialDocuments.map((d) => ({
+        id: d.id,
+        documentType: d.documentType,
+        documentNumber: d.documentNumber,
+        status: d.status,
+        version: d.version,
+        approvedAt: d.approvedAt,
+      })),
+    });
   } catch (error) {
     next(error);
   }
@@ -1150,11 +1174,13 @@ transfersRouter.post(
       const enrollmentId = String(req.params.enrollmentId);
       const body = z
         .object({
-          action: z.enum(["CHARGE", "EXEMPT"]),
-          amountCents: z.number().int().min(100).max(100_000_00).optional(),
+          action: z.enum(["CHARGE", "EXEMPT"]).optional(),
+          feeMode: z.enum(["FULL_FEE", "PARTIAL_WAIVER", "FULL_WAIVER", "CUSTOM_FEE"]).optional(),
+          amountCents: z.number().int().min(0).max(100_000_00).optional(),
+          discountCents: z.number().int().min(0).max(100_000_00).optional(),
           dueDate: z.string().date().optional().nullable(),
           description: z.string().trim().min(3).max(200).optional(),
-          reason: z.string().trim().min(5).max(300).optional(),
+          reason: z.string().trim().max(300).optional(),
         })
         .safeParse(req.body);
 
@@ -1164,7 +1190,7 @@ transfersRouter.post(
 
       const transfer = await prisma.externalTransfer.findFirst({
         where: { enrollmentId, schoolId: school.id },
-        include: { enrollment: { include: { student: true } } },
+        include: { enrollment: { include: { student: true, classGroup: true } } },
       });
       if (!transfer) {
         throw new HttpError(404, "External transfer record not found for this enrollment.");
@@ -1173,14 +1199,45 @@ transfersRouter.post(
         throw new HttpError(400, "Cannot apply or waive a fee on a cancelled or reversed transfer.");
       }
 
-      if (body.data.action === "CHARGE") {
-        const amountCents = body.data.amountCents ?? 0;
-        if (amountCents <= 0) {
-          throw new HttpError(400, "A positive External Transfer Fee amount is required.");
+      const resolvedMode =
+        body.data.feeMode ??
+        (body.data.action === "EXEMPT" ? "FULL_WAIVER" : body.data.action === "CHARGE" ? "CUSTOM_FEE" : null);
+
+      if (!resolvedMode) {
+        throw new HttpError(400, "Either feeMode or action (CHARGE / EXEMPT) is required.");
+      }
+
+      if (resolvedMode !== "FULL_WAIVER") {
+        const branchCfg = await getBranchExitFeeConfig(school.id);
+        const standardCents = resolveStandardExitFeeCents(branchCfg, transfer.enrollment.classGroup.level);
+        const grossAmountCents =
+          resolvedMode === "FULL_FEE"
+            ? (body.data.amountCents && body.data.amountCents > 0 ? body.data.amountCents : standardCents)
+            : resolvedMode === "PARTIAL_WAIVER"
+              ? (body.data.amountCents && body.data.amountCents > 0 ? body.data.amountCents : standardCents)
+              : (body.data.amountCents ?? 0);
+        const discountCents = resolvedMode === "PARTIAL_WAIVER" ? (body.data.discountCents ?? 0) : 0;
+
+        if (grossAmountCents <= 0) {
+          throw new HttpError(400, "A positive External Transfer Fee amount is required (configure branch exit fee or enter a custom amount).");
+        }
+        if (resolvedMode === "PARTIAL_WAIVER") {
+          if (discountCents <= 0 || discountCents >= grossAmountCents) {
+            throw new HttpError(400, "Partial waiver discount must be greater than $0 and less than the full exit fee.");
+          }
+          if (!body.data.reason || body.data.reason.trim().length < 5) {
+            throw new HttpError(400, "A mandatory reason (minimum 5 characters) is required for a partial waiver.");
+          }
+        }
+        if (resolvedMode === "CUSTOM_FEE" && body.data.feeMode === "CUSTOM_FEE") {
+          if (!body.data.reason || body.data.reason.trim().length < 5) {
+            throw new HttpError(400, "A mandatory reason (minimum 5 characters) is required for a custom exit fee.");
+          }
         }
         if (transfer.feeId) {
           throw new HttpError(409, "An External Transfer Fee invoice already exists for this transfer.");
         }
+        const netAmountCents = grossAmountCents - discountCents;
         const title = body.data.description || `External Transfer Fee (${transfer.certificateNumber})`;
         const dueDate = body.data.dueDate ? new Date(`${body.data.dueDate}T00:00:00.000Z`) : new Date();
 
@@ -1198,8 +1255,10 @@ transfersRouter.post(
               invoiceNumber,
               type: "EXTERNAL_TRANSFER",
               title,
-              amount: Math.round(amountCents / 100),
-              amountCents,
+              amount: Math.round(grossAmountCents / 100),
+              amountCents: grossAmountCents,
+              discountAmount: Math.round(discountCents / 100),
+              discountCents,
               dueDate,
               status: "UNPAID",
             },
@@ -1209,9 +1268,9 @@ transfersRouter.post(
             where: { id: transfer.id },
             data: {
               feeId: fee.id,
-              feeAmountCents: amountCents,
+              feeAmountCents: netAmountCents,
               feeWaived: false,
-              feeWaiverReason: null,
+              feeWaiverReason: body.data.reason?.trim() || null,
               feeWaivedByUserId: null,
               feeWaivedAt: null,
             },
@@ -1222,11 +1281,11 @@ transfersRouter.post(
             schoolId: school.id,
             sourceType: "INVOICE",
             sourceId: fee.id,
-            description: `External Transfer Fee ${invoiceNumber}: ${title}`,
+            description: `External Transfer Fee (${resolvedMode}) ${invoiceNumber}: ${title}`,
             postedByUserId: req.authUser!.id,
             lines: [
-              { accountCode: "1100", debitCents: amountCents, memo: invoiceNumber },
-              { accountCode: "4040", creditCents: amountCents, memo: title },
+              { accountCode: "1100", debitCents: netAmountCents, memo: invoiceNumber },
+              { accountCode: "4040", creditCents: netAmountCents, memo: title },
             ],
           });
 
@@ -1239,10 +1298,10 @@ transfersRouter.post(
           action: "EXTERNAL_TRANSFER_FEE_CHARGED",
           entityType: "StudentFee",
           entityId: created.id,
-          summary: `External Transfer Fee (${created.invoiceNumber}) of $${(amountCents / 100).toFixed(2)} charged for ${transfer.enrollment.student.firstName} ${transfer.enrollment.student.fatherName}.`,
+          summary: `External Transfer Fee [${resolvedMode}] (${created.invoiceNumber}) of $${(netAmountCents / 100).toFixed(2)} charged for ${transfer.enrollment.student.firstName} ${transfer.enrollment.student.fatherName}.${body.data.reason ? ` Reason: ${body.data.reason.trim()}` : ""}`,
         });
 
-        return res.status(201).json({ ok: true, fee: created });
+        return res.status(201).json({ ok: true, feeMode: resolvedMode, fee: created });
       }
 
       // EXEMPT action
@@ -1628,12 +1687,13 @@ transfersRouter.post(
       const school = await schoolOfAdmin(req.authUser!.id);
       const enrollmentId = String(req.params.enrollmentId);
 
-      // Validate review acknowledgment body
+      // Validate review acknowledgment body & optional selective Official Document IDs
       const body = z
         .object({
           documentsReviewed: z.literal(true, {
-            errorMap: () => ({ message: "You must explicitly confirm that the Transfer Certificate and Transcript were reviewed." }),
+            errorMap: () => ({ message: "You must explicitly confirm that the selected transfer documents were reviewed." }),
           }),
+          selectedDocumentIds: z.array(z.string().min(1)).optional(),
         })
         .safeParse(req.body);
 
@@ -1671,11 +1731,29 @@ transfersRouter.post(
         throw new HttpError(400, `Cannot confirm transfer with status ${existing.status}.`);
       }
 
-      // Validate document download indicators
-      if (!existing.tcDownloaded || !existing.transcriptDownloaded) {
+      // Validate document readiness:
+      // If selective Document Center IDs are explicitly supplied, verify EVERY selected document is APPROVED.
+      // Otherwise preserve legacy requirement (both TC and Transcript downloaded).
+      const selectedIds = body.data.selectedDocumentIds;
+      if (selectedIds && selectedIds.length > 0) {
+        const studentDocs = await listStudentOfficialDocuments(school.id, existing.studentId);
+        const docMap = new Map(studentDocs.map((d) => [d.id, d]));
+        for (const docId of selectedIds) {
+          const doc = docMap.get(docId);
+          if (!doc) {
+            throw new HttpError(400, `Selected official document (${docId}) was not found for this student.`);
+          }
+          if (doc.status !== "APPROVED") {
+            throw new HttpError(
+              400,
+              `Selected document ${doc.documentNumber} (${doc.documentType}) must be APPROVED before confirming external transfer.`,
+            );
+          }
+        }
+      } else if (!existing.tcDownloaded || !existing.transcriptDownloaded) {
         throw new HttpError(
           400,
-          "Both the Transfer Certificate and the Academic Transcript must be generated and downloaded before final confirmation.",
+          "Both the Transfer Certificate and the Academic Transcript must be generated and downloaded before final confirmation (or select approved Document Center documents).",
         );
       }
 

@@ -125,7 +125,7 @@ export function AttendancePage({
   const [schoolId, setSchoolId] = useState("");
   const [classId, setClassId] = useState("");
   const [sectionId, setSectionId] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState("");
   const [session, setSession] = useState<"MORNING" | "AFTERNOON" | "">("");
   const [dayStatus, setDayStatus] = useState<DayStatus | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -659,12 +659,30 @@ export function AttendancePage({
           </Field>
 
           <Field label="Date" icon={Calendar}>
-            <input
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-            />
+            <div className="flex items-center gap-1.5">
+              <input
+                className={`w-full rounded-xl border bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer ${
+                  !date ? "border-amber-400 ring-2 ring-amber-100/70" : "border-slate-200"
+                }`}
+                type="date"
+                value={date}
+                onChange={(event) => {
+                  setDate(event.target.value);
+                  setSession("");
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setDate(new Date().toISOString().slice(0, 10));
+                  setSession("");
+                }}
+                className="shrink-0 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+                title="Select today's date"
+              >
+                Today
+              </button>
+            </div>
           </Field>
         </div>
 
@@ -738,7 +756,7 @@ export function AttendancePage({
       ) : (
         <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 text-xs font-semibold text-amber-800 flex items-center gap-2">
           <Info className="h-4 w-4 shrink-0 text-amber-600" />
-          Choose Class / Form and Section first. Then Morning or Afternoon session will appear.
+          Choose Class / Form, Section, and Date first. Then Morning or Afternoon session will appear.
         </div>
       )}
 

@@ -330,17 +330,23 @@ export function Shell({
   const [branchDropdownOpen, setBranchDropdownOpen] = useState(false);
   const branchDropdownRef = useRef<HTMLDivElement>(null);
   const [staffHasAttendance, setStaffHasAttendance] = useState(false);
+  const [staffHasAccounting, setStaffHasAccounting] = useState(false);
 
   useEffect(() => {
     if (user.role === "STAFF") {
       api<{ assignments?: Array<{ responsibility: string }> }>("/api/v1/staff-portal/my-profile")
         .then((res) => {
-          const hasAtt = Array.isArray(res?.assignments) && res.assignments.some((a) => a.responsibility === "ATTENDANCE");
-          setStaffHasAttendance(hasAtt);
+          const list = Array.isArray(res?.assignments) ? res.assignments : [];
+          setStaffHasAttendance(list.some((a) => a.responsibility === "ATTENDANCE"));
+          setStaffHasAccounting(list.some((a) => a.responsibility === "ACCOUNTING" || a.responsibility === "FINANCE"));
         })
-        .catch(() => setStaffHasAttendance(false));
+        .catch(() => {
+          setStaffHasAttendance(false);
+          setStaffHasAccounting(false);
+        });
     } else {
       setStaffHasAttendance(false);
+      setStaffHasAccounting(false);
     }
   }, [user.role, user.id]);
 
@@ -401,6 +407,7 @@ export function Shell({
           { to: "/school/conduct", label: "Conduct & Welfare", icon: "conduct", group: "Welfare & Staff" },
           { to: "/school/fees", label: "Finance", icon: "finance", group: "Finance & Operations" },
           { to: "/school/transfers", label: "Transfers", icon: "transfers", group: "Finance & Operations" },
+          { to: "/school/documents", label: "Document Center", icon: "reports", group: "Finance & Operations" },
           { to: "/school/alumni", label: "Alumni", icon: "alumni", group: "Finance & Operations" },
           { to: "/school/reports", label: "Reports", icon: "reports", group: "Finance & Operations" },
           { to: "/school/announcements", label: "Announcements", icon: "announcements", group: "Finance & Operations" },
@@ -443,6 +450,7 @@ export function Shell({
               ? ([
                 { to: "/staff/dashboard", label: "Dashboard", icon: "dashboard" },
                 ...(staffHasAttendance ? [{ to: "/staff/attendance", label: "Attendance", icon: "attendance" }] : []),
+                ...(staffHasAccounting ? [{ to: "/staff/fees", label: "Fees", icon: "finance" }] : []),
                 { to: "/staff/profile", label: "Profile", icon: "profile" },
                 { to: "/staff/announcements", label: "Announcements", icon: "announcements" },
                 { to: "/about-ilays-academy", label: "About Ilays Academy", icon: "about" },

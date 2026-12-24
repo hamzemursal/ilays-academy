@@ -884,10 +884,10 @@ export function TeacherAssignmentsPage() {
         </div>
       </div>
 
-      {/* Multi-Campus Quick Switcher (when assigned to multiple schools) */}
+      {/* Multi-Branch Quick Switcher (when assigned to multiple branches) */}
       {schools.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white border border-slate-200/80 p-2.5 shadow-2xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-400 px-2">Campuses:</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-400 px-2">Branches:</span>
           {schools.map(([id, name]) => {
             const isSelected = id === schoolId;
             const count = rows.filter((r) => r.schoolId === id).length;

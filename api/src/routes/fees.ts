@@ -97,19 +97,25 @@ async function schoolStaff(
     }
   }
 
-  // 4. Staff / Other Employee: MUST have active FINANCE or ACCOUNTING assignment at this branch
+  // 4. Staff / Other Employee: MUST have active FINANCE or ACCOUNTING assignment at the target branch
   if (user.role === "STAFF") {
     const empId = await getLinkedEmployeeId(userId);
-    if (empId) {
+    const targetSchoolId = requestedSchoolId || user.school?.id;
+    if (empId && targetSchoolId) {
       const activeAsgn = await prisma.employeeAssignment.findFirst({
         where: {
           employeeId: empId,
-          schoolId: user.school.id,
+          schoolId: targetSchoolId,
           responsibility: { in: ["FINANCE", "ACCOUNTING"] },
           status: "ACTIVE",
         },
       });
-      if (activeAsgn) return user.school;
+      if (activeAsgn) {
+        const targetSchool = await prisma.school.findFirst({
+          where: { id: targetSchoolId, isActive: true },
+        });
+        if (targetSchool) return targetSchool;
+      }
     }
   }
 

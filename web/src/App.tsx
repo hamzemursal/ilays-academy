@@ -22,6 +22,7 @@ import { NewStudentPage, StudentProfilePage, StudentsPage } from "./pages/Studen
 import { AlumniSectionTransferPage } from "./pages/AlumniSectionTransferPage";
 import { AlumniPage, AlumniProfilePage, PromotionHistoryPage, PromotionPage } from "./pages/PromotionPages";
 import { FeesPage } from "./pages/FeesPage";
+import { DocumentCenterPage } from "./pages/DocumentCenterPage";
 import { FeesSetupPanel } from "./components/FeesSetupPanel";
 import { ParentChildPage, ParentDashboard, ParentAttendancePage, ParentFeesPage, ParentResultsPage, SchoolParentProfilePage, SchoolParentsPage } from "./pages/ParentPages";
 import { TransfersPage } from "./pages/TransferPages";
@@ -116,6 +117,7 @@ export function App() {
       <Route path="/school/alumni/:studentId" element={<Protected user={user} role="SCHOOL_ADMIN" title="Student profile"><AlumniProfilePage /></Protected>} />
       <Route path="/superadmin/alumni/:studentId" element={<Protected user={user} role="SUPER_ADMIN" title="Alumni Profile"><AlumniProfilePage /></Protected>} />
       <Route path="/school/transfers" element={<Protected user={user} role="SCHOOL_ADMIN" title="Transfers"><TransfersPage /></Protected>} />
+      <Route path="/school/documents" element={<Protected user={user} role="SCHOOL_ADMIN" title="Document Center"><DocumentCenterPage /></Protected>} />
       <Route path="/teacher/dashboard" element={<Protected user={user} role="TEACHER" title="Dashboard"><TeacherDashboard /></Protected>} />
       <Route path="/teacher/profile" element={<Protected user={user} role="TEACHER" title="My Profile"><MyTeacherProfile /></Protected>} />
       <Route path="/teacher/schools" element={<Protected user={user} role="TEACHER" title="My Schools"><TeacherSchoolsPage /></Protected>} />
@@ -131,6 +133,7 @@ export function App() {
       <Route path="/accountant/profile" element={<Protected user={user} role="ACCOUNTANT" title="Accountant profile">{user ? <StaffMyProfilePage user={user} /> : null}</Protected>} />
       <Route path="/staff/dashboard" element={<Protected user={user} role="STAFF" title="Staff dashboard">{user ? <StaffDashboardPage user={user} /> : null}</Protected>} />
       <Route path="/staff/attendance" element={<Protected user={user} role="STAFF" title="Attendance"><AttendancePage /></Protected>} />
+      <Route path="/staff/fees" element={<Protected user={user} role="STAFF" title="Fees"><FeesPage /></Protected>} />
       <Route path="/staff/profile" element={<Protected user={user} role="STAFF" title="Staff profile">{user ? <StaffMyProfilePage user={user} /> : null}</Protected>} />
       <Route path="/parent/dashboard" element={<Protected user={user} role="PARENT" title="My children"><ParentDashboard /></Protected>} />
       <Route path="/parent/conduct" element={<Protected user={user} role="PARENT" title="Anshaxa & Horumarka"><ParentConductPage /></Protected>} />

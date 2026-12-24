@@ -2637,7 +2637,7 @@ export function SchoolParentProfilePage() {
                     <th className="px-3.5 py-2.5">Student</th>
                     <th className="px-3.5 py-2.5">Fee Title</th>
                     <th className="px-3.5 py-2.5">Type</th>
-                    <th className="px-3.5 py-2.5">Campus / Branch</th>
+                    <th className="px-3.5 py-2.5">Branch</th>
                     <th className="px-3.5 py-2.5">Academic Year</th>
                     <th className="px-3.5 py-2.5 text-right">Invoiced</th>
                     <th className="px-3.5 py-2.5 text-right">Paid</th>

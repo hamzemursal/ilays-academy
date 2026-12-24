@@ -162,6 +162,21 @@ export type ExternalTransferItem = {
     firstName: string;
     lastName: string;
   } | null;
+  isSecondary?: boolean;
+  applicableStandardFeeCents?: number;
+  branchExitFeeConfig?: {
+    primaryExitFeeCents: number;
+    secondaryExitFeeCents: number;
+    currency: string;
+  };
+  officialDocuments?: Array<{
+    id: string;
+    documentType: string;
+    documentNumber: string;
+    status: "DRAFT" | "APPROVED";
+    version: number;
+    approvedAt: string | null;
+  }>;
 };
 
 export type OrgLookupStudent = {
@@ -265,11 +280,14 @@ export function TransfersPage() {
   const [extActionBusy, setExtActionBusy] = useState(false);
   const [extDownloadingDoc, setExtDownloadingDoc] = useState<"tc" | "transcript" | null>(null);
   const [extShowConfirmModal, setExtShowConfirmModal] = useState(false);
+  const [extFeeMode, setExtFeeMode] = useState<"FULL_FEE" | "PARTIAL_WAIVER" | "FULL_WAIVER" | "CUSTOM_FEE">("FULL_FEE");
   const [extFeeAmountUsd, setExtFeeAmountUsd] = useState("25");
+  const [extFeeDiscountUsd, setExtFeeDiscountUsd] = useState("0");
   const [extFeeDueDate, setExtFeeDueDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [extFeeDesc, setExtFeeDesc] = useState("");
   const [extFeeWaiveReason, setExtFeeWaiveReason] = useState("");
   const [extFeeBusy, setExtFeeBusy] = useState(false);
+  const [extSelectedDocIds, setExtSelectedDocIds] = useState<string[]>([]);
   const [extPayAmountUsd, setExtPayAmountUsd] = useState("");
   const [extPayMethod, setExtPayMethod] = useState<"CASH" | "ZAAD" | "EDAHAB" | "SAHAL" | "BANK_TRANSFER" | "OTHER">("CASH");
 
@@ -680,7 +698,10 @@ export function TransfersPage() {
         `/api/v1/transfers/external/${extSelectedStudent.enrollmentId}/confirm`,
         {
           method: "POST",
-          body: JSON.stringify({ documentsReviewed: true }),
+          body: JSON.stringify({
+            documentsReviewed: true,
+            ...(extSelectedDocIds.length > 0 ? { selectedDocumentIds: extSelectedDocIds } : {}),
+          }),
         },
       );
 
@@ -2413,67 +2434,118 @@ export function TransfersPage() {
                         )}
                       </div>
                     ) : (
-                      <div className="grid gap-3 sm:grid-cols-4 items-end">
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-600">Amount (USD)</label>
-                          <input
-                            type="number"
-                            min="1"
-                            step="0.01"
-                            value={extFeeAmountUsd}
-                            onChange={(e) => setExtFeeAmountUsd(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-                          />
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                          <span className="font-semibold text-slate-600">
+                            Branch Standard ({extDraft.isSecondary ? "Secondary Form 1–4" : "Primary Class 1–8"}):{" "}
+                            <strong className="text-slate-900">
+                              ${((extDraft.applicableStandardFeeCents || 0) / 100).toFixed(2)}
+                            </strong>
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {(["FULL_FEE", "PARTIAL_WAIVER", "FULL_WAIVER", "CUSTOM_FEE"] as const).map((m) => (
+                              <button
+                                key={m}
+                                type="button"
+                                onClick={() => {
+                                  setExtFeeMode(m);
+                                  const std = (extDraft.applicableStandardFeeCents || 0) / 100;
+                                  if (std > 0 && (m === "FULL_FEE" || m === "PARTIAL_WAIVER")) {
+                                    setExtFeeAmountUsd(std.toFixed(2));
+                                  }
+                                }}
+                                className={`rounded-lg px-2.5 py-1 text-[10px] font-bold cursor-pointer ${
+                                  extFeeMode === m ? "bg-blue-600 text-white" : "bg-white border border-slate-200 text-slate-700"
+                                }`}
+                              >
+                                {m === "FULL_FEE" ? "Full Fee" : m === "PARTIAL_WAIVER" ? "Partial Waiver" : m === "FULL_WAIVER" ? "Full Waiver" : "Custom Fee"}
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-600">Due Date</label>
-                          <input
-                            type="date"
-                            value={extFeeDueDate}
-                            onChange={(e) => setExtFeeDueDate(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-                          />
+                        <div className="grid gap-3 sm:grid-cols-4 items-end">
+                          {extFeeMode !== "FULL_WAIVER" && (
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-600">Amount (USD)</label>
+                              <input
+                                type="number"
+                                min="1"
+                                step="0.01"
+                                value={extFeeAmountUsd}
+                                onChange={(e) => setExtFeeAmountUsd(e.target.value)}
+                                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                              />
+                            </div>
+                          )}
+                          {extFeeMode === "PARTIAL_WAIVER" && (
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-600">Waiver Discount (USD)</label>
+                              <input
+                                type="number"
+                                min="1"
+                                step="0.01"
+                                value={extFeeDiscountUsd}
+                                onChange={(e) => setExtFeeDiscountUsd(e.target.value)}
+                                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                              />
+                            </div>
+                          )}
+                          {(extFeeMode === "PARTIAL_WAIVER" || extFeeMode === "FULL_WAIVER" || extFeeMode === "CUSTOM_FEE") && (
+                            <div className="sm:col-span-2">
+                              <label className="block text-[11px] font-bold text-slate-600">Mandatory Reason (min 5 chars)</label>
+                              <input
+                                type="text"
+                                value={extFeeWaiveReason}
+                                onChange={(e) => setExtFeeWaiveReason(e.target.value)}
+                                placeholder="Reason for waiver or custom amount..."
+                                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                              />
+                            </div>
+                          )}
+                          {extFeeMode === "FULL_FEE" && (
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-600">Due Date</label>
+                              <input
+                                type="date"
+                                value={extFeeDueDate}
+                                onChange={(e) => setExtFeeDueDate(e.target.value)}
+                                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                              />
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            disabled={extFeeBusy}
+                            onClick={async () => {
+                              if (!extSelectedStudent) return;
+                              setExtFeeBusy(true);
+                              setError("");
+                              try {
+                                await api(`/api/v1/transfers/external/${extSelectedStudent.enrollmentId}/fee`, {
+                                  method: "POST",
+                                  body: JSON.stringify({
+                                    feeMode: extFeeMode,
+                                    amountCents: extFeeMode === "FULL_WAIVER" ? 0 : Math.round(Number(extFeeAmountUsd) * 100),
+                                    discountCents: extFeeMode === "PARTIAL_WAIVER" ? Math.round(Number(extFeeDiscountUsd) * 100) : 0,
+                                    dueDate: extFeeDueDate || undefined,
+                                    description: extFeeDesc.trim() || undefined,
+                                    reason: extFeeWaiveReason.trim() || undefined,
+                                  }),
+                                });
+                                const refreshed = await api<ExternalTransferItem>(`/api/v1/transfers/external/${extSelectedStudent.enrollmentId}`);
+                                setExtDraft(refreshed);
+                                setMessage(`Exit fee (${extFeeMode}) recorded successfully.`);
+                              } catch (e) {
+                                setError(e instanceof Error ? e.message : "Failed to apply External Transfer Fee.");
+                              } finally {
+                                setExtFeeBusy(false);
+                              }
+                            }}
+                            className="rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                          >
+                            {extFeeBusy ? "Saving..." : extFeeMode === "FULL_WAIVER" ? "Apply Full Waiver" : "Apply Exit Fee"}
+                          </button>
                         </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-600">Description (Optional)</label>
-                          <input
-                            type="text"
-                            value={extFeeDesc}
-                            onChange={(e) => setExtFeeDesc(e.target.value)}
-                            placeholder="External Transfer Fee"
-                            className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          disabled={extFeeBusy || Number(extFeeAmountUsd) <= 0}
-                          onClick={async () => {
-                            if (!extSelectedStudent) return;
-                            setExtFeeBusy(true);
-                            setError("");
-                            try {
-                              await api(`/api/v1/transfers/external/${extSelectedStudent.enrollmentId}/fee`, {
-                                method: "POST",
-                                body: JSON.stringify({
-                                  action: "CHARGE",
-                                  amountCents: Math.round(Number(extFeeAmountUsd) * 100),
-                                  dueDate: extFeeDueDate || undefined,
-                                  description: extFeeDesc.trim() || undefined,
-                                }),
-                              });
-                              const refreshed = await api<ExternalTransferItem>(`/api/v1/transfers/external/${extSelectedStudent.enrollmentId}`);
-                              setExtDraft(refreshed);
-                              setMessage("External Transfer Fee invoice created.");
-                            } catch (e) {
-                              setError(e instanceof Error ? e.message : "Failed to apply External Transfer Fee.");
-                            } finally {
-                              setExtFeeBusy(false);
-                            }
-                          }}
-                          className="rounded-xl bg-[#0F766E] px-4 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50"
-                        >
-                          Apply Transfer Fee
-                        </button>
                       </div>
                     )}
                   </div>
@@ -2549,6 +2621,58 @@ export function TransfersPage() {
                           Download Transcript (.docx)
                         </button>
                       </div>
+                    </div>
+
+                    {/* Selective Document Center Checklist */}
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800">
+                          Or Select Approved Document Center Documents for This Transfer
+                        </span>
+                        <a
+                          href={`/school/documents?studentId=${encodeURIComponent(extDraft.studentId)}`}
+                          className="text-xs font-bold text-[#0F766E] hover:underline"
+                        >
+                          Open Document Center →
+                        </a>
+                      </div>
+                      {Array.isArray(extDraft.officialDocuments) && extDraft.officialDocuments.length > 0 ? (
+                        <div className="grid sm:grid-cols-2 gap-2">
+                          {extDraft.officialDocuments.map((doc) => {
+                            const checked = extSelectedDocIds.includes(doc.id);
+                            return (
+                              <label
+                                key={doc.id}
+                                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs cursor-pointer"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() =>
+                                      setExtSelectedDocIds((prev) =>
+                                        prev.includes(doc.id) ? prev.filter((x) => x !== doc.id) : [...prev, doc.id],
+                                      )
+                                    }
+                                  />
+                                  <span className="font-bold text-slate-800">{doc.documentNumber}</span>
+                                </div>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                    doc.status === "APPROVED" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                                  }`}
+                                >
+                                  {doc.status}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-500">
+                          No Document Center documents prepared for this student yet. You can prepare &amp; approve selective documents in the Document Center, or use the TC &amp; Transcript buttons above.
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}

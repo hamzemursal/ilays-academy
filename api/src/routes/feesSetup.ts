@@ -12,6 +12,7 @@ import {
   generateMonthlyInvoicesForEnrollment,
   resolveEffectiveBaseFee,
 } from "../lib/feesSetup.js";
+import { getBranchExitFeeConfig, saveBranchExitFeeConfig } from "../lib/exitFeeConfig.js";
 
 export const feesSetupRouter = Router();
 
@@ -182,6 +183,81 @@ feesSetupRouter.get(
   },
 );
 
+// 10. Branch-Specific Primary & Secondary Student Exit Fee Configuration
+feesSetupRouter.get(
+  "/fees/setup/exit-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const requestedSchoolId = typeof req.query.schoolId === "string" ? req.query.schoolId : undefined;
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, requestedSchoolId);
+      const config = await getBranchExitFeeConfig(school.id);
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesSetupRouter.put(
+  "/fees/setup/exit-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          schoolId: z.string().optional(),
+          primaryExitFeeCents: z.number().int().min(0).max(100_000_00),
+          secondaryExitFeeCents: z.number().int().min(0).max(100_000_00),
+          currency: z.string().trim().min(1).max(10).default("USD"),
+        })
+        .safeParse(req.body);
+
+      if (!body.success) {
+        throw new HttpError(400, body.error.issues[0]?.message || "Invalid exit fee configuration.");
+      }
+
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, body.data.schoolId);
+      const actor = await prisma.user.findUnique({
+        where: { id: req.authUser!.id },
+        select: { firstName: true, lastName: true },
+      });
+      const actorName = actor ? `${actor.firstName} ${actor.lastName}`.trim() : req.authUser!.role;
+
+      const updated = await saveBranchExitFeeConfig({
+        schoolId: school.id,
+        primaryExitFeeCents: body.data.primaryExitFeeCents,
+        secondaryExitFeeCents: body.data.secondaryExitFeeCents,
+        currency: body.data.currency,
+        updatedAt: new Date().toISOString(),
+        updatedByUserId: req.authUser!.id,
+        updatedByName: actorName,
+      });
+
+      await writeAudit({
+        schoolId: school.id,
+        actorUserId: req.authUser!.id,
+        action: "EXIT_FEE_CONFIG_UPDATED",
+        entityType: "School",
+        entityId: school.id,
+        summary: `Updated branch exit fee defaults for ${school.name}: Primary=$${(updated.primaryExitFeeCents / 100).toFixed(2)}, Secondary=$${(updated.secondaryExitFeeCents / 100).toFixed(2)}.`,
+      });
+
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config: updated,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
 // 2. Save / Update Class Fee Structure — SCHOOL_ADMIN ONLY for their authorized branch
 feesSetupRouter.put(
   "/fees-setup",
@@ -273,6 +349,81 @@ feesSetupRouter.put(
   },
 );
 
+// 10. Branch-Specific Primary & Secondary Student Exit Fee Configuration
+feesSetupRouter.get(
+  "/fees/setup/exit-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const requestedSchoolId = typeof req.query.schoolId === "string" ? req.query.schoolId : undefined;
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, requestedSchoolId);
+      const config = await getBranchExitFeeConfig(school.id);
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesSetupRouter.put(
+  "/fees/setup/exit-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          schoolId: z.string().optional(),
+          primaryExitFeeCents: z.number().int().min(0).max(100_000_00),
+          secondaryExitFeeCents: z.number().int().min(0).max(100_000_00),
+          currency: z.string().trim().min(1).max(10).default("USD"),
+        })
+        .safeParse(req.body);
+
+      if (!body.success) {
+        throw new HttpError(400, body.error.issues[0]?.message || "Invalid exit fee configuration.");
+      }
+
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, body.data.schoolId);
+      const actor = await prisma.user.findUnique({
+        where: { id: req.authUser!.id },
+        select: { firstName: true, lastName: true },
+      });
+      const actorName = actor ? `${actor.firstName} ${actor.lastName}`.trim() : req.authUser!.role;
+
+      const updated = await saveBranchExitFeeConfig({
+        schoolId: school.id,
+        primaryExitFeeCents: body.data.primaryExitFeeCents,
+        secondaryExitFeeCents: body.data.secondaryExitFeeCents,
+        currency: body.data.currency,
+        updatedAt: new Date().toISOString(),
+        updatedByUserId: req.authUser!.id,
+        updatedByName: actorName,
+      });
+
+      await writeAudit({
+        schoolId: school.id,
+        actorUserId: req.authUser!.id,
+        action: "EXIT_FEE_CONFIG_UPDATED",
+        entityType: "School",
+        entityId: school.id,
+        summary: `Updated branch exit fee defaults for ${school.name}: Primary=$${(updated.primaryExitFeeCents / 100).toFixed(2)}, Secondary=$${(updated.secondaryExitFeeCents / 100).toFixed(2)}.`,
+      });
+
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config: updated,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
 // 3. Apply Class Fee Structure to Active Enrollments — SCHOOL_ADMIN ONLY
 feesSetupRouter.post(
   "/fees-setup/apply",
@@ -317,6 +468,81 @@ feesSetupRouter.post(
         ok: true,
         enrollmentsProcessed: enrollments.length,
         invoicesCreated,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// 10. Branch-Specific Primary & Secondary Student Exit Fee Configuration
+feesSetupRouter.get(
+  "/fees/setup/exit-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const requestedSchoolId = typeof req.query.schoolId === "string" ? req.query.schoolId : undefined;
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, requestedSchoolId);
+      const config = await getBranchExitFeeConfig(school.id);
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesSetupRouter.put(
+  "/fees/setup/exit-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          schoolId: z.string().optional(),
+          primaryExitFeeCents: z.number().int().min(0).max(100_000_00),
+          secondaryExitFeeCents: z.number().int().min(0).max(100_000_00),
+          currency: z.string().trim().min(1).max(10).default("USD"),
+        })
+        .safeParse(req.body);
+
+      if (!body.success) {
+        throw new HttpError(400, body.error.issues[0]?.message || "Invalid exit fee configuration.");
+      }
+
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, body.data.schoolId);
+      const actor = await prisma.user.findUnique({
+        where: { id: req.authUser!.id },
+        select: { firstName: true, lastName: true },
+      });
+      const actorName = actor ? `${actor.firstName} ${actor.lastName}`.trim() : req.authUser!.role;
+
+      const updated = await saveBranchExitFeeConfig({
+        schoolId: school.id,
+        primaryExitFeeCents: body.data.primaryExitFeeCents,
+        secondaryExitFeeCents: body.data.secondaryExitFeeCents,
+        currency: body.data.currency,
+        updatedAt: new Date().toISOString(),
+        updatedByUserId: req.authUser!.id,
+        updatedByName: actorName,
+      });
+
+      await writeAudit({
+        schoolId: school.id,
+        actorUserId: req.authUser!.id,
+        action: "EXIT_FEE_CONFIG_UPDATED",
+        entityType: "School",
+        entityId: school.id,
+        summary: `Updated branch exit fee defaults for ${school.name}: Primary=$${(updated.primaryExitFeeCents / 100).toFixed(2)}, Secondary=$${(updated.secondaryExitFeeCents / 100).toFixed(2)}.`,
+      });
+
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config: updated,
       });
     } catch (error) {
       next(error);
@@ -386,6 +612,81 @@ feesSetupRouter.get(
             override: ov,
           };
         }),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// 10. Branch-Specific Primary & Secondary Student Exit Fee Configuration
+feesSetupRouter.get(
+  "/fees/setup/exit-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const requestedSchoolId = typeof req.query.schoolId === "string" ? req.query.schoolId : undefined;
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, requestedSchoolId);
+      const config = await getBranchExitFeeConfig(school.id);
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesSetupRouter.put(
+  "/fees/setup/exit-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          schoolId: z.string().optional(),
+          primaryExitFeeCents: z.number().int().min(0).max(100_000_00),
+          secondaryExitFeeCents: z.number().int().min(0).max(100_000_00),
+          currency: z.string().trim().min(1).max(10).default("USD"),
+        })
+        .safeParse(req.body);
+
+      if (!body.success) {
+        throw new HttpError(400, body.error.issues[0]?.message || "Invalid exit fee configuration.");
+      }
+
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, body.data.schoolId);
+      const actor = await prisma.user.findUnique({
+        where: { id: req.authUser!.id },
+        select: { firstName: true, lastName: true },
+      });
+      const actorName = actor ? `${actor.firstName} ${actor.lastName}`.trim() : req.authUser!.role;
+
+      const updated = await saveBranchExitFeeConfig({
+        schoolId: school.id,
+        primaryExitFeeCents: body.data.primaryExitFeeCents,
+        secondaryExitFeeCents: body.data.secondaryExitFeeCents,
+        currency: body.data.currency,
+        updatedAt: new Date().toISOString(),
+        updatedByUserId: req.authUser!.id,
+        updatedByName: actorName,
+      });
+
+      await writeAudit({
+        schoolId: school.id,
+        actorUserId: req.authUser!.id,
+        action: "EXIT_FEE_CONFIG_UPDATED",
+        entityType: "School",
+        entityId: school.id,
+        summary: `Updated branch exit fee defaults for ${school.name}: Primary=$${(updated.primaryExitFeeCents / 100).toFixed(2)}, Secondary=$${(updated.secondaryExitFeeCents / 100).toFixed(2)}.`,
+      });
+
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config: updated,
       });
     } catch (error) {
       next(error);
@@ -575,6 +876,81 @@ feesSetupRouter.get(
         sectionOverride,
         effectiveConfig,
         students,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// 10. Branch-Specific Primary & Secondary Student Exit Fee Configuration
+feesSetupRouter.get(
+  "/fees/setup/exit-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const requestedSchoolId = typeof req.query.schoolId === "string" ? req.query.schoolId : undefined;
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, requestedSchoolId);
+      const config = await getBranchExitFeeConfig(school.id);
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesSetupRouter.put(
+  "/fees/setup/exit-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          schoolId: z.string().optional(),
+          primaryExitFeeCents: z.number().int().min(0).max(100_000_00),
+          secondaryExitFeeCents: z.number().int().min(0).max(100_000_00),
+          currency: z.string().trim().min(1).max(10).default("USD"),
+        })
+        .safeParse(req.body);
+
+      if (!body.success) {
+        throw new HttpError(400, body.error.issues[0]?.message || "Invalid exit fee configuration.");
+      }
+
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, body.data.schoolId);
+      const actor = await prisma.user.findUnique({
+        where: { id: req.authUser!.id },
+        select: { firstName: true, lastName: true },
+      });
+      const actorName = actor ? `${actor.firstName} ${actor.lastName}`.trim() : req.authUser!.role;
+
+      const updated = await saveBranchExitFeeConfig({
+        schoolId: school.id,
+        primaryExitFeeCents: body.data.primaryExitFeeCents,
+        secondaryExitFeeCents: body.data.secondaryExitFeeCents,
+        currency: body.data.currency,
+        updatedAt: new Date().toISOString(),
+        updatedByUserId: req.authUser!.id,
+        updatedByName: actorName,
+      });
+
+      await writeAudit({
+        schoolId: school.id,
+        actorUserId: req.authUser!.id,
+        action: "EXIT_FEE_CONFIG_UPDATED",
+        entityType: "School",
+        entityId: school.id,
+        summary: `Updated branch exit fee defaults for ${school.name}: Primary=$${(updated.primaryExitFeeCents / 100).toFixed(2)}, Secondary=$${(updated.secondaryExitFeeCents / 100).toFixed(2)}.`,
+      });
+
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config: updated,
       });
     } catch (error) {
       next(error);
@@ -976,6 +1352,81 @@ feesSetupRouter.get(
           totalPaid,
           outstandingBalance: Math.max(totalExpected - totalPaid, 0),
         },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// 10. Branch-Specific Primary & Secondary Student Exit Fee Configuration
+feesSetupRouter.get(
+  "/fees/setup/exit-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const requestedSchoolId = typeof req.query.schoolId === "string" ? req.query.schoolId : undefined;
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, requestedSchoolId);
+      const config = await getBranchExitFeeConfig(school.id);
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesSetupRouter.put(
+  "/fees/setup/exit-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          schoolId: z.string().optional(),
+          primaryExitFeeCents: z.number().int().min(0).max(100_000_00),
+          secondaryExitFeeCents: z.number().int().min(0).max(100_000_00),
+          currency: z.string().trim().min(1).max(10).default("USD"),
+        })
+        .safeParse(req.body);
+
+      if (!body.success) {
+        throw new HttpError(400, body.error.issues[0]?.message || "Invalid exit fee configuration.");
+      }
+
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, body.data.schoolId);
+      const actor = await prisma.user.findUnique({
+        where: { id: req.authUser!.id },
+        select: { firstName: true, lastName: true },
+      });
+      const actorName = actor ? `${actor.firstName} ${actor.lastName}`.trim() : req.authUser!.role;
+
+      const updated = await saveBranchExitFeeConfig({
+        schoolId: school.id,
+        primaryExitFeeCents: body.data.primaryExitFeeCents,
+        secondaryExitFeeCents: body.data.secondaryExitFeeCents,
+        currency: body.data.currency,
+        updatedAt: new Date().toISOString(),
+        updatedByUserId: req.authUser!.id,
+        updatedByName: actorName,
+      });
+
+      await writeAudit({
+        schoolId: school.id,
+        actorUserId: req.authUser!.id,
+        action: "EXIT_FEE_CONFIG_UPDATED",
+        entityType: "School",
+        entityId: school.id,
+        summary: `Updated branch exit fee defaults for ${school.name}: Primary=$${(updated.primaryExitFeeCents / 100).toFixed(2)}, Secondary=$${(updated.secondaryExitFeeCents / 100).toFixed(2)}.`,
+      });
+
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config: updated,
       });
     } catch (error) {
       next(error);

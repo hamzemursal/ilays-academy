@@ -1368,6 +1368,8 @@ export function StaffProfilePage() {
     assignedClassIds: [],
   });
   const [savingAssignment, setSavingAssignment] = useState(false);
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [assignmentActionError, setAssignmentActionError] = useState("");
   const [assignmentActionSuccess, setAssignmentActionSuccess] = useState("");
 
@@ -1517,18 +1519,21 @@ export function StaffProfilePage() {
   }
 
   async function handleRevokeAssignment(assignmentId: string) {
-    if (!confirm("Are you sure you want to end this assignment? Its historical audit record will be preserved.")) return;
+    setRevokingId(assignmentId);
     setAssignmentActionError("");
     setAssignmentActionSuccess("");
     try {
       await api(`/api/v1/branch-assignments/${assignmentId}`, {
         method: "DELETE",
       });
+      setConfirmRevokeId(null);
       setAssignmentActionSuccess("Assignment has been successfully ended (History Preserved).");
       await loadAssignments();
       setTimeout(() => setAssignmentActionSuccess(""), 4000);
     } catch (caught) {
       setAssignmentActionError(caught instanceof Error ? caught.message : "Could not end assignment.");
+    } finally {
+      setRevokingId(null);
     }
   }
 
@@ -1884,11 +1889,11 @@ export function StaffProfilePage() {
                 </span>
               </div>
 
-              {/* Working Campuses Badges */}
+              {/* Working Branches Badges */}
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
                   <Building2 className="h-3.5 w-3.5 text-indigo-600" />
-                  Campuses:
+                  Branches:
                 </span>
                 {profile.employments && profile.employments.length > 0 ? (
                   profile.employments.map((emp) => (
@@ -2009,28 +2014,28 @@ export function StaffProfilePage() {
 
         {/* Compact Responsive Metrics Strip */}
         <div className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3 border-t border-slate-100 pt-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 hover:bg-white hover:shadow-xs transition">
+          <div className="rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/90 via-white to-indigo-50/30 p-3.5 shadow-2xs hover:shadow-sm transition">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Assigned Branches</span>
-              <div className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-50 text-indigo-600">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">Assigned Branches</span>
+              <div className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-100 text-indigo-700">
                 <Building2 className="h-3.5 w-3.5" />
               </div>
             </div>
             <div className="mt-1.5 text-base sm:text-lg font-bold text-slate-900 truncate">
               {profile.employments?.length || 1} {profile.employments?.length === 1 ? "Branch" : "Branches"}
             </div>
-            <div className="truncate text-[11px] text-slate-500 font-medium">
+            <div className="truncate text-[11px] text-slate-600 font-medium">
               {profile.employments?.map((e) => e.schoolName).join(", ") || profile.school.name}
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 hover:bg-white hover:shadow-xs transition">
+          <div className="rounded-2xl border border-blue-200/90 bg-gradient-to-br from-blue-50/90 via-white to-blue-50/30 p-3.5 shadow-2xs hover:shadow-sm transition">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Job Position</span>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700">Job Position</span>
               <button
                 type="button"
                 onClick={() => setEditOpen(true)}
-                className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 transition cursor-pointer"
+                className="grid h-7 w-7 place-items-center rounded-lg bg-blue-100 text-blue-700 hover:bg-blue-200 transition cursor-pointer"
                 title="Edit Position"
               >
                 <Pencil className="h-3.5 w-3.5" />
@@ -2039,30 +2044,30 @@ export function StaffProfilePage() {
             <div className="mt-1.5 text-base sm:text-lg font-bold text-slate-900 truncate">
               {profile.designation || "Not Assigned"}
             </div>
-            <div className="truncate text-[11px] text-slate-500 font-medium">
+            <div className="truncate text-[11px] text-slate-600 font-medium">
               {profile.categoryName || "General Staff Department"}
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 hover:bg-white hover:shadow-xs transition">
+          <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-50/30 p-3.5 shadow-2xs hover:shadow-sm transition">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Allocated Salary</span>
-              <div className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Allocated Salary</span>
+              <div className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-100 text-emerald-700">
                 <Wallet className="h-3.5 w-3.5" />
               </div>
             </div>
             <div className="mt-1.5 text-base sm:text-lg font-bold text-emerald-700 truncate">
               ${profile.currentSalary ? profile.currentSalary.baseSalary : (profile.totalMonthlySalary || 0)} {profile.currentSalary?.currency || "USD"}
             </div>
-            <div className="truncate text-[11px] text-slate-500 font-medium">
+            <div className="truncate text-[11px] text-slate-600 font-medium">
               {profile.currentSalary ? (profile.currentSalary.payFrequency === "MONTHLY" ? "Monthly Pay" : profile.currentSalary.payFrequency) : "Pending Allocation"}
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3.5 hover:bg-white hover:shadow-xs transition">
+          <div className="rounded-2xl border border-teal-200/90 bg-gradient-to-br from-teal-50/90 via-white to-teal-50/30 p-3.5 shadow-2xs hover:shadow-sm transition">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-600">Employment Status</span>
-              <div className="grid h-7 w-7 place-items-center rounded-lg bg-teal-50 text-teal-600">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700">Employment Status</span>
+              <div className="grid h-7 w-7 place-items-center rounded-lg bg-teal-100 text-teal-700">
                 <ShieldCheck className="h-3.5 w-3.5" />
               </div>
             </div>
@@ -2070,7 +2075,7 @@ export function StaffProfilePage() {
               <span className={`h-2 w-2 rounded-full ${profile.isActive ? "bg-emerald-500" : "bg-amber-400"}`} />
               <span>{profile.isActive ? "Active Staff" : "Inactive"}</span>
             </div>
-            <div className="truncate text-[11px] text-slate-500 font-medium">
+            <div className="truncate text-[11px] text-slate-600 font-medium">
               Joined: {profile.joinedAt ? new Date(profile.joinedAt).toLocaleDateString() : "Recent"}
             </div>
           </div>
@@ -2088,12 +2093,12 @@ export function StaffProfilePage() {
               <h3 className="text-base font-bold text-slate-900">
                 {isSuperAdmin
                   ? "Assigned Branches & Positions"
-                  : `Campus Role & Position (${profile.school.name})`}
+                  : `Branch Role & Position (${profile.school.name})`}
               </h3>
               <p className="text-xs text-slate-500">
                 {isSuperAdmin
-                  ? "All school campuses, positions, and responsibilities assigned to this staff member."
-                  : "Official position, department, and duties assigned at this campus."}
+                  ? "All branches, positions, and responsibilities assigned to this staff member."
+                  : "Official position, department, and duties assigned at this branch."}
               </p>
             </div>
           </div>
@@ -2234,22 +2239,22 @@ export function StaffProfilePage() {
                   {profile.isActive ? "Active on Duty" : "On Leave / Inactive"}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">Campus: {profile.school.name}</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Branch: {profile.school.name}</p>
             </div>
 
             <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Campus Start Date</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Branch Start Date</span>
               <p className="mt-1 text-sm font-bold text-slate-900">
                 {profile.joinedAt ? new Date(profile.joinedAt).toLocaleDateString() : "Not recorded"}
               </p>
-              <p className="text-[11px] text-slate-500 mt-0.5">Official campus appointment</p>
+              <p className="text-[11px] text-slate-500 mt-0.5">Official branch appointment</p>
             </div>
 
             {profile.description && (
               <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-blue-100 bg-blue-50/40 p-3.5">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1">
                   <FileText className="h-3.5 w-3.5 text-blue-600" />
-                  Official Campus Duties &amp; Job Responsibilities
+                  Official Branch Duties &amp; Job Responsibilities
                 </span>
                 <p className="mt-1 text-xs text-slate-700 leading-relaxed whitespace-pre-line">
                   {profile.description}
@@ -2270,7 +2275,7 @@ export function StaffProfilePage() {
                 Job Responsibilities &amp; Role Permissions
               </span>
               <p className="text-[11px] text-slate-500">
-                Delegate attendance, fee collections, security, or receptionist duties for this campus.
+                Delegate attendance, fee collections, security, or receptionist duties for this branch.
               </p>
             </div>
           </div>
@@ -2319,8 +2324,8 @@ export function StaffProfilePage() {
               </h3>
               <p className="text-xs text-slate-500">
                 {isSuperAdmin
-                  ? "All active compensation terms, contracts, and salary allocations across school campuses."
-                  : "Campus-specific salary allocation, effective start date, and contract terms."}
+                  ? "All active compensation terms, contracts, and salary allocations across branches."
+                  : "Branch-specific salary allocation, effective start date, and contract terms."}
               </p>
             </div>
           </div>
@@ -2352,7 +2357,7 @@ export function StaffProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
-                  {isSuperAdmin ? "Active Salary Contract" : "Allocated Campus Salary"}
+                  {isSuperAdmin ? "Active Salary Contract" : "Allocated Branch Salary"}
                 </span>
                 <div className="mt-1 flex items-baseline gap-2">
                   <span className="text-2xl sm:text-3xl font-black text-slate-900">
@@ -2403,7 +2408,7 @@ export function StaffProfilePage() {
         {isSuperAdmin && profile.salaryContracts && profile.salaryContracts.length > 1 && (
           <div className="mt-5 border-t border-slate-100 pt-4">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
-              Salary Contracts Across All Campuses ({profile.salaryContracts.length})
+              Salary Contracts Across All Branches ({profile.salaryContracts.length})
             </h4>
             <div className="space-y-2">
               {profile.salaryContracts.map((sc) => (
@@ -2706,13 +2711,34 @@ export function StaffProfilePage() {
                                   {new Date(asgn.assignedAt).toLocaleDateString()}
                                 </td>
                                 <td className="py-3 px-3.5 text-right">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRevokeAssignment(asgn.id)}
-                                    className="rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 text-[11px] font-bold text-rose-700 transition cursor-pointer"
-                                  >
-                                    End Assignment
-                                  </button>
+                                  {confirmRevokeId === asgn.id ? (
+                                    <div className="inline-flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        disabled={revokingId === asgn.id}
+                                        onClick={() => void handleRevokeAssignment(asgn.id)}
+                                        className="rounded-lg bg-rose-600 hover:bg-rose-700 px-2.5 py-1.5 text-[11px] font-bold text-white transition cursor-pointer disabled:opacity-60"
+                                      >
+                                        {revokingId === asgn.id ? "Ending..." : "Confirm End"}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={revokingId === asgn.id}
+                                        onClick={() => setConfirmRevokeId(null)}
+                                        className="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-slate-600 transition cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmRevokeId(asgn.id)}
+                                      className="rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 text-[11px] font-bold text-rose-700 transition cursor-pointer"
+                                    >
+                                      End Assignment
+                                    </button>
+                                  )}
                                 </td>
                               </tr>
                             ))}
@@ -2952,8 +2978,8 @@ export function StaffProfilePage() {
                   <Building2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <h4 className="text-base font-bold text-slate-900">Assign to Another Campus</h4>
-                  <p className="text-xs text-slate-500">Assign this employee to another school campus within the institution.</p>
+                  <h4 className="text-base font-bold text-slate-900">Assign to Another Branch</h4>
+                  <p className="text-xs text-slate-500">Assign this employee to another branch within the institution.</p>
                 </div>
               </div>
               <button
@@ -2974,7 +3000,7 @@ export function StaffProfilePage() {
                   onChange={(e) => setAssignBranchForm({ ...assignBranchForm, schoolId: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
                 >
-                  <option value="">Select school campus...</option>
+                  <option value="">Select branch...</option>
                   {schoolsList.map((sc) => (
                     <option key={sc.id} value={sc.id}>
                       {sc.name}

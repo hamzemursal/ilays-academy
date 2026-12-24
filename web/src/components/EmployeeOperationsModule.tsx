@@ -75,7 +75,7 @@ export function EmployeeOperationsModule({
   employeeName,
   isPortalView = false,
 }: EmployeeOperationsModuleProps) {
-  const [activeTab, setActiveTab] = useState<"DOCUMENTS" | "LEAVES" | "PERFORMANCE">("DOCUMENTS");
+  const [activeTab, setActiveTab] = useState<"LEAVES" | "PERFORMANCE">("LEAVES");
   const [documents, setDocuments] = useState<EmployeeDoc[]>([]);
   const [leaves, setLeaves] = useState<EmployeeLeaveItem[]>([]);
   const [evaluations, setEvaluations] = useState<EmployeeEvalItem[]>([]);
@@ -312,15 +312,6 @@ export function EmployeeOperationsModule({
         <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/80 rounded-xl">
           <button
             type="button"
-            onClick={() => setActiveTab("DOCUMENTS")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${activeTab === "DOCUMENTS" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
-              }`}
-          >
-            <FileText className="h-3.5 w-3.5 text-blue-600" />
-            <span>Documents &amp; Files ({documents.length})</span>
-          </button>
-          <button
-            type="button"
             onClick={() => setActiveTab("LEAVES")}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${activeTab === "LEAVES" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"
               }`}
@@ -340,16 +331,6 @@ export function EmployeeOperationsModule({
         </div>
 
         <div>
-          {activeTab === "DOCUMENTS" && (
-            <button
-              type="button"
-              onClick={() => setUploadOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition cursor-pointer"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>+ Upload Document</span>
-            </button>
-          )}
           {activeTab === "LEAVES" && (
             <button
               type="button"
@@ -384,96 +365,6 @@ export function EmployeeOperationsModule({
         <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-700 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
           <span>{success}</span>
-        </div>
-      )}
-
-      {/* TAB 1: DOCUMENTS */}
-      {activeTab === "DOCUMENTS" && (
-        <div className="space-y-3">
-          {loading ? (
-            <div className="p-6 text-center text-xs text-slate-400">Loading documents...</div>
-          ) : documents.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {documents.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="p-3.5 rounded-xl border border-slate-200/90 bg-slate-50/60 hover:bg-white hover:border-blue-300 transition shadow-2xs"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 shrink-0">
-                        <FileCheck className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="font-bold text-xs sm:text-sm text-slate-900 truncate">{doc.title}</h4>
-                        <p className="text-[11px] text-slate-500 font-medium truncate">
-                          {doc.kind.replace("_", " ")} · {(doc.sizeBytes / 1024).toFixed(0)} KB
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 ${doc.status === "VERIFIED"
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                          : doc.status === "REJECTED"
-                            ? "bg-rose-50 text-rose-700 border border-rose-200"
-                            : "bg-amber-50 text-amber-700 border border-amber-200"
-                        }`}
-                    >
-                      {doc.status}
-                    </span>
-                  </div>
-
-                  <div className="mt-3 pt-2.5 border-t border-slate-200/60 flex items-center justify-between text-xs">
-                    <span className="text-[11px] text-slate-400">
-                      Uploaded: {new Date(doc.createdAt).toLocaleDateString()}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <a
-                        href={`/api/v1/employees/${employeeId}/documents/${doc.id}/file`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-bold text-blue-600 hover:text-blue-700"
-                      >
-                        <Eye className="h-3 w-3" />
-                        <span>View</span>
-                      </a>
-
-                      {!isPortalView && doc.status === "PENDING" && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleVerifyDoc(doc.id, "VERIFIED")}
-                            className="text-emerald-700 font-bold hover:underline cursor-pointer"
-                          >
-                            Verify
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleVerifyDoc(doc.id, "REJECTED")}
-                            className="text-rose-600 font-bold hover:underline cursor-pointer"
-                          >
-                            Reject
-                          </button>
-                        </>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteDoc(doc.id)}
-                        className="text-slate-400 hover:text-rose-600 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="p-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-              No documents uploaded for this staff member yet.
-            </div>
-          )}
         </div>
       )}
 

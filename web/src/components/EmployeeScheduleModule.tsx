@@ -327,39 +327,15 @@ export function EmployeeScheduleModule({
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900">
-              {isPortalView ? "My Duty Schedule" : `Work Schedule & Shift Timing (${schoolName})`}
+              {isPortalView ? "My Attendance & Shift Records" : `Attendance & Shift Records (${schoolName})`}
             </h3>
             <p className="text-xs text-slate-500">
               {isPortalView
-                ? "Working hours, assigned shifts, and daily attendance tracking"
-                : `Configured shifts, active working days, and attendance tracking for ${employeeName}`}
+                ? "Daily attendance tracking and clock-in/out records"
+                : `Daily attendance tracking and shift records for ${employeeName}`}
             </p>
           </div>
         </div>
-
-        {!isPortalView && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowShiftModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Create Shift</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowScheduleModal(true);
-                setSelectedJobTimeId(jobTimes[0]?.id || "");
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition cursor-pointer"
-            >
-              <Calendar className="h-3.5 w-3.5" />
-              <span>Assign Schedule</span>
-            </button>
-          </div>
-        )}
 
         {isPortalView && (
           <div className="flex items-center gap-2">
@@ -396,97 +372,6 @@ export function EmployeeScheduleModule({
           <span>{success}</span>
         </div>
       )}
-
-      {/* ACTIVE SCHEDULES LIST */}
-      <div>
-        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
-          <Calendar className="h-3.5 w-3.5 text-slate-400" />
-          <span>Active Assigned Schedules</span>
-        </h4>
-
-        {loading ? (
-          <div className="p-6 text-center text-xs text-slate-400">Loading schedules...</div>
-        ) : schedules.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {schedules.map((s) => (
-              <div
-                key={s.id}
-                className={`p-3.5 rounded-xl border transition ${
-                  s.isActive
-                    ? "bg-slate-50/70 border-slate-200/90 hover:border-blue-300 hover:bg-white"
-                    : "bg-slate-100/60 border-slate-200 opacity-60"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-xs sm:text-sm text-slate-900">{s.jobTime.title}</span>
-                      {s.school && isPortalView && (
-                        <span className="rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold px-2 py-0.5 border border-blue-200">
-                          {s.school.name}
-                        </span>
-                      )}
-                    </div>
-                    {s.assignment && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 mt-0.5">
-                        <Shield className="h-3 w-3" /> {s.assignment.responsibility}
-                      </span>
-                    )}
-                  </div>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      s.isActive
-                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        : "bg-slate-200 text-slate-600"
-                    }`}
-                  >
-                    {s.isActive ? "Active" : "Inactive"}
-                  </span>
-                </div>
-
-                <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs text-slate-600 pt-2 border-t border-slate-200/60">
-                  <div className="flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 text-blue-500" />
-                    <span className="font-bold text-slate-900">
-                      {s.jobTime.startTime} - {s.jobTime.endTime}
-                    </span>
-                  </div>
-                  {s.jobTime.breakStartTime && (
-                    <div className="flex items-center gap-1 text-slate-500">
-                      <Coffee className="h-3.5 w-3.5 text-amber-500" />
-                      <span>
-                        Break: {s.jobTime.breakStartTime} - {s.jobTime.breakEndTime}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-2 text-[11px] text-slate-500">
-                  <span className="font-semibold text-slate-700">Days: </span>
-                  {s.daysOfWeek || s.jobTime.daysOfWeek}
-                </div>
-
-                {!isPortalView && s.isActive && (
-                  <div className="mt-2.5 pt-2 border-t border-slate-200/60 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => handleDeactivateSchedule(s.id)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      <span>Deactivate Schedule</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-            No work schedule assigned to this staff member yet.
-          </div>
-        )}
-      </div>
 
       {/* ATTENDANCE HISTORY (FOR ADMIN VIEW) */}
       {!isPortalView && (

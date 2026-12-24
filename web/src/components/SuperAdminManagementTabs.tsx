@@ -1365,7 +1365,6 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                 </div>
                 <div>
                   <h4 className="text-base font-bold text-slate-900">Register New Teacher</h4>
-                  <p className="text-xs text-slate-500">Register teacher identity and link to BRANCH.</p>
                 </div>
               </div>
               <button
@@ -1379,14 +1378,14 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
 
             <div className="mt-4 space-y-3.5">
               <label className="block text-xs font-semibold text-slate-700">
-                School Campus / Branch *
+                Branch *
                 <select
                   required
                   value={teacherForm.schoolId}
                   onChange={(e) => setTeacherForm({ ...teacherForm, schoolId: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
                 >
-                  <option value="">Select school campus...</option>
+                  <option value="">Select Branch ...</option>
                   {schools.map((sc) => (
                     <option key={sc.id} value={sc.id}>
                       {sc.name}
@@ -1401,7 +1400,7 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Mahad"
+                    placeholder="e.g. Hamze"
                     value={teacherForm.firstName}
                     onChange={(e) => setTeacherForm({ ...teacherForm, firstName: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
@@ -1413,7 +1412,7 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Warsame"
+                    placeholder="e.g. mursal"
                     value={teacherForm.lastName}
                     onChange={(e) => setTeacherForm({ ...teacherForm, lastName: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
@@ -1439,7 +1438,7 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                   <input
                     type="tel"
                     required
-                    placeholder="+252 61..."
+                    placeholder="+252 63..."
                     value={teacherForm.phone}
                     onChange={(e) => setTeacherForm({ ...teacherForm, phone: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
@@ -1448,7 +1447,7 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
               </div>
 
               <label className="block text-xs font-semibold text-slate-700">
-                Academic Qualification
+                Academic Qualification(optinal)
                 <input
                   type="text"
                   placeholder="e.g. B.Ed in Science & Mathematics"
@@ -1507,14 +1506,14 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
 
             <div className="mt-4 space-y-3.5">
               <label className="block text-xs font-semibold text-slate-700">
-                School Campus / Branch *
+                Branch *
                 <select
                   required
                   value={staffForm.schoolId}
                   onChange={(e) => setStaffForm({ ...staffForm, schoolId: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
                 >
-                  <option value="">Select school campus...</option>
+                  <option value="">Select branch...</option>
                   {schools.map((sc) => (
                     <option key={sc.id} value={sc.id}>
                       {sc.name}

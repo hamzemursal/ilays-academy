@@ -4,6 +4,7 @@ import {
   Document,
   Footer,
   HeadingLevel,
+  ImageRun,
   PageNumber,
   Packer,
   Paragraph,
@@ -16,6 +17,7 @@ import {
   WidthType,
 } from "docx";
 import type { LevelCode } from "@prisma/client";
+import { getBrandingAssetBuffer } from "./branding.js";
 import { levelLabel } from "./levels.js";
 
 export type TransferCertificateData = {
@@ -139,11 +141,12 @@ function formatStanding(pct: number | null): string {
 /**
  * Builds the institutional letterhead and document title banner shared across official transfer documents.
  */
-function buildInstitutionalHeader(
+async function buildInstitutionalHeader(
   school: { name: string; code: string; address?: string | null },
   documentTitle: string,
   documentSubtitle: string,
-): (Paragraph | Table)[] {
+): Promise<(Paragraph | Table)[]> {
+  const logoBuf = await getBrandingAssetBuffer("logo");
   return [
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
@@ -153,35 +156,51 @@ function buildInstitutionalHeader(
             new TableCell({
               width: { size: 100, type: WidthType.PERCENTAGE },
               borders: {
-                top: { style: BorderStyle.SINGLE, size: 24, color: COLORS.navyPrimary },
-                bottom: { style: BorderStyle.DOUBLE, size: 8, color: COLORS.navyPrimary },
+                top: { style: BorderStyle.SINGLE, size: 24, color: "172B4D" },
+                bottom: { style: BorderStyle.DOUBLE, size: 8, color: "0F766E" },
                 left: { style: BorderStyle.NONE },
                 right: { style: BorderStyle.NONE },
               },
-              margins: { top: 180, bottom: 160, left: 120, right: 120 },
+              margins: { top: 140, bottom: 140, left: 100, right: 100 },
               children: [
+                ...(logoBuf
+                  ? [
+                      new Paragraph({
+                        alignment: AlignmentType.CENTER,
+                        spacing: { after: 80 },
+                        children: [
+                          new ImageRun({
+                            data: logoBuf,
+                            type: "png",
+                            transformation: { width: 480, height: 160 },
+                          }),
+                        ],
+                      }),
+                    ]
+                  : [
+                      new Paragraph({
+                        alignment: AlignmentType.CENTER,
+                        children: [
+                          new TextRun({
+                            text: school.name.toUpperCase(),
+                            bold: true,
+                            font: FONT_DISPLAY,
+                            size: 34,
+                            color: "172B4D",
+                          }),
+                        ],
+                        spacing: { after: 60 },
+                      }),
+                    ]),
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
                   children: [
                     new TextRun({
-                      text: school.name.toUpperCase(),
-                      bold: true,
-                      font: FONT_DISPLAY,
-                      size: 34,
-                      color: COLORS.navyDark,
-                    }),
-                  ],
-                  spacing: { after: 60 },
-                }),
-                new Paragraph({
-                  alignment: AlignmentType.CENTER,
-                  children: [
-                    new TextRun({
-                      text: `INSTITUTION CODE: ${school.code.toUpperCase()}`,
+                      text: `${school.name.toUpperCase()}  •  CODE: ${school.code.toUpperCase()}`,
                       bold: true,
                       font: FONT_PRIMARY,
                       size: 18,
-                      color: COLORS.navyPrimary,
+                      color: "172B4D",
                     }),
                     ...(school.address
                       ? [
@@ -567,6 +586,11 @@ export async function generateTransferCertificateDocx(data: TransferCertificateD
     fieldRow("16. Date of Official Issue", formatDate(data.issuedDate), rowIdx++),
   ];
 
+  const headerBlocks = await buildInstitutionalHeader(
+    data.school,
+    "OFFICIAL TRANSFER CERTIFICATE",
+    "Issued under the Authority of the Office of the School Registrar",
+  );
   const doc = new Document({
     sections: [
       {
@@ -579,11 +603,7 @@ export async function generateTransferCertificateDocx(data: TransferCertificateD
           default: buildDocumentFooter(data.school.name, data.certificateNumber, data.issuedDate),
         },
         children: [
-          ...buildInstitutionalHeader(
-            data.school,
-            "OFFICIAL TRANSFER CERTIFICATE",
-            "Issued under the Authority of the Office of the School Registrar",
-          ),
+          ...headerBlocks,
 
           // Metadata Reference Bar
           new Table({
@@ -843,12 +863,13 @@ function profileSummaryRow(
  * Builds an official, clean, editable Student Academic Transcript DOCX Buffer.
  */
 export async function generateStudentTranscriptDocx(data: StudentTranscriptData): Promise<Buffer> {
+  const headerBlocks = await buildInstitutionalHeader(
+    data.school,
+    "OFFICIAL ACADEMIC TRANSCRIPT",
+    "Comprehensive Record of Published Term & Annual Examinations",
+  );
   const sectionsChildren: (Paragraph | Table)[] = [
-    ...buildInstitutionalHeader(
-      data.school,
-      "OFFICIAL ACADEMIC TRANSCRIPT",
-      "Comprehensive Record of Published Term & Annual Examinations",
-    ),
+    ...headerBlocks,
 
     // Student Profile Summary Card
     new Table({

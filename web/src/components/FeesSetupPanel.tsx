@@ -82,6 +82,10 @@ export function FeesSetupPanel() {
   const [applying, setApplying] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
+  const [primaryExitUsd, setPrimaryExitUsd] = useState("0");
+  const [secondaryExitUsd, setSecondaryExitUsd] = useState("0");
+  const [savingExitFee, setSavingExitFee] = useState(false);
+  const [exitFeeMsg, setExitFeeMsg] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -108,6 +112,43 @@ export function FeesSetupPanel() {
       setError(err instanceof Error ? err.message : "Could not load fees setup.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!data?.school?.id) return;
+    api<{ config: { primaryExitFeeCents: number; secondaryExitFeeCents: number } }>(
+      `/api/v1/fees/setup/exit-fee?schoolId=${encodeURIComponent(data.school.id)}`,
+    )
+      .then((res) => {
+        setPrimaryExitUsd(((res.config.primaryExitFeeCents || 0) / 100).toFixed(2));
+        setSecondaryExitUsd(((res.config.secondaryExitFeeCents || 0) / 100).toFixed(2));
+      })
+      .catch(() => {});
+  }, [data?.school?.id]);
+
+  async function saveExitFeeConfig() {
+    if (!data?.school?.id) return;
+    setSavingExitFee(true);
+    setExitFeeMsg("");
+    setError("");
+    try {
+      const pCents = Math.max(0, Math.round((Number(primaryExitUsd) || 0) * 100));
+      const sCents = Math.max(0, Math.round((Number(secondaryExitUsd) || 0) * 100));
+      await api("/api/v1/fees/setup/exit-fee", {
+        method: "PUT",
+        body: JSON.stringify({
+          schoolId: data.school.id,
+          primaryExitFeeCents: pCents,
+          secondaryExitFeeCents: sCents,
+          currency: "USD",
+        }),
+      });
+      setExitFeeMsg("Saved branch Primary & Secondary Exit Fee defaults.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save exit fee defaults.");
+    } finally {
+      setSavingExitFee(false);
     }
   }
 
@@ -662,6 +703,60 @@ export function FeesSetupPanel() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Branch-Specific Primary & Secondary Exit Fee Configuration */}
+      {data && !data.readOnly && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                External Transfer Exit Fee Defaults — {data.school.name}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Configure separate branch-level standard exit fees for Primary (Class 1–8) and Secondary (Form 1–4) external transfers.
+              </p>
+            </div>
+            {exitFeeMsg && (
+              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700">
+                {exitFeeMsg}
+              </span>
+            )}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3 items-end">
+            <label className="block text-xs font-semibold text-slate-700">
+              Primary Exit Fee (Class 1–8) USD
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={primaryExitUsd}
+                onChange={(e) => setPrimaryExitUsd(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
+              />
+            </label>
+            <label className="block text-xs font-semibold text-slate-700">
+              Secondary Exit Fee (Form 1–4) USD
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={secondaryExitUsd}
+                onChange={(e) => setSecondaryExitUsd(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={savingExitFee}
+              onClick={() => void saveExitFeeConfig()}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] hover:bg-[#0d635c] px-4 py-2 text-xs font-bold text-white shadow-xs cursor-pointer disabled:opacity-50"
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>{savingExitFee ? "Saving..." : "Save Exit Fee Defaults"}</span>
+            </button>
+          </div>
+        </section>
       )}
     </div>
   );

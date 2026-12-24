@@ -148,8 +148,13 @@ export function StaffDashboardPage({ user }: { user: SessionUser }) {
     load();
   }, []);
 
-  const attendanceAsgn = profile?.assignments?.find((a) => a.responsibility === "ATTENDANCE");
-  const visitorAssignments = (profile?.assignments || []).filter(
+  const allAssignments = profile?.assignments || [];
+  const attendanceAssignments = allAssignments.filter((a) => a.responsibility === "ATTENDANCE");
+  const accountingAssignments = allAssignments.filter(
+    (a) => a.responsibility === "ACCOUNTING" || a.responsibility === "FINANCE"
+  );
+  const attendanceAsgn = attendanceAssignments[0];
+  const visitorAssignments = allAssignments.filter(
     (a) => a.responsibility === "GUARD" || a.responsibility === "RECEPTIONIST"
   );
   const activeVisitorAsgn =
@@ -187,18 +192,33 @@ export function StaffDashboardPage({ user }: { user: SessionUser }) {
                     {profile.publicId}
                   </span>
                 )}
-                {attendanceAsgn && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/25 px-2.5 py-0.5 text-[11px] font-bold text-emerald-100 border border-emerald-300/30">
+                {attendanceAssignments.map((a) => (
+                  <span
+                    key={a.id}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/25 px-2.5 py-0.5 text-[11px] font-bold text-emerald-100 border border-emerald-300/30"
+                  >
                     <ClipboardCheck className="h-3 w-3 text-emerald-200" />
-                    Attendance ({attendanceAsgn.allClasses ? "All Classes" : `${attendanceAsgn.assignedClassIds.length} Classes`})
+                    Attendance · {a.schoolName} ({a.allClasses ? "All" : `${a.assignedClassIds.length} Classes`})
                   </span>
-                )}
-                {activeVisitorAsgn && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/25 px-2.5 py-0.5 text-[11px] font-bold text-amber-100 border border-amber-300/30">
+                ))}
+                {accountingAssignments.map((a) => (
+                  <span
+                    key={a.id}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-teal-500/25 px-2.5 py-0.5 text-[11px] font-bold text-teal-100 border border-teal-300/30"
+                  >
+                    <DollarSign className="h-3 w-3 text-teal-200" />
+                    Accountant · {a.schoolName}
+                  </span>
+                ))}
+                {visitorAssignments.map((a) => (
+                  <span
+                    key={a.id}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/25 px-2.5 py-0.5 text-[11px] font-bold text-amber-100 border border-amber-300/30"
+                  >
                     <Shield className="h-3 w-3 text-amber-200" />
-                    {activeVisitorAsgn.responsibility === "GUARD" ? "Security Guard Post" : "Receptionist Desk"}
+                    {a.responsibility === "GUARD" ? "Security Guard" : "Receptionist"} · {a.schoolName}
                   </span>
-                )}
+                ))}
               </div>
               <h1 className="mt-1 text-xl sm:text-2xl font-black tracking-tight text-white">
                 Welcome back, {user.firstName}!
@@ -485,6 +505,51 @@ export function StaffDashboardPage({ user }: { user: SessionUser }) {
         </div>
       </div>
 
+      {/* Authorized Accounting & Fee Collection Action Card */}
+      {accountingAssignments.length > 0 && (
+        <div className="rounded-2xl border border-teal-300/80 bg-gradient-to-br from-teal-50/90 via-white to-blue-50/50 p-4 sm:p-5 shadow-sm hover:shadow-md transition-all">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="grid h-12 w-12 sm:h-14 sm:w-14 place-items-center rounded-2xl bg-teal-600 text-white shadow-md shadow-teal-600/25 shrink-0">
+                <DollarSign className="h-6 w-6 sm:h-7 sm:w-7" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-2.5 py-0.5 text-[11px] font-bold text-teal-800 border border-teal-300">
+                    <ShieldCheck className="h-3 w-3 text-teal-600" />
+                    Authorized Duty: Accounting &amp; Fees
+                  </span>
+                  {accountingAssignments.map((a) => (
+                    <span
+                      key={a.id}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-white px-2.5 py-0.5 rounded-full border border-slate-200 shadow-2xs"
+                    >
+                      <Building2 className="h-3 w-3 text-teal-600" />
+                      {a.schoolName}
+                    </span>
+                  ))}
+                </div>
+                <h3 className="mt-1.5 text-base sm:text-lg font-black tracking-tight text-slate-900">
+                  Branch Fee Collection &amp; Student Billing
+                </h3>
+                <p className="mt-0.5 text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
+                  You are authorized to collect tuition &amp; exam fees, issue receipts, and review student balances for your assigned branch{accountingAssignments.length > 1 ? "es" : ""}.
+                </p>
+              </div>
+            </div>
+            <div className="w-full sm:w-auto shrink-0 flex flex-wrap items-center gap-2 pt-2 sm:pt-0">
+              <Link
+                to={`/staff/fees?schoolId=${accountingAssignments[0].schoolId}`}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-95 px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-sm shadow-teal-600/30 transition-all cursor-pointer"
+              >
+                <span>Manage Fees &amp; Payments</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Authorized Attendance Management Action Card */}
       {attendanceAsgn && (
         <div className="rounded-2xl border border-emerald-300/80 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/50 p-4 sm:p-5 shadow-sm hover:shadow-md transition-all">
@@ -499,19 +564,15 @@ export function StaffDashboardPage({ user }: { user: SessionUser }) {
                     <ShieldCheck className="h-3 w-3 text-emerald-600" />
                     Authorized Duty: Attendance
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-white px-2.5 py-0.5 rounded-full border border-slate-200 shadow-2xs">
-                    <Building2 className="h-3 w-3 text-slate-500" />
-                    {attendanceAsgn.schoolName}
-                  </span>
-                  {attendanceAsgn.allClasses ? (
-                    <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100/70 px-2.5 py-0.5 rounded-full border border-emerald-300/80">
-                      All Classes in this Branch
+                  {attendanceAssignments.map((a) => (
+                    <span
+                      key={a.id}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-white px-2.5 py-0.5 rounded-full border border-slate-200 shadow-2xs"
+                    >
+                      <Building2 className="h-3 w-3 text-emerald-600" />
+                      {a.schoolName} ({a.allClasses ? "All Classes" : `${a.assignedClassIds.length} Classes`})
                     </span>
-                  ) : (
-                    <span className="text-[11px] font-bold text-blue-800 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
-                      {attendanceAsgn.assignedClassIds.length} Assigned Classes
-                    </span>
-                  )}
+                  ))}
                 </div>
                 <h3 className="mt-1.5 text-base sm:text-lg font-black tracking-tight text-slate-900">
                   Daily Class Attendance Management
@@ -853,11 +914,11 @@ export function StaffMyProfilePage({ user }: { user: SessionUser }) {
                 </span>
               </div>
 
-              {/* Working Campuses Badges */}
+              {/* Working Branches Badges */}
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
                   <Building2 className="h-3.5 w-3.5 text-indigo-600" />
-                  Campuses:
+                  Branches:
                 </span>
                 {profile.employments && profile.employments.length > 0 ? (
                   profile.employments.map((emp) => (

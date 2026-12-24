@@ -20,6 +20,7 @@ RUN npm ci
 # Copy source code and config
 COPY tsconfig.json ./
 COPY src ./src/
+COPY assets ./assets/
 
 # Generate Prisma Client and compile TypeScript
 RUN npx prisma generate
@@ -50,6 +51,7 @@ RUN mkdir -p /app/storage && chown -R empuser:nodejs /app/storage
 COPY --from=builder --chown=empuser:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=empuser:nodejs /app/dist ./dist
 COPY --from=builder --chown=empuser:nodejs /app/prisma ./prisma
+COPY --from=builder --chown=empuser:nodejs /app/assets ./assets
 COPY --from=builder --chown=empuser:nodejs /app/package.json ./package.json
 
 USER empuser

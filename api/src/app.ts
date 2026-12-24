@@ -19,6 +19,7 @@ import { teacherPortalRouter } from "./routes/teacherPortal.js";
 import { announcementsRouter } from "./routes/announcements.js";
 import { auditRouter } from "./routes/audit.js";
 import { documentsRouter } from "./routes/documents.js";
+import { officialDocumentsRouter } from "./routes/officialDocuments.js";
 import { feeApprovalsRouter } from "./routes/feeApprovals.js";
 import { feesRouter } from "./routes/fees.js";
 import { feesExtendedRouter } from "./routes/feesExtended.js";
@@ -133,6 +134,7 @@ export function createApp() {
   app.use("/api/v1", announcementsRouter);
   app.use("/api/v1", reportsRouter);
   app.use("/api/v1", documentsRouter);
+app.use("/api/v1", officialDocumentsRouter);
   app.use("/api/v1", searchRouter);
   app.use("/api/v1", auditRouter);
   app.use("/api/v1", schoolSettingsRouter);

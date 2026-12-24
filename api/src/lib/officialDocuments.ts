@@ -1,0 +1,1144 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
+import PDFDocument from "pdfkit";
+import {
+  AlignmentType,
+  BorderStyle,
+  Document,
+  Footer,
+  ImageRun,
+  Packer,
+  PageNumber,
+  Paragraph,
+  ShadingType,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+} from "docx";
+import { getBrandingAssetBuffer } from "./branding.js";
+import { levelLabel } from "./levels.js";
+import { prisma } from "./prisma.js";
+
+export const OFFICIAL_DOCUMENT_TYPES = [
+  "TRANSFER_CERTIFICATE",
+  "ACADEMIC_TRANSCRIPT",
+  "FULL_ACADEMIC_HISTORY",
+  "CURRENT_YEAR_REPORT",
+  "RECOMMENDATION_LETTER",
+  "CHARACTER_CERTIFICATE",
+  "CLEARANCE_CERTIFICATE",
+] as const;
+
+export type OfficialDocumentType = (typeof OFFICIAL_DOCUMENT_TYPES)[number];
+
+export const DOCUMENT_TYPE_LABELS: Record<OfficialDocumentType, { title: string; prefix: string; subtitle: string }> = {
+  TRANSFER_CERTIFICATE: {
+    title: "OFFICIAL TRANSFER CERTIFICATE",
+    prefix: "TC",
+    subtitle: "Issued under the Authority of the Office of the School Registrar",
+  },
+  ACADEMIC_TRANSCRIPT: {
+    title: "OFFICIAL ACADEMIC TRANSCRIPT",
+    prefix: "TRN",
+    subtitle: "Certified Record of Published Term & Annual Examinations",
+  },
+  FULL_ACADEMIC_HISTORY: {
+    title: "FULL ACADEMIC HISTORY & STUDY RECORD",
+    prefix: "HIS",
+    subtitle: "Multi-Year Institutional Academic Progression & Published Results",
+  },
+  CURRENT_YEAR_REPORT: {
+    title: "CURRENT ACADEMIC YEAR REPORT",
+    prefix: "RPT",
+    subtitle: "Official Current-Year Enrollment & Published Term Standing",
+  },
+  RECOMMENDATION_LETTER: {
+    title: "OFFICIAL LETTER OF RECOMMENDATION",
+    prefix: "REC",
+    subtitle: "Academic & Character Endorsement from Ilays Educational Academy",
+  },
+  CHARACTER_CERTIFICATE: {
+    title: "OFFICIAL CHARACTER & CONDUCT CERTIFICATE",
+    prefix: "CHR",
+    subtitle: "Certification of Student Discipline, Integrity & School Citizenship",
+  },
+  CLEARANCE_CERTIFICATE: {
+    title: "OFFICIAL SCHOOL CLEARANCE CERTIFICATE",
+    prefix: "CLR",
+    subtitle: "Verification of Financial, Academic & Institutional Clearance",
+  },
+};
+
+export type PublishedTermSummary = {
+  term: "TERM_1" | "TERM_2";
+  label: string;
+  published: boolean;
+  average: number | null;
+  obtained: number;
+  possible: number;
+  subjects: Array<{
+    subject: string;
+    marks: number | null;
+    maxMarks: number;
+    percentage: number | null;
+    isAbsent: boolean;
+  }>;
+};
+
+export type VerifiedAcademicYearRecord = {
+  enrollmentId: string;
+  academicYearId: string;
+  academicYearName: string;
+  isCurrentYear: boolean;
+  schoolName: string;
+  classLevel: string;
+  classLabel: string;
+  sectionName: string | null;
+  enrollmentStatus: string;
+  rollNumber: number | null;
+  studentNumber: string | null;
+  term1: PublishedTermSummary;
+  term2: PublishedTermSummary;
+  annualAverage: number | null;
+};
+
+export type VerifiedStudentDocumentContext = {
+  school: {
+    id: string;
+    name: string;
+    code: string;
+    address: string | null;
+    contactPhone: string | null;
+    contactEmail: string | null;
+  };
+  student: {
+    id: string;
+    permanentId: string;
+    secondaryPermanentId: string | null;
+    fullName: string;
+    gender: string | null;
+    dateOfBirth: string | null;
+    status: string;
+    guardianName: string | null;
+    guardianPhone: string | null;
+    guardianRelationship: string | null;
+  };
+  currentEnrollment: VerifiedAcademicYearRecord | null;
+  academicHistory: VerifiedAcademicYearRecord[];
+  financialClearance: {
+    totalInvoiced: number;
+    totalPaid: number;
+    outstandingBalance: number;
+    isCleared: boolean;
+  };
+};
+
+export type EditableDocumentFields = {
+  recipientName: string;
+  salutation: string;
+  openingParagraph: string;
+  bodyParagraph: string;
+  closingParagraph: string;
+  conductRemarks: string;
+  destinationSchool: string;
+  transferReason: string;
+  signatoryName: string;
+  signatoryTitle: string;
+};
+
+export type OfficialDocumentVersionEntry = {
+  version: number;
+  status: "DRAFT" | "APPROVED";
+  updatedAt: string;
+  updatedByName: string;
+  approvedAt?: string | null;
+  approvedByName?: string | null;
+  pdfFile?: string | null;
+  docxFile?: string | null;
+};
+
+export type DuplicateCopyRecord = {
+  id: string;
+  duplicateNumber: string;
+  originalDocumentNumber: string;
+  originalApprovedAt: string;
+  duplicateIssuedAt: string;
+  operatorUserId: string;
+  operatorName: string;
+  reason: string;
+  feeMode: "NONE" | "FULL_FEE" | "PARTIAL_WAIVER" | "FULL_WAIVER" | "CUSTOM_FEE";
+  feeId: string | null;
+  invoiceNumber: string | null;
+  feeAmountCents: number;
+  discountCents: number;
+  feeWaived: boolean;
+  feeReason: string | null;
+  pdfFile: string;
+  docxFile: string;
+};
+
+export type OfficialDocumentManifest = {
+  id: string;
+  schoolId: string;
+  studentId: string;
+  enrollmentId: string | null;
+  documentType: OfficialDocumentType;
+  documentNumber: string;
+  status: "DRAFT" | "APPROVED";
+  version: number;
+  editableFields: EditableDocumentFields;
+  snapshot: VerifiedStudentDocumentContext;
+  versions: OfficialDocumentVersionEntry[];
+  duplicates?: DuplicateCopyRecord[];
+  createdByUserId: string;
+  createdByName: string;
+  approvedByUserId: string | null;
+  approvedByName: string | null;
+  approvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const BRAND = {
+  navy: "#172B4D",
+  teal: "#0F766E",
+  gold: "#C6A45C",
+  lightGrey: "#F3F5F8",
+  white: "#FFFFFF",
+  slate700: "#334155",
+  slate500: "#64748B",
+  border: "#CBD5E1",
+};
+
+function docStorageDir(schoolId: string, studentId: string, docId: string) {
+  return path.join(process.cwd(), "storage", "official-documents", schoolId, studentId, docId);
+}
+
+function studentDocsRoot(schoolId: string, studentId: string) {
+  return path.join(process.cwd(), "storage", "official-documents", schoolId, studentId);
+}
+
+function formatHumanDate(val?: string | Date | null): string {
+  if (!val) return "N/A";
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val);
+  return d.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+}
+
+function computeStanding(pct: number | null): string {
+  if (pct == null) return "N/A";
+  if (pct >= 90) return "Excellent (A+)";
+  if (pct >= 80) return "Very Good (A)";
+  if (pct >= 70) return "Good (B)";
+  if (pct >= 60) return "Satisfactory (C)";
+  if (pct >= 50) return "Pass (D)";
+  return "Needs Improvement (F)";
+}
+
+export async function loadVerifiedStudentDocumentContext(
+  schoolId: string,
+  studentId: string,
+): Promise<VerifiedStudentDocumentContext | null> {
+  const school = await prisma.school.findUnique({ where: { id: schoolId } });
+  if (!school) return null;
+
+  const student = await prisma.student.findFirst({
+    where: {
+      id: studentId,
+      organizationId: school.organizationId,
+      enrollments: { some: { schoolId: school.id } },
+    },
+    include: {
+      guardians: {
+        include: { guardian: true },
+        take: 1,
+      },
+      enrollments: {
+        where: { schoolId: school.id },
+        orderBy: { academicYear: { startDate: "desc" } },
+        include: {
+          school: { select: { name: true } },
+          academicYear: { select: { id: true, name: true, isCurrent: true, startDate: true } },
+          classGroup: {
+            select: {
+              id: true,
+              level: true,
+              subjects: { include: { subject: { select: { id: true, name: true } } } },
+            },
+          },
+          section: { select: { id: true, name: true } },
+          results: {
+            where: {
+              state: "PUBLISHED",
+              examSubject: { status: "ACTIVE" },
+            },
+            include: {
+              examSubject: {
+                select: {
+                  subjectId: true,
+                  maxMarks: true,
+                  exam: {
+                    select: {
+                      id: true,
+                      term: true,
+                      academicYearId: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!student) return null;
+
+  const yearIds = Array.from(new Set(student.enrollments.map((e) => e.academicYearId)));
+  const subjectIds = Array.from(
+    new Set(student.enrollments.flatMap((e) => e.results.map((r) => r.examSubject.subjectId))),
+  );
+  const [publications, subjectsList] = await Promise.all([
+    prisma.resultPublication.findMany({
+      where: {
+        schoolId: school.id,
+        exam: { schoolId: school.id, academicYearId: { in: yearIds } },
+      },
+      include: {
+        exam: { select: { id: true, term: true, academicYearId: true } },
+      },
+    }),
+    subjectIds.length > 0
+      ? prisma.subject.findMany({ where: { id: { in: subjectIds } }, select: { id: true, name: true } })
+      : Promise.resolve([]),
+  ]);
+
+  const subjectNameMap = new Map(subjectsList.map((s) => [s.id, s.name]));
+  const publishedExamIds = new Set(publications.map((p) => p.examId));
+
+  const academicHistory: VerifiedAcademicYearRecord[] = student.enrollments.map((enr) => {
+    const buildTerm = (termCode: "TERM_1" | "TERM_2", label: string): PublishedTermSummary => {
+      const termPubs = publications.filter(
+        (p) => p.exam.academicYearId === enr.academicYearId && p.exam.term === termCode,
+      );
+      if (termPubs.length === 0) {
+        return { term: termCode, label, published: false, average: null, obtained: 0, possible: 0, subjects: [] };
+      }
+      const termResults = enr.results.filter(
+        (r) => r.examSubject.exam.term === termCode && publishedExamIds.has(r.examSubject.exam.id),
+      );
+      let obtained = 0;
+      let possible = 0;
+      const subjects = termResults.map((r) => {
+        const maxMarks = r.examSubject.maxMarks || 100;
+        const marks = r.isAbsent ? 0 : r.marks;
+        if (marks != null) {
+          obtained += marks;
+          possible += maxMarks;
+        }
+        return {
+          subject: subjectNameMap.get(r.examSubject.subjectId) || "Subject",
+          marks: r.marks,
+          maxMarks,
+          percentage: marks != null && maxMarks > 0 ? Number(((marks / maxMarks) * 100).toFixed(2)) : null,
+          isAbsent: r.isAbsent,
+        };
+      });
+      const average = possible > 0 ? Number(((obtained / possible) * 100).toFixed(2)) : null;
+      return { term: termCode, label, published: true, average, obtained, possible, subjects };
+    };
+
+    const term1 = buildTerm("TERM_1", "Term 1");
+    const term2 = buildTerm("TERM_2", "Term 2");
+    const annualAverage =
+      term1.published && term2.published && term1.average != null && term2.average != null
+        ? Number(((term1.average + term2.average) / 2).toFixed(2))
+        : null;
+
+    return {
+      enrollmentId: enr.id,
+      academicYearId: enr.academicYearId,
+      academicYearName: enr.academicYear.name,
+      isCurrentYear: enr.academicYear.isCurrent,
+      schoolName: enr.school.name,
+      classLevel: enr.classGroup.level,
+      classLabel: levelLabel(enr.classGroup.level),
+      sectionName: enr.section?.name ?? null,
+      enrollmentStatus: enr.status,
+      rollNumber: enr.rollNumber,
+      studentNumber: enr.studentNumber,
+      term1,
+      term2,
+      annualAverage,
+    };
+  });
+
+  const fees = await prisma.studentFee.findMany({
+    where: {
+      enrollmentId: { in: student.enrollments.map((e) => e.id) },
+      cancelledAt: null,
+      status: { not: "WAIVED" },
+    },
+    select: { amount: true, discountAmount: true, paidAmount: true },
+  });
+
+  let totalInvoiced = 0;
+  let totalPaid = 0;
+  for (const f of fees) {
+    totalInvoiced += Math.max((f.amount || 0) - (f.discountAmount || 0), 0);
+    totalPaid += f.paidAmount || 0;
+  }
+  const outstandingBalance = Math.max(totalInvoiced - totalPaid, 0);
+
+  const guardianLink = student.guardians[0];
+  const fullName = `${student.firstName} ${student.fatherName} ${student.grandfatherName}`.replace(/\s+/g, " ").trim();
+
+  return {
+    school: {
+      id: school.id,
+      name: school.name,
+      code: school.code,
+      address: school.address,
+      contactPhone: school.contactPhone,
+      contactEmail: school.contactEmail,
+    },
+    student: {
+      id: student.id,
+      permanentId: student.permanentId,
+      secondaryPermanentId: student.secondaryPermanentId,
+      fullName,
+      gender: student.gender,
+      dateOfBirth: student.dateOfBirth ? student.dateOfBirth.toISOString() : null,
+      status: student.status,
+      guardianName: guardianLink ? `${guardianLink.guardian.firstName} ${guardianLink.guardian.lastName}`.trim() : null,
+      guardianPhone: guardianLink?.guardian.phone ?? null,
+      guardianRelationship: guardianLink?.relationship ?? null,
+    },
+    currentEnrollment: academicHistory.find((a) => a.enrollmentStatus === "ACTIVE") || academicHistory[0] || null,
+    academicHistory,
+    financialClearance: {
+      totalInvoiced,
+      totalPaid,
+      outstandingBalance,
+      isCleared: outstandingBalance === 0,
+    },
+  };
+}
+
+export function buildDefaultEditableFields(
+  docType: OfficialDocumentType,
+  ctx: VerifiedStudentDocumentContext,
+): EditableDocumentFields {
+  const enr = ctx.currentEnrollment;
+  const classText = enr ? `${enr.classLabel}${enr.sectionName ? ` (Section ${enr.sectionName})` : ""}` : "their enrolled class";
+  const yearText = enr?.academicYearName || "the current academic year";
+  const latestAvg =
+    enr?.annualAverage ?? enr?.term2.average ?? enr?.term1.average ?? null;
+  const avgPhrase =
+    latestAvg != null
+      ? `with a verified published average of ${latestAvg}% (${computeStanding(latestAvg)})`
+      : "in good academic standing";
+
+  if (docType === "RECOMMENDATION_LETTER") {
+    return {
+      recipientName: "Admissions / Scholarship Committee",
+      salutation: "To Whom It May Concern,",
+      openingParagraph: `It is with great pleasure that I recommend ${ctx.student.fullName} (Student ID: ${ctx.student.permanentId}), a student of ${ctx.school.name}, who has been enrolled in ${classText} during ${yearText}.`,
+      bodyParagraph: `Throughout their time at ${ctx.school.name}, ${ctx.student.fullName} has demonstrated strong academic commitment ${avgPhrase}, exemplary classroom conduct, and respect for teachers and peers. They consistently participate constructively in school activities and show maturity and readiness for further academic challenges.`,
+      closingParagraph: `We confidently endorse ${ctx.student.fullName} for admission, scholarship, or academic placement. Please feel free to contact the Office of the Principal should you require any additional verification.`,
+      conductRemarks: "Exemplary conduct, punctual, and respectful.",
+      destinationSchool: "",
+      transferReason: "",
+      signatoryName: "Office of the Principal",
+      signatoryTitle: "Principal / Headteacher",
+    };
+  }
+
+  if (docType === "CHARACTER_CERTIFICATE") {
+    return {
+      recipientName: "To Whom It May Concern",
+      salutation: "To Whom It May Concern,",
+      openingParagraph: `This is to certify that ${ctx.student.fullName} (Student ID: ${ctx.student.permanentId}) has been a bona fide student of ${ctx.school.name} in ${classText} (${yearText}).`,
+      bodyParagraph: `During their period of study at ${ctx.school.name}, ${ctx.student.fullName} has maintained good moral character, regular attendance, and respectful behavior toward faculty and fellow students.`,
+      closingParagraph: `We wish ${ctx.student.fullName} every success in their future endeavors.`,
+      conductRemarks: "Good moral character and satisfactory school citizenship.",
+      destinationSchool: "",
+      transferReason: "",
+      signatoryName: "Office of the Principal",
+      signatoryTitle: "Principal / Headteacher",
+    };
+  }
+
+  if (docType === "CLEARANCE_CERTIFICATE") {
+    const finNote = ctx.financialClearance.isCleared
+      ? `All tuition, examination, and institutional fees totaling $${ctx.financialClearance.totalInvoiced.toLocaleString()} have been settled in full (Balance: $0).`
+      : `Outstanding institutional fee balance recorded: $${ctx.financialClearance.outstandingBalance.toLocaleString()} (Total Invoiced: $${ctx.financialClearance.totalInvoiced.toLocaleString()}, Paid: $${ctx.financialClearance.totalPaid.toLocaleString()}).`;
+    return {
+      recipientName: "To Whom It May Concern",
+      salutation: "To Whom It May Concern,",
+      openingParagraph: `This certifies the institutional and financial clearance status of ${ctx.student.fullName} (Student ID: ${ctx.student.permanentId}) at ${ctx.school.name} for ${classText} (${yearText}).`,
+      bodyParagraph: `${finNote} All school books, laboratory items, and institutional records have been reviewed by the school administration.`,
+      closingParagraph: "Issued for official administrative and transfer clearance purposes.",
+      conductRemarks: "Cleared by School Administration & Finance Office.",
+      destinationSchool: "",
+      transferReason: "",
+      signatoryName: "School Bursar & Principal",
+      signatoryTitle: "Authorized Signatory",
+    };
+  }
+
+  return {
+    recipientName: "To Whom It May Concern",
+    salutation: "To Whom It May Concern,",
+    openingParagraph: `This official document verifies the academic and enrollment record of ${ctx.student.fullName} (Student ID: ${ctx.student.permanentId}) at ${ctx.school.name}.`,
+    bodyParagraph: `The student is recorded in ${classText} for the ${yearText} academic session ${avgPhrase}.`,
+    closingParagraph: "Issued upon official administrative request and verified against Ilays Educational Academy records.",
+    conductRemarks: "Good standing.",
+    destinationSchool: "",
+    transferReason: "",
+    signatoryName: "Office of the Principal",
+    signatoryTitle: "Principal / Headteacher",
+  };
+}
+
+export async function listStudentOfficialDocuments(schoolId: string, studentId: string): Promise<OfficialDocumentManifest[]> {
+  const root = studentDocsRoot(schoolId, studentId);
+  try {
+    const entries = await readdir(root, { withFileTypes: true });
+    const manifests: OfficialDocumentManifest[] = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      try {
+        const raw = await readFile(path.join(root, entry.name, "manifest.json"), "utf8");
+        manifests.push(JSON.parse(raw) as OfficialDocumentManifest);
+      } catch {
+        // skip invalid folder
+      }
+    }
+    return manifests.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  } catch {
+    return [];
+  }
+}
+
+export async function getOfficialDocumentManifest(
+  schoolId: string,
+  studentId: string,
+  docId: string,
+): Promise<OfficialDocumentManifest | null> {
+  try {
+    const raw = await readFile(path.join(docStorageDir(schoolId, studentId, docId), "manifest.json"), "utf8");
+    return JSON.parse(raw) as OfficialDocumentManifest;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveOfficialDocumentManifest(manifest: OfficialDocumentManifest): Promise<void> {
+  const dir = docStorageDir(manifest.schoolId, manifest.studentId, manifest.id);
+  await mkdir(dir, { recursive: true });
+  const target = path.join(dir, "manifest.json");
+  const tmp = path.join(dir, `manifest.${randomUUID()}.tmp`);
+  await writeFile(tmp, JSON.stringify(manifest, null, 2), "utf8");
+  await rename(tmp, target);
+}
+
+export async function saveGeneratedDocumentFile(
+  manifest: OfficialDocumentManifest,
+  ext: "pdf" | "docx",
+  buffer: Buffer,
+  customFilename?: string,
+): Promise<string> {
+  const dir = docStorageDir(manifest.schoolId, manifest.studentId, manifest.id);
+  await mkdir(dir, { recursive: true });
+  const filename = customFilename || `v${manifest.version}.${ext}`;
+  await writeFile(path.join(dir, filename), buffer);
+  return filename;
+}
+
+export async function readGeneratedDocumentFile(
+  manifest: OfficialDocumentManifest,
+  filename: string,
+): Promise<Buffer | null> {
+  try {
+    return await readFile(path.join(docStorageDir(manifest.schoolId, manifest.studentId, manifest.id), filename));
+  } catch {
+    return null;
+  }
+}
+
+export function createDocumentId() {
+  return randomUUID();
+}
+
+export async function renderOfficialDocumentPdf(
+  manifest: OfficialDocumentManifest,
+  duplicateCopy?: DuplicateCopyRecord | null,
+): Promise<Buffer> {
+  const logoBuf = await getBrandingAssetBuffer("logo");
+  const watermarkBuf = await getBrandingAssetBuffer("watermark");
+  const stampBuf = manifest.status === "APPROVED" ? await getBrandingAssetBuffer("stamp") : null;
+  const sigBuf = manifest.status === "APPROVED" ? await getBrandingAssetBuffer("signature") : null;
+
+  const meta = DOCUMENT_TYPE_LABELS[manifest.documentType];
+  const ctx = manifest.snapshot;
+  const fields = manifest.editableFields;
+
+  return new Promise<Buffer>((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", margin: 46, info: { Title: `${meta.title} - ${ctx.student.fullName}` } });
+    const chunks: Buffer[] = [];
+    doc.on("data", (c) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+
+    const pageWidth = doc.page.width;
+    const contentWidth = pageWidth - 92;
+
+    if (watermarkBuf) {
+      try {
+        doc.save();
+        doc.opacity(0.06);
+        doc.image(watermarkBuf, (pageWidth - 280) / 2, 260, { width: 280 });
+        doc.restore();
+      } catch {
+        // ignore bad watermark
+      }
+    }
+
+    // Top accent bar
+    doc.rect(46, 32, contentWidth, 4).fill(BRAND.navy);
+    doc.rect(46, 36, contentWidth, 2).fill(BRAND.gold);
+
+    let y = 46;
+    if (logoBuf) {
+      try {
+        const logoW = Math.min(contentWidth, 420);
+        const logoX = 46 + (contentWidth - logoW) / 2;
+        doc.image(logoBuf, logoX, y, { width: logoW });
+        y += Math.round(logoW / 3) + 10;
+      } catch {
+        doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(18).text(ctx.school.name.toUpperCase(), 46, y, {
+          width: contentWidth,
+          align: "center",
+        });
+        y += 28;
+      }
+    } else {
+      doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(18).text(ctx.school.name.toUpperCase(), 46, y, {
+        width: contentWidth,
+        align: "center",
+      });
+      y += 28;
+    }
+
+    // Branch subtitle line
+    const branchInfo = [
+      ctx.school.name,
+      `Code: ${ctx.school.code}`,
+      ctx.school.address || null,
+      ctx.school.contactPhone || null,
+    ]
+      .filter(Boolean)
+      .join("  •  ");
+    doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(8.5).text(branchInfo, 46, y, {
+      width: contentWidth,
+      align: "center",
+    });
+    y += 16;
+
+    // Document title banner
+    doc.roundedRect(46, y, contentWidth, 38, 4).fill(BRAND.navy);
+    doc.fillColor(BRAND.white).font("Helvetica-Bold").fontSize(12.5).text(meta.title, 58, y + 7, {
+      width: contentWidth - 24,
+      align: "center",
+    });
+    doc.fillColor(BRAND.gold).font("Helvetica").fontSize(8).text(meta.subtitle, 58, y + 23, {
+      width: contentWidth - 24,
+      align: "center",
+    });
+    y += 48;
+
+    // Metadata strip
+    const metaHeight = duplicateCopy ? 42 : 26;
+    doc.roundedRect(46, y, contentWidth, metaHeight, 4).fill(BRAND.lightGrey);
+    doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(8.5).text(`Ref No: ${manifest.documentNumber}`, 56, y + 8);
+    doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(8.5).text(
+      duplicateCopy ? `DUPLICATE COPY (${duplicateCopy.duplicateNumber})` : `Status: ${manifest.status} (v${manifest.version})`,
+      220,
+      y + 8,
+    );
+    doc.text(`Original Issued: ${formatHumanDate(manifest.approvedAt || manifest.updatedAt)}`, 360, y + 8, {
+      width: contentWidth - 324,
+      align: "right",
+    });
+    if (duplicateCopy) {
+      doc.fillColor("#B91C1C").font("Helvetica-Bold").fontSize(8).text(
+        `DUPLICATE COPY ISSUED: ${formatHumanDate(duplicateCopy.duplicateIssuedAt)}  •  Operator: ${duplicateCopy.operatorName}  •  Reason: ${duplicateCopy.reason}`,
+        56,
+        y + 23,
+        { width: contentWidth - 20 },
+      );
+    }
+    y += metaHeight + 10;
+
+    // Student Identity Card
+    doc.roundedRect(46, y, contentWidth, 58, 4).strokeColor(BRAND.border).fillAndStroke(BRAND.white, BRAND.border);
+    doc.fillColor(BRAND.teal).font("Helvetica-Bold").fontSize(8.5).text("VERIFIED STUDENT IDENTITY", 56, y + 7);
+    doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(9.5).text(ctx.student.fullName, 56, y + 20);
+    doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(8.5).text(
+      `Permanent ID: ${ctx.student.permanentId}${ctx.student.secondaryPermanentId ? ` / ${ctx.student.secondaryPermanentId}` : ""}   |   Gender: ${ctx.student.gender || "N/A"}   |   DOB: ${formatHumanDate(ctx.student.dateOfBirth)}`,
+      56,
+      y + 34,
+    );
+    const curEnr = ctx.currentEnrollment;
+    doc.text(
+      `Class: ${curEnr ? `${curEnr.classLabel}${curEnr.sectionName ? ` (${curEnr.sectionName})` : ""}` : "N/A"}   |   Academic Year: ${curEnr?.academicYearName || "N/A"}   |   Guardian: ${ctx.student.guardianName || "N/A"}`,
+      56,
+      y + 45,
+    );
+    y += 70;
+
+    // Document-specific body
+    const isLetter = manifest.documentType === "RECOMMENDATION_LETTER" || manifest.documentType === "CHARACTER_CERTIFICATE";
+    if (isLetter) {
+      if (fields.recipientName) {
+        doc.fillColor(BRAND.slate500).font("Helvetica-Bold").fontSize(9).text(`To: ${fields.recipientName}`, 46, y);
+        y += 16;
+      }
+      doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(10).text(fields.salutation, 46, y);
+      y += 18;
+      for (const para of [fields.openingParagraph, fields.bodyParagraph, fields.closingParagraph]) {
+        if (!para) continue;
+        doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(10).text(para, 46, y, {
+          width: contentWidth,
+          align: "justify",
+          lineGap: 3,
+        });
+        y = doc.y + 10;
+      }
+    } else {
+      doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(9.5).text(fields.openingParagraph, 46, y, {
+        width: contentWidth,
+        lineGap: 2.5,
+      });
+      y = doc.y + 8;
+      if (fields.bodyParagraph) {
+        doc.text(fields.bodyParagraph, 46, y, { width: contentWidth, lineGap: 2.5 });
+        y = doc.y + 10;
+      }
+    }
+
+    // Transfer details if TC
+    if (manifest.documentType === "TRANSFER_CERTIFICATE") {
+      doc.roundedRect(46, y, contentWidth, 40, 4).fill(BRAND.lightGrey);
+      doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(8.5).text("TRANSFER PARTICULARS", 56, y + 6);
+      doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(8.5).text(
+        `Destination School: ${fields.destinationSchool || "Not specified"}   |   Reason: ${fields.transferReason || "Parent / Guardian Request"}`,
+        56,
+        y + 21,
+      );
+      y += 50;
+    }
+
+    // Financial clearance box if Clearance Certificate
+    if (manifest.documentType === "CLEARANCE_CERTIFICATE") {
+      doc.roundedRect(46, y, contentWidth, 42, 4).fill(BRAND.lightGrey);
+      doc.fillColor(BRAND.teal).font("Helvetica-Bold").fontSize(8.5).text("FINANCIAL CLEARANCE SUMMARY", 56, y + 6);
+      doc.fillColor(BRAND.navy).font("Helvetica").fontSize(8.5).text(
+        `Total Invoiced: $${ctx.financialClearance.totalInvoiced.toLocaleString()}   |   Total Paid: $${ctx.financialClearance.totalPaid.toLocaleString()}   |   Outstanding Balance: $${ctx.financialClearance.outstandingBalance.toLocaleString()}   |   Status: ${ctx.financialClearance.isCleared ? "CLEARED" : "BALANCE OUTSTANDING"}`,
+        56,
+        y + 21,
+      );
+      y += 52;
+    }
+
+    // Published Academic Years Table for Transcript / Full History / Current Year Report
+    const showAcademic =
+      manifest.documentType === "ACADEMIC_TRANSCRIPT" ||
+      manifest.documentType === "FULL_ACADEMIC_HISTORY" ||
+      manifest.documentType === "CURRENT_YEAR_REPORT";
+
+    if (showAcademic) {
+      const yearsToShow =
+        manifest.documentType === "CURRENT_YEAR_REPORT"
+          ? ctx.academicHistory.slice(0, 1)
+          : ctx.academicHistory;
+
+      doc.fillColor(BRAND.teal).font("Helvetica-Bold").fontSize(9.5).text("PUBLISHED ACADEMIC RECORDS", 46, y);
+      y += 14;
+
+      if (yearsToShow.length === 0) {
+        doc.fillColor(BRAND.slate500).font("Helvetica-Oblique").fontSize(9).text("No published academic years recorded.", 46, y);
+        y += 18;
+      } else {
+        for (const yr of yearsToShow) {
+          if (y > 680) {
+            doc.addPage();
+            y = 46;
+          }
+          doc.roundedRect(46, y, contentWidth, 20, 3).fill(BRAND.navy);
+          doc.fillColor(BRAND.white).font("Helvetica-Bold").fontSize(8.5).text(
+            `${yr.academicYearName}  —  ${yr.classLabel}${yr.sectionName ? ` (${yr.sectionName})` : ""}`,
+            54,
+            y + 6,
+          );
+          doc.fillColor(BRAND.gold).text(
+            `Annual Avg: ${yr.annualAverage != null ? `${yr.annualAverage}%` : "Pending both terms"}`,
+            340,
+            y + 6,
+            { width: contentWidth - 348, align: "right" },
+          );
+          y += 24;
+
+          doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(8).text(
+            `Term 1: ${yr.term1.published && yr.term1.average != null ? `${yr.term1.average}% (${yr.term1.obtained}/${yr.term1.possible})` : "Not Published"}   |   Term 2: ${yr.term2.published && yr.term2.average != null ? `${yr.term2.average}% (${yr.term2.obtained}/${yr.term2.possible})` : "Not Published"}`,
+            54,
+            y,
+          );
+          y += 14;
+
+          // Subject breakdown if available
+          const allSubjects = Array.from(
+            new Set([...yr.term1.subjects.map((s) => s.subject), ...yr.term2.subjects.map((s) => s.subject)]),
+          );
+          for (const subj of allSubjects.slice(0, 12)) {
+            if (y > 720) {
+              doc.addPage();
+              y = 46;
+            }
+            const t1s = yr.term1.subjects.find((s) => s.subject === subj);
+            const t2s = yr.term2.subjects.find((s) => s.subject === subj);
+            doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(8).text(
+              `• ${subj}:  Term 1 = ${t1s ? (t1s.isAbsent ? "Absent" : `${t1s.marks ?? "—"}/${t1s.maxMarks}`) : "—"}   |   Term 2 = ${t2s ? (t2s.isAbsent ? "Absent" : `${t2s.marks ?? "—"}/${t2s.maxMarks}`) : "—"}`,
+              62,
+              y,
+            );
+            y += 12;
+          }
+          y += 6;
+        }
+      }
+    }
+
+    // Signature & Stamp Footer Block
+    if (y > 670) {
+      doc.addPage();
+      y = 46;
+    }
+    const sigY = Math.max(y + 18, 665);
+    doc.strokeColor(BRAND.border).moveTo(46, sigY).lineTo(240, sigY).stroke();
+    if (sigBuf) {
+      try {
+        doc.image(sigBuf, 70, sigY - 46, { width: 120 });
+      } catch {
+        // fallback blank
+      }
+    }
+    doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(9).text(fields.signatoryName || "Principal", 46, sigY + 6);
+    doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(8).text(fields.signatoryTitle || "Principal / Headteacher", 46, sigY + 18);
+
+    // Official Stamp Area
+    doc.roundedRect(contentWidth - 74, sigY - 48, 120, 62, 6).strokeColor(BRAND.border).dash(3, { space: 2 }).stroke();
+    doc.undash();
+    if (stampBuf) {
+      try {
+        doc.image(stampBuf, contentWidth - 54, sigY - 44, { width: 80 });
+      } catch {
+        // fallback blank
+      }
+    } else {
+      doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(7.5).text("OFFICIAL SCHOOL STAMP", contentWidth - 68, sigY - 20, {
+        width: 108,
+        align: "center",
+      });
+    }
+
+    doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(7.5).text(
+      `${ctx.school.name} • Verified Institutional Document • ${manifest.documentNumber}`,
+      46,
+      785,
+      { width: contentWidth, align: "center" },
+    );
+
+    doc.end();
+  });
+}
+
+export async function renderOfficialDocumentDocx(
+  manifest: OfficialDocumentManifest,
+  duplicateCopy?: DuplicateCopyRecord | null,
+): Promise<Buffer> {
+  const logoBuf = await getBrandingAssetBuffer("logo");
+  const stampBuf = manifest.status === "APPROVED" ? await getBrandingAssetBuffer("stamp") : null;
+  const sigBuf = manifest.status === "APPROVED" ? await getBrandingAssetBuffer("signature") : null;
+  const meta = DOCUMENT_TYPE_LABELS[manifest.documentType];
+  const ctx = manifest.snapshot;
+  const fields = manifest.editableFields;
+
+  const noBorders = {
+    top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+    bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+    left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+    right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+  };
+
+  const children: (Paragraph | Table)[] = [
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              borders: {
+                top: { style: BorderStyle.SINGLE, size: 24, color: "172B4D" },
+                bottom: { style: BorderStyle.SINGLE, size: 12, color: "C6A45C" },
+                left: { style: BorderStyle.NONE },
+                right: { style: BorderStyle.NONE },
+              },
+              margins: { top: 120, bottom: 120, left: 80, right: 80 },
+              children: [
+                ...(logoBuf
+                  ? [
+                      new Paragraph({
+                        alignment: AlignmentType.CENTER,
+                        spacing: { after: 60 },
+                        children: [
+                          new ImageRun({
+                            data: logoBuf,
+                            type: "png",
+                            transformation: { width: 480, height: 160 },
+                          }),
+                        ],
+                      }),
+                    ]
+                  : [
+                      new Paragraph({
+                        alignment: AlignmentType.CENTER,
+                        children: [
+                          new TextRun({ text: ctx.school.name.toUpperCase(), bold: true, size: 32, color: "172B4D" }),
+                        ],
+                      }),
+                    ]),
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  children: [
+                    new TextRun({
+                      text: `${ctx.school.name}  •  Code: ${ctx.school.code}${ctx.school.address ? `  •  ${ctx.school.address}` : ""}`,
+                      size: 18,
+                      color: "64748B",
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    }),
+    new Paragraph({ spacing: { before: 120, after: 40 } }),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              shading: { type: ShadingType.CLEAR, fill: "172B4D" },
+              borders: noBorders,
+              margins: { top: 120, bottom: 120, left: 160, right: 160 },
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  children: [new TextRun({ text: meta.title, bold: true, size: 26, color: "FFFFFF" })],
+                }),
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  children: [new TextRun({ text: meta.subtitle, size: 17, color: "C6A45C" })],
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    }),
+    new Paragraph({
+      spacing: { before: 140, after: duplicateCopy ? 40 : 100 },
+      children: [
+        new TextRun({ text: `Ref No: ${manifest.documentNumber}   |   `, bold: true, size: 19, color: "172B4D" }),
+        new TextRun({
+          text: duplicateCopy
+            ? `DUPLICATE COPY (${duplicateCopy.duplicateNumber})   |   `
+            : `Status: ${manifest.status} (v${manifest.version})   |   `,
+          size: 19,
+          color: duplicateCopy ? "B91C1C" : "0F766E",
+          bold: true,
+        }),
+        new TextRun({ text: `Original Issued: ${formatHumanDate(manifest.approvedAt || manifest.updatedAt)}`, size: 19, color: "64748B" }),
+      ],
+    }),
+    ...(duplicateCopy
+      ? [
+          new Paragraph({
+            spacing: { after: 100 },
+            children: [
+              new TextRun({
+                text: `DUPLICATE COPY — Issued: ${formatHumanDate(duplicateCopy.duplicateIssuedAt)}  |  Operator: ${duplicateCopy.operatorName}  |  Reason: ${duplicateCopy.reason}`,
+                bold: true,
+                size: 18,
+                color: "B91C1C",
+              }),
+            ],
+          }),
+        ]
+      : []),
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              shading: { type: ShadingType.CLEAR, fill: "F3F5F8" },
+              borders: {
+                top: { style: BorderStyle.SINGLE, size: 4, color: "CBD5E1" },
+                bottom: { style: BorderStyle.SINGLE, size: 4, color: "CBD5E1" },
+                left: { style: BorderStyle.SINGLE, size: 16, color: "0F766E" },
+                right: { style: BorderStyle.SINGLE, size: 4, color: "CBD5E1" },
+              },
+              margins: { top: 100, bottom: 100, left: 140, right: 140 },
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: `Student: ${ctx.student.fullName}  (${ctx.student.permanentId})`, bold: true, size: 21, color: "172B4D" })],
+                }),
+                new Paragraph({
+                  children: [
+                    new TextRun({
+                      text: `Class: ${ctx.currentEnrollment ? `${ctx.currentEnrollment.classLabel}${ctx.currentEnrollment.sectionName ? ` - Section ${ctx.currentEnrollment.sectionName}` : ""}` : "N/A"}  •  Academic Year: ${ctx.currentEnrollment?.academicYearName || "N/A"}  •  DOB: ${formatHumanDate(ctx.student.dateOfBirth)}`,
+                      size: 19,
+                      color: "334155",
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    }),
+    new Paragraph({ spacing: { before: 160 } }),
+  ];
+
+  if (fields.recipientName && (manifest.documentType === "RECOMMENDATION_LETTER" || manifest.documentType === "CHARACTER_CERTIFICATE")) {
+    children.push(new Paragraph({ children: [new TextRun({ text: `To: ${fields.recipientName}`, bold: true, size: 20, color: "64748B" })], spacing: { after: 80 } }));
+    children.push(new Paragraph({ children: [new TextRun({ text: fields.salutation, bold: true, size: 21, color: "172B4D" })], spacing: { after: 100 } }));
+  }
+
+  for (const para of [fields.openingParagraph, fields.bodyParagraph, fields.closingParagraph]) {
+    if (!para) continue;
+    children.push(new Paragraph({ children: [new TextRun({ text: para, size: 21, color: "334155" })], spacing: { after: 120 } }));
+  }
+
+  if (
+    manifest.documentType === "ACADEMIC_TRANSCRIPT" ||
+    manifest.documentType === "FULL_ACADEMIC_HISTORY" ||
+    manifest.documentType === "CURRENT_YEAR_REPORT"
+  ) {
+    const yearsToShow = manifest.documentType === "CURRENT_YEAR_REPORT" ? ctx.academicHistory.slice(0, 1) : ctx.academicHistory;
+    for (const yr of yearsToShow) {
+      children.push(
+        new Paragraph({
+          spacing: { before: 140, after: 60 },
+          children: [
+            new TextRun({
+              text: `${yr.academicYearName} — ${yr.classLabel}${yr.sectionName ? ` (${yr.sectionName})` : ""}  |  Annual Avg: ${yr.annualAverage != null ? `${yr.annualAverage}%` : "Pending both terms"}`,
+              bold: true,
+              size: 20,
+              color: "0F766E",
+            }),
+          ],
+        }),
+      );
+      children.push(
+        new Paragraph({
+          spacing: { after: 80 },
+          children: [
+            new TextRun({
+              text: `Term 1: ${yr.term1.published && yr.term1.average != null ? `${yr.term1.average}%` : "Not Published"}   |   Term 2: ${yr.term2.published && yr.term2.average != null ? `${yr.term2.average}%` : "Not Published"}`,
+              size: 19,
+              color: "334155",
+            }),
+          ],
+        }),
+      );
+    }
+  }
+
+  // Signature & Stamp Table
+  children.push(new Paragraph({ spacing: { before: 240 } }));
+  children.push(
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      rows: [
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 55, type: WidthType.PERCENTAGE },
+              borders: noBorders,
+              children: [
+                ...(sigBuf
+                  ? [new Paragraph({ children: [new ImageRun({ data: sigBuf, type: "png", transformation: { width: 120, height: 44 } })] })]
+                  : [new Paragraph({ children: [new TextRun({ text: "____________________________", color: "64748B" })] })]),
+                new Paragraph({ children: [new TextRun({ text: fields.signatoryName || "Principal", bold: true, size: 20, color: "172B4D" })] }),
+                new Paragraph({ children: [new TextRun({ text: fields.signatoryTitle || "Principal / Headteacher", size: 18, color: "64748B" })] }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 45, type: WidthType.PERCENTAGE },
+              borders: {
+                top: { style: BorderStyle.DASHED, size: 6, color: "CBD5E1" },
+                bottom: { style: BorderStyle.DASHED, size: 6, color: "CBD5E1" },
+                left: { style: BorderStyle.DASHED, size: 6, color: "CBD5E1" },
+                right: { style: BorderStyle.DASHED, size: 6, color: "CBD5E1" },
+              },
+              margins: { top: 100, bottom: 100, left: 100, right: 100 },
+              children: [
+                ...(stampBuf
+                  ? [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: stampBuf, type: "png", transformation: { width: 80, height: 80 } })] })]
+                  : [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "OFFICIAL SCHOOL STAMP", size: 17, color: "64748B" })] })]),
+              ],
+            }),
+          ],
+        }),
+      ],
+    }),
+  );
+
+  const doc = new Document({
+    sections: [
+      {
+        properties: { page: { margin: { top: 900, bottom: 900, left: 960, right: 960 } } },
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [
+                  new TextRun({ text: `${ctx.school.name}  •  ${manifest.documentNumber}  •  Page `, size: 16, color: "94A3B8" }),
+                  new TextRun({ children: [PageNumber.CURRENT], size: 16, color: "94A3B8" }),
+                ],
+              }),
+            ],
+          }),
+        },
+        children,
+      },
+    ],
+  });
+
+  return Packer.toBuffer(doc);
+}
