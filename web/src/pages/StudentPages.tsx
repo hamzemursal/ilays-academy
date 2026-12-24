@@ -1113,6 +1113,7 @@ export function StudentProfilePage() {
   const [docTitle, setDocTitle] = useState("");
   const [docFile, setDocFile] = useState<File | null>(null);
   const [tab, setTab] = useState<(typeof tabs)[number]>("Profile");
+  const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>(requestedYearId || "ALL");
   const [showLinkGuardian, setShowLinkGuardian] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -2111,11 +2112,10 @@ export function StudentProfilePage() {
             <button
               key={item.id}
               type="button"
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
-                isActive
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-slate-600 hover:bg-blue-50 hover:text-blue-700"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${isActive
+                ? "bg-blue-600 text-white shadow-xs"
+                : "text-slate-600 hover:bg-blue-50 hover:text-blue-700"
+                }`}
               onClick={() => setTab(item.id as (typeof tabs)[number])}
             >
               <ItemIcon className="h-3.5 w-3.5" />
@@ -2178,9 +2178,8 @@ export function StudentProfilePage() {
               {conductReports.map((r) => (
                 <div
                   key={r.id}
-                  className={`rounded-xl border p-4 space-y-2.5 ${
-                    r.isPositive ? "border-emerald-200 bg-emerald-50/20" : "border-slate-200 bg-slate-50/40"
-                  }`}
+                  className={`rounded-xl border p-4 space-y-2.5 ${r.isPositive ? "border-emerald-200 bg-emerald-50/20" : "border-slate-200 bg-slate-50/40"
+                    }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
@@ -3199,177 +3198,240 @@ export function StudentProfilePage() {
               </div>
             )}
           </section>
-          {profile.enrollments.map((enrollment) => {
+          {/* ACADEMIC YEAR SELECTOR (Single Year vs All Years) */}
+          {profile.enrollments.length > 0 && (
+            <section className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Academic Year Filter</p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Select a specific academic year to inspect its subjects and Term 1 / Term 2 results, or view all years together.
+                  </p>
+                </div>
+                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 border border-blue-100">
+                  {profile.enrollments.length} {profile.enrollments.length === 1 ? "Academic Year" : "Academic Years"}
+                </span>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedAcademicYearId("ALL")}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${selectedAcademicYearId === "ALL"
+                    ? "bg-[#1d4ed8] text-white shadow-xs"
+                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    }`}
+                >
+                  <span>All Years</span>
+                  <span className={`rounded-full px-1.5 py-0.2 text-[10px] ${selectedAcademicYearId === "ALL" ? "bg-white/20 text-white" : "bg-white text-slate-600"}`}>
+                    {profile.enrollments.length}
+                  </span>
+                </button>
+                {profile.enrollments.map((enr) => {
+                  const yearKey = enr.academicYear.id || enr.academicYear.name;
+                  const isSel = selectedAcademicYearId === yearKey;
+                  return (
+                    <button
+                      key={enr.id}
+                      type="button"
+                      onClick={() => setSelectedAcademicYearId(yearKey)}
+                      className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                        isSel
+                          ? "bg-[#1d4ed8] text-white shadow-xs"
+                          : "border border-slate-200 bg-white text-slate-800 hover:border-blue-300 hover:bg-blue-50/50"
+                      }`}
+                    >
+                      <span>{enr.academicYear.name}</span>
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-extrabold ${
+                          isSel
+                            ? "bg-white/20 text-white"
+                            : "bg-blue-50 text-blue-700 border border-blue-100"
+                        }`}
+                      >
+                        {enr.level} · Sec {enr.section.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {profile.enrollments
+            .filter((enrollment) => selectedAcademicYearId === "ALL" || (enrollment.academicYear.id || enrollment.academicYear.name) === selectedAcademicYearId)
+            .map((enrollment) => {
             const exam = enrollment.examination;
             const markNames = [...new Set([...(exam?.term1.subjects ?? []), ...(exam?.term2.subjects ?? [])].map((subject) => subject.name))].sort((left, right) => left.localeCompare(right));
             const outcome = enrollment.outcome ?? { code: enrollment.status, label: enrollment.status, detail: "" };
             return (
               <div key={enrollment.id} className="space-y-3">
-                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-lg font-semibold text-slate-950">{enrollment.academicYear.name} · {enrollment.level} · Section {enrollment.section.name}</h3>
-                      <p className="mt-1 text-sm text-slate-500">{enrollment.schoolName}</p>
+                <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-extrabold text-slate-950">{enrollment.academicYear.name}</h3>
+                      <span className="rounded-lg bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 text-xs font-extrabold text-blue-800">
+                        {enrollment.level} · Section {enrollment.section.name}
+                      </span>
+                      <span className="text-xs text-slate-500">{enrollment.schoolName}{outcome.detail ? ` — ${outcome.detail}` : ""}</span>
                     </div>
-                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${outcomeTone(outcome.code)}`}>{outcome.label}</span>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${outcomeTone(outcome.code)}`}>{outcome.label}</span>
                   </div>
-                  {outcome.detail ? <p className="mt-3 text-sm text-slate-600">{outcome.detail}</p> : null}
-                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    <article className="rounded-xl border border-blue-100 bg-blue-50 px-3 py-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
-                          {exam?.term1.source === "EXTERNAL" ? "Term 1 (Previous School)" : "Term 1 average"}
+                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                      <article className="rounded-xl border border-blue-100 bg-blue-50/80 px-3 py-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                            {exam?.term1.source === "EXTERNAL" ? "Term 1 (Previous School)" : "Term 1 Average"}
+                          </p>
+                          {exam?.term1.source === "EXTERNAL" ? (
+                            <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold text-indigo-800">External</span>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 text-lg font-black leading-none text-slate-950">
+                          {exam?.term1.notProvided ? "Not Provided" : averageText(exam?.term1.average ?? null)}
                         </p>
-                        {exam?.term1.source === "EXTERNAL" ? (
-                          <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold text-indigo-800">External</span>
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          {exam?.term1.notProvided
+                            ? "No Term 1 marks recorded"
+                            : exam && exam.term1.possible > 0
+                              ? `${exam.term1.obtained} / ${exam.term1.possible} · ${exam.term1.source === "EXTERNAL" ? (exam.term1.originSchool ?? "Previous School") : statusCaption(exam.term1.status)}`
+                              : statusCaption(exam?.term1.status)}
+                        </p>
+                      </article>
+                      <article className="rounded-xl border border-violet-100 bg-violet-50/80 px-3 py-2.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-violet-700">Term 2 Average</p>
+                        <p className="mt-1 text-lg font-black leading-none text-slate-950">{averageText(exam?.term2.average ?? null)}</p>
+                        <p className="mt-1 text-[11px] text-slate-500">{exam && exam.term2.possible > 0 ? `${exam.term2.obtained} / ${exam.term2.possible} · ${statusCaption(exam.term2.status)}` : statusCaption(exam?.term2.status)}</p>
+                      </article>
+                      <article className="rounded-xl border border-emerald-100 bg-emerald-50/80 px-3 py-2.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                          {exam?.overall.evaluationBasis === "TERM_2_ONLY" ? "Evaluation basis" : "Year Average"}
+                        </p>
+                        <p className="mt-1 text-lg font-black leading-none text-slate-950">
+                          {exam?.overall.evaluationBasis === "TERM_2_ONLY"
+                            ? "Term 2 Only"
+                            : averageText(
+                              exam?.overall.average ?? (
+                                exam?.term1.average != null && exam?.term2.average != null && !exam?.term1.notProvided
+                                  ? Math.round(((exam.term1.average + exam.term2.average) / 2) * 100) / 100
+                                  : null
+                              )
+                            )}
+                        </p>
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          {exam?.overall.evaluationBasis === "TERM_2_ONLY"
+                            ? "No Term 1 marks recorded"
+                            : exam && exam.overall.possible > 0
+                              ? `${exam.overall.obtained} / ${exam.overall.possible} · ${statusCaption(exam.overall.status)}`
+                              : statusCaption(exam?.overall.status)}
+                        </p>
+                      </article>
+                    </div>
+                    {enrollment.promotionDecision?.isSpecialDecision ? (
+                      <div className="mt-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs text-indigo-950">
+                        <p className="font-bold">Promoted — Special Approval (Term 2 Only)</p>
+                        {enrollment.promotionDecision.decisionReason ? (
+                          <p className="mt-0.5 text-[11px]">Reason: {enrollment.promotionDecision.decisionReason}{enrollment.promotionDecision.authorizedByName ? ` · Approved by ${enrollment.promotionDecision.authorizedByName}` : ""}</p>
                         ) : null}
                       </div>
-                      <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">
-                        {exam?.term1.notProvided ? "Not Provided" : averageText(exam?.term1.average ?? null)}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {exam?.term1.notProvided
-                          ? "No Term 1 marks recorded"
-                          : exam && exam.term1.possible > 0
-                            ? `${exam.term1.obtained} / ${exam.term1.possible} · ${exam.term1.source === "EXTERNAL" ? (exam.term1.originSchool ?? "Previous School") : statusCaption(exam.term1.status)}`
-                            : statusCaption(exam?.term1.status)}
-                      </p>
+                    ) : null}
+                  </section>
+                  <div className="grid gap-3 xl:grid-cols-2">
+                    <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+                      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600"><BookOpen className="h-4 w-4" /></span>
+                          <div>
+                            <h3 className="text-sm font-bold text-slate-950">Subjects &amp; Teachers</h3>
+                            <p className="text-[11px] text-slate-500">{enrollment.academicYear.name} ({enrollment.level} {enrollment.section.name})</p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-600">{enrollment.subjects.length} subjects</span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="min-w-full text-left text-xs">
+                          <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400">
+                            <tr><th className="px-4 py-2.5">#</th><th className="px-3 py-2.5">Subject</th><th className="px-3 py-2.5">Teacher</th><th className="px-3 py-2.5">Actions</th></tr>
+                          </thead>
+                          <tbody>
+                            {enrollment.subjects.map((subject, index) => (
+                              <tr key={subject.id} className="border-t border-slate-100 hover:bg-slate-50/60">
+                                <td className="px-4 py-2.5 text-slate-400">{index + 1}</td>
+                                <td className="px-3 py-2.5 font-semibold text-slate-900">{subject.name}</td>
+                                <td className="px-3 py-2.5">
+                                  {subject.teacher
+                                    ? <span className="rounded-lg bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">{subject.teacher}</span>
+                                    : <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">No teacher assigned</span>}
+                                </td>
+                                <td className="px-3 py-2.5">
+                                  {!subject.teacher ? (
+                                    <button
+                                      type="button"
+                                      className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-600 hover:bg-blue-100"
+                                      onClick={() => void openTeacherAssignment(enrollment.section.id, subject.id, subject.name)}
+                                    >
+                                      <Pencil className="h-3 w-3" /> Assign
+                                    </button>
+                                  ) : <span className="text-[11px] text-slate-400">Assigned</span>}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {!enrollment.subjects.length ? <p className="px-4 py-6 text-xs text-slate-500">No subjects assigned to this section.</p> : null}
+                      </div>
                     </article>
-                    <article className="rounded-xl border border-violet-100 bg-violet-50 px-3 py-3">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">Term 2 average</p>
-                      <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">{averageText(exam?.term2.average ?? null)}</p>
-                      <p className="mt-1 text-xs text-slate-500">{exam && exam.term2.possible > 0 ? `${exam.term2.obtained} / ${exam.term2.possible} · ${statusCaption(exam.term2.status)}` : statusCaption(exam?.term2.status)}</p>
-                    </article>
-                    <article className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-3">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-                        {exam?.overall.evaluationBasis === "TERM_2_ONLY" ? "Evaluation basis" : "Year average"}
-                      </p>
-                      <p className="mt-1 text-[22px] font-bold leading-none text-slate-950">
-                        {exam?.overall.evaluationBasis === "TERM_2_ONLY"
-                          ? "Term 2 Only"
-                          : averageText(
-                            exam?.overall.average ?? (
-                              exam?.term1.average != null && exam?.term2.average != null && !exam?.term1.notProvided
-                                ? Math.round(((exam.term1.average + exam.term2.average) / 2) * 100) / 100
-                                : null
-                            )
-                          )}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {exam?.overall.evaluationBasis === "TERM_2_ONLY"
-                          ? "No Term 1 marks recorded"
-                          : exam && exam.overall.possible > 0
-                            ? `${exam.overall.obtained} / ${exam.overall.possible} · ${statusCaption(exam.overall.status)}`
-                            : statusCaption(exam?.overall.status)}
-                      </p>
+
+                    <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+                      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600"><ClipboardList className="h-4 w-4" /></span>
+                          <div>
+                            <h3 className="text-sm font-bold text-slate-950">Exams &amp; Term Status</h3>
+                            <p className="text-[11px] text-slate-500">Term 1 &amp; Term 2 subject results</p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-600">2 terms</span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="min-w-full text-left text-xs">
+                          <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400">
+                            <tr><th className="px-4 py-2.5">#</th><th className="px-3 py-2.5">Subject</th><th className="px-3 py-2.5">Term 1</th><th className="px-3 py-2.5">Term 2</th></tr>
+                          </thead>
+                          <tbody>
+                            {(markNames.length ? markNames : enrollment.subjects.map((subject) => subject.name)).map((name, index) => {
+                              const subject = enrollment.subjects.find((item) => item.name === name);
+                              const termMark = (term: "term1" | "term2") => exam?.[term].subjects.find((item) => item.name === name);
+                              return (
+                                <tr key={name} className="border-t border-slate-100 hover:bg-slate-50/60">
+                                  <td className="px-4 py-2.5 text-slate-400">{index + 1}</td>
+                                  <td className="px-3 py-2.5 font-semibold text-slate-900">{name}</td>
+                                  {(["term1", "term2"] as const).map((termCode) => {
+                                    const fromExam = termMark(termCode);
+                                    const stored = subject?.terms.find((item) => item.term === (termCode === "term1" ? "TERM_1" : "TERM_2"));
+                                    const pending = fromExam ? fromExam.pending : !stored || stored.result === "Not published yet";
+                                    const absent = Boolean(fromExam?.absent);
+                                    const label = fromExam ? (fromExam.absent ? "Absent" : fromExam.pending ? "Not published" : fromExam.marks == null ? "—" : String(fromExam.marks)) : pending ? "Not published" : stored?.result;
+                                    return (
+                                      <td key={termCode} className="px-3 py-2.5">
+                                        <span className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-medium ${pending || absent ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
+                                          <span className={`h-1.5 w-1.5 rounded-full ${pending || absent ? "bg-amber-400" : "bg-emerald-500"}`} />
+                                          {label}
+                                        </span>
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                        {!markNames.length && !enrollment.subjects.length ? <p className="px-4 py-6 text-xs text-slate-500">No exam subjects available.</p> : null}
+                      </div>
                     </article>
                   </div>
-                  {enrollment.promotionDecision?.isSpecialDecision ? (
-                    <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-950">
-                      <p className="font-bold">Promoted — Special Approval (Term 2 Only)</p>
-                      {enrollment.promotionDecision.decisionReason ? (
-                        <p className="mt-0.5 text-[11px]">Reason: {enrollment.promotionDecision.decisionReason}{enrollment.promotionDecision.authorizedByName ? ` · Approved by ${enrollment.promotionDecision.authorizedByName}` : ""}</p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </section>
-                <div className="grid gap-4 xl:grid-cols-2">
-                  <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-                      <div className="flex items-start gap-3">
-                        <span className="grid h-9 w-9 place-items-center rounded-lg bg-blue-50 text-blue-600"><BookOpen className="h-5 w-5" /></span>
-                        <div>
-                          <h3 className="font-semibold text-slate-950">Subjects & Teachers</h3>
-                          <p className="text-xs text-slate-500">Subjects enrolled for {enrollment.academicYear.name} ({enrollment.level} {enrollment.section.name}) and their assigned teachers.</p>
-                        </div>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600">{enrollment.subjects.length} subjects</span>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="min-w-full text-left text-sm">
-                        <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-400">
-                          <tr><th className="px-5 py-3">#</th><th className="px-3 py-3">Subject</th><th className="px-3 py-3">Teacher</th><th className="px-3 py-3">Actions</th></tr>
-                        </thead>
-                        <tbody>
-                          {enrollment.subjects.map((subject, index) => (
-                            <tr key={subject.id} className="border-t border-slate-100">
-                              <td className="px-5 py-4 text-slate-400">{index + 1}</td>
-                              <td className="px-3 py-4 font-semibold text-slate-900">{subject.name}</td>
-                              <td className="px-3 py-4">
-                                {subject.teacher
-                                  ? <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">{subject.teacher}</span>
-                                  : <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-500">No teacher assigned</span>}
-                              </td>
-                              <td className="px-3 py-4">
-                                {!subject.teacher ? (
-                                  <button
-                                    type="button"
-                                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100"
-                                    onClick={() => void openTeacherAssignment(enrollment.section.id, subject.id, subject.name)}
-                                  >
-                                    <Pencil className="h-3.5 w-3.5" /> Assign
-                                  </button>
-                                ) : <span className="text-xs text-slate-400">Assigned</span>}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      {!enrollment.subjects.length ? <p className="px-5 py-8 text-sm text-slate-500">No subjects assigned to this section.</p> : null}
-                    </div>
-                  </article>
-
-                  <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-                      <div className="flex items-start gap-3">
-                        <span className="grid h-9 w-9 place-items-center rounded-lg bg-blue-50 text-blue-600"><ClipboardList className="h-5 w-5" /></span>
-                        <div>
-                          <h3 className="font-semibold text-slate-950">Exams & Term Status</h3>
-                          <p className="text-xs text-slate-500">Publication status for each subject&apos;s results.</p>
-                        </div>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600">2 terms</span>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="min-w-full text-left text-sm">
-                        <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-400">
-                          <tr><th className="px-5 py-3">#</th><th className="px-3 py-3">Subject</th><th className="px-3 py-3">Term 1</th><th className="px-3 py-3">Term 2</th></tr>
-                        </thead>
-                        <tbody>
-                          {(markNames.length ? markNames : enrollment.subjects.map((subject) => subject.name)).map((name, index) => {
-                            const subject = enrollment.subjects.find((item) => item.name === name);
-                            const termMark = (term: "term1" | "term2") => exam?.[term].subjects.find((item) => item.name === name);
-                            return (
-                              <tr key={name} className="border-t border-slate-100">
-                                <td className="px-5 py-4 text-slate-400">{index + 1}</td>
-                                <td className="px-3 py-4 font-semibold text-slate-900">{name}</td>
-                                {(["term1", "term2"] as const).map((termCode) => {
-                                  const fromExam = termMark(termCode);
-                                  const stored = subject?.terms.find((item) => item.term === (termCode === "term1" ? "TERM_1" : "TERM_2"));
-                                  const pending = fromExam ? fromExam.pending : !stored || stored.result === "Not published yet";
-                                  const absent = Boolean(fromExam?.absent);
-                                  const label = fromExam ? (fromExam.absent ? "Absent" : fromExam.pending ? "Not published" : fromExam.marks == null ? "—" : String(fromExam.marks)) : pending ? "Not published" : stored?.result;
-                                  return (
-                                    <td key={termCode} className="px-3 py-4">
-                                      <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium ${pending || absent ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}>
-                                        <span className={`h-1.5 w-1.5 rounded-full ${pending || absent ? "bg-amber-400" : "bg-emerald-500"}`} />
-                                        {label}
-                                      </span>
-                                    </td>
-                                  );
-                                })}
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                      {!markNames.length && !enrollment.subjects.length ? <p className="px-5 py-8 text-sm text-slate-500">No exam subjects available.</p> : null}
-                    </div>
-                  </article>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
         </div>
       ) : null}
 

@@ -645,7 +645,7 @@ export function StaffPage() {
             {/* Branch Assignment Section */}
             {isSuperAdmin ? (
               <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
-                <span>School / Branch (Optional)</span>
+                <span>Branch (Optional)</span>
                 <select
                   className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none cursor-pointer"
                   value={selectedBranchId}
@@ -2124,7 +2124,7 @@ export function StaffProfilePage() {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-100 bg-slate-50/75 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 <tr>
-                  <th className="py-2.5 px-3">School / Branch</th>
+                  <th className="py-2.5 px-3">Branch</th>
                   <th className="py-2.5 px-3">Position & Department</th>
                   <th className="py-2.5 px-3">Status</th>
                   <th className="py-2.5 px-3">Joined Date</th>
@@ -2838,7 +2838,7 @@ export function StaffProfilePage() {
             <div className="mt-4 space-y-3.5">
               {isSuperAdmin && schoolsList.length > 0 && (
                 <label className="block text-xs font-semibold text-slate-700">
-                  School / Branch
+                  Branch
                   <select
                     value={salaryForm.schoolId}
                     onChange={(e) => setSalaryForm({ ...salaryForm, schoolId: e.target.value })}
@@ -2967,7 +2967,7 @@ export function StaffProfilePage() {
 
             <div className="mt-4 space-y-3.5">
               <label className="block text-xs font-semibold text-slate-700">
-                School / Branch *
+                Branch *
                 <select
                   required
                   value={assignBranchForm.schoolId}

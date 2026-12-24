@@ -460,12 +460,12 @@ export function Shell({
                 : user.role === "SUPER_ADMIN"
                   ? [
                     { to: "/superadmin/dashboard", label: "Dashboard", icon: "dashboard", group: "Overview" },
-                    { to: "/superadmin/dashboard?tab=schools", label: "Schools / Branches", icon: "schools", group: "Overview" },
+                    { to: "/superadmin/dashboard?tab=schools", label: "Branches", icon: "schools", group: "Overview" },
                     { to: "/superadmin/dashboard?tab=alumni", label: "Alumni & Graduates", icon: "alumni", group: "Overview" },
                     { to: "/superadmin/parents", label: "Parents", icon: "parents", group: "Overview" },
                     { to: "/superadmin/announcements", label: "Announcements", icon: "announcements", group: "Overview" },
-                    { to: "/superadmin/management", label: "Super Admin Management", icon: "admins", group: "Institution" },
-                    { to: "/superadmin/recovery-admin", label: "Account Recovery", icon: "settings", group: "Institution" },
+                    { to: "/superadmin/management", label: "Super Admin Management", icon: "admins", group: "Security & Access" },
+                    { to: "/superadmin/recovery-admin", label: "Account Recovery", icon: "settings", group: "Security & Access" },
                     { to: "/superadmin/dashboard?tab=admins", label: "School Admins", icon: "admins", group: "Staff & Management" },
                     { to: "/superadmin/dashboard?tab=teachers", label: "Teachers", icon: "teachers", group: "Staff & Management" },
                     { to: "/superadmin/dashboard?tab=staff", label: "Staff Members", icon: "staff", group: "Staff & Management" },
@@ -589,25 +589,25 @@ export function Shell({
         />
       ) : null}
 
-      {/* 1. FIXED APPLICATION SIDEBAR (Compact Premium 232px) */}
+      {/* 1. FIXED APPLICATION SIDEBAR (Compact Premium 244px) */}
       <aside
         className={`${menuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
-          } fixed inset-y-0 left-0 z-50 flex h-full h-[100dvh] w-[232px] shrink-0 flex-col border-r transition-transform duration-200 ease-in-out md:static md:translate-x-0 ${schoolMenu
-            ? "border-teal-200/75 bg-gradient-to-b from-[#f4fcfb] via-[#eff9f7] to-[#e6f5f2] text-slate-700"
+          } fixed inset-y-0 left-0 z-50 flex h-full h-[100dvh] w-[244px] shrink-0 flex-col border-r transition-transform duration-200 ease-in-out md:static md:translate-x-0 ${schoolMenu
+            ? "border-teal-700/30 bg-gradient-to-b from-[#0f766e] via-[#0d5e63] to-[#0f4454] text-white"
             : isSuperAdminMenu
               ? "border-blue-600/40 bg-[#1e40af] text-white"
               : "border-slate-800 bg-[#0f172a] text-slate-200"
           }`}
       >
-        {/* Top Branding Header - Height 58px */}
-        <div className={`flex h-[58px] shrink-0 items-center justify-between gap-2.5 px-3.5 ${schoolMenu ? "border-b border-teal-200/60 bg-white/80 backdrop-blur-sm" : isSuperAdminMenu ? "border-b border-blue-500/30 bg-[#1e3a8a]" : "border-b border-slate-800"}`}>
+        {/* Top Branding Header - Height 52px */}
+        <div className={`flex h-[52px] shrink-0 items-center justify-between gap-2.5 px-3.5 ${schoolMenu ? "border-b border-white/15 bg-[#0b5350]/60 backdrop-blur-sm" : isSuperAdminMenu ? "border-b border-blue-500/30 bg-[#1e3a8a]" : "border-b border-slate-800"}`}>
           <div className="flex items-center gap-2.5 min-w-0">
-            <img src="/school-logo.svg" alt="" className="h-8 w-8 shrink-0 rounded-full bg-white object-cover ring-2 ring-teal-100 shadow-xs" />
+            <img src="/school-logo.svg" alt="" className="h-8 w-8 shrink-0 rounded-full bg-white object-cover ring-2 ring-white/30 shadow-xs" />
             <div className="min-w-0">
-              <div className={`truncate text-xs font-extrabold ${schoolMenu ? "text-slate-900" : "text-white"}`}>
+              <div className="truncate text-xs font-extrabold text-white">
                 {user.organizationName || "Ilays Academy"}
               </div>
-              <div className={`truncate text-[10px] font-semibold uppercase tracking-wider ${schoolMenu ? "text-teal-700" : isSuperAdminMenu ? "text-blue-200" : "text-slate-400"}`}>
+              <div className={`truncate text-[10px] font-semibold uppercase tracking-wider ${schoolMenu ? "text-teal-200" : isSuperAdminMenu ? "text-blue-200" : "text-slate-400"}`}>
                 {user.actingFromSuperAdmin
                   ? "School view"
                   : user.school?.name
@@ -624,7 +624,7 @@ export function Shell({
           <button
             type="button"
             onClick={() => setMenuOpen(false)}
-            className={`grid h-7 w-7 place-items-center rounded-lg md:hidden cursor-pointer ${isSuperAdminMenu ? "text-blue-200 hover:text-white hover:bg-white/10" : "text-slate-400 hover:text-slate-600"}`}
+            className={`grid h-7 w-7 place-items-center rounded-lg md:hidden cursor-pointer ${schoolMenu || isSuperAdminMenu ? "text-white/80 hover:text-white hover:bg-white/15" : "text-slate-400 hover:text-slate-600"}`}
             aria-label="Close sidebar"
           >
             <X className="h-4 w-4" />
@@ -632,12 +632,12 @@ export function Shell({
         </div>
 
         {/* Section title */}
-        <div className={`shrink-0 px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] ${schoolMenu ? "text-teal-700/65" : isSuperAdminMenu ? "text-blue-200/90 font-bold" : "text-slate-500"}`}>
+        <div className={`shrink-0 px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] ${schoolMenu ? "text-teal-200/85" : isSuperAdminMenu ? "text-blue-200/90 font-bold" : "text-slate-500"}`}>
           {user.role === "PARENT" || user.role === "STUDENT" ? "LIISKA GUUD" : "Main menu"}
         </div>
 
-        {/* Navigation Items - Soft-view compact buttons */}
-        <nav className="flex flex-1 min-h-0 flex-col gap-0.5 overflow-y-auto px-2.5 py-1 custom-scrollbar">
+        {/* Navigation Items - Compact buttons with bottom breathing room */}
+        <nav className="flex flex-1 min-h-0 flex-col gap-0.5 overflow-y-auto px-2.5 pt-0.5 pb-4 custom-scrollbar">
           {links.map((item, index) => {
             let isCustomActive = false;
             if (user.role === "SUPER_ADMIN") {
@@ -672,16 +672,14 @@ export function Shell({
               isCustomActive = location.pathname === item.to;
             }
 
-            const showGroup = Boolean(item.group && (index === 0 || links[index - 1]?.group !== item.group));
+            const showGroup = !schoolMenu && Boolean(item.group && (index === 0 || links[index - 1]?.group !== item.group));
 
             return (
               <div key={item.to} className="flex flex-col">
                 {showGroup && (
-                  <div className={`px-2.5 pt-2.5 pb-1 text-[9.5px] font-bold uppercase tracking-[0.09em] ${schoolMenu
-                    ? `text-teal-800/65 ${index > 0 ? "mt-2 border-t border-teal-200/55 pt-3" : ""}`
-                    : isSuperAdminMenu
-                      ? "text-blue-200/90 font-bold"
-                      : "text-slate-500"
+                  <div className={`px-2.5 pt-1.5 pb-0.5 text-[9px] font-bold uppercase tracking-[0.09em] ${isSuperAdminMenu
+                    ? `text-blue-200/90 font-bold ${index > 0 ? "mt-1 pt-1.5" : ""}`
+                    : "text-slate-500"
                     }`}>
                     {item.group}
                   </div>
@@ -691,12 +689,12 @@ export function Shell({
                   onClick={() => setMenuOpen(false)}
                   className={
                     schoolMenu
-                      ? `group relative flex h-9 items-center gap-2.5 rounded-xl px-2.5 text-[12.5px] transition-all duration-150 ${isCustomActive
-                        ? "bg-white font-semibold text-teal-800 shadow-xs ring-1 ring-teal-200/85"
-                        : "font-medium text-slate-600 hover:bg-white/75 hover:text-teal-800"
+                      ? `group relative flex h-8 items-center gap-2.5 rounded-xl px-2.5 text-[12px] transition-all duration-150 ${isCustomActive
+                        ? "bg-white font-bold text-[#0f5e59] shadow-md shadow-teal-950/20"
+                        : "font-medium text-teal-50/90 hover:bg-white/14 hover:text-white"
                       }`
                       : isSuperAdminMenu
-                        ? `flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-xs transition ${isCustomActive
+                        ? `flex h-7.5 items-center gap-2.5 rounded-lg px-2.5 text-[12px] transition ${isCustomActive
                           ? "bg-white font-extrabold text-[#1e40af] shadow-md shadow-blue-950/20"
                           : "text-blue-100 hover:bg-white/15 hover:text-white active:bg-white active:text-[#1e40af] active:font-bold active:shadow-md"
                         }`
@@ -706,17 +704,14 @@ export function Shell({
                         }`
                   }
                 >
-                  {schoolMenu && isCustomActive ? (
-                    <span className="absolute left-1 top-1/2 h-4 w-1 -translate-y-1/2 rounded-full bg-gradient-to-b from-teal-500 to-blue-600" />
-                  ) : null}
                   <span
                     className={
                       schoolMenu
-                        ? `grid h-6.5 w-6.5 shrink-0 place-items-center rounded-lg transition-colors [&>svg]:h-4 [&>svg]:w-4 ${isCustomActive
-                          ? "bg-teal-50 text-teal-600"
-                          : "text-slate-400 group-hover:bg-teal-50/80 group-hover:text-teal-600"
+                        ? `transition-opacity shrink-0 [&>svg]:h-4 [&>svg]:w-4 ${isCustomActive
+                          ? "text-[#0f766e] opacity-100"
+                          : "text-teal-100/85 opacity-90 group-hover:text-white group-hover:opacity-100"
                         }`
-                        : `transition-opacity shrink-0 ${isCustomActive ? "opacity-100" : "opacity-80"}`
+                        : `transition-opacity shrink-0 [&>svg]:h-4 [&>svg]:w-4 ${isCustomActive ? "opacity-100" : "opacity-80"}`
                     }
                   >
                     {navIcons[item.icon]}
@@ -2284,7 +2279,7 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                 <Building2 className="h-5 w-5" />
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="text-base sm:text-lg font-extrabold text-slate-950">Create New School / Branch</h3>
+                <h3 className="text-base sm:text-lg font-extrabold text-slate-950">Create New Branch</h3>
                 <p className="text-xs text-slate-500 mt-0.5">Add a new independent campus to your organization network.</p>
               </div>
               <button type="button" className="grid h-8 w-8 place-items-center rounded-xl text-slate-400 hover:bg-white hover:text-slate-700 transition cursor-pointer" onClick={() => setCreateSchoolOpen(false)}>
@@ -2305,7 +2300,7 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
 
               <div className="grid gap-3.5 sm:grid-cols-2">
                 <label className="block text-xs font-semibold text-slate-700 sm:col-span-2">
-                  School / Branch Name *
+                  Branch Name *
                   <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100 transition">
                     <Building2 className="h-4 w-4 text-blue-500 shrink-0" />
                     <input
@@ -2513,7 +2508,7 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
             {/* TARGET SCHOOL SELECTOR */}
             <div className="mt-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-3">
               <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                Target School / Branch
+                Target Branch
               </label>
               <select
                 className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs outline-none focus:border-blue-500 transition cursor-pointer"

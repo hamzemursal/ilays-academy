@@ -1448,11 +1448,10 @@ export function SchoolConductPage() {
                                 key={opt.id}
                                 type="button"
                                 onClick={() => setDecisionFineShare(opt.id as any)}
-                                className={`rounded-lg px-3 py-1 text-xs font-bold border transition cursor-pointer ${
-                                  decisionFineShare === opt.id
-                                    ? "bg-[#0F766E] text-white border-[#0F766E]"
-                                    : "bg-white text-slate-700 border-slate-200 hover:bg-teal-50"
-                                }`}
+                                className={`rounded-lg px-3 py-1 text-xs font-bold border transition cursor-pointer ${decisionFineShare === opt.id
+                                  ? "bg-[#0F766E] text-white border-[#0F766E]"
+                                  : "bg-white text-slate-700 border-slate-200 hover:bg-teal-50"
+                                  }`}
                               >
                                 {opt.label}
                               </button>

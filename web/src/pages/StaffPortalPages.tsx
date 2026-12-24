@@ -1048,7 +1048,7 @@ export function StaffMyProfilePage({ user }: { user: SessionUser }) {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                 <tr>
-                  <th className="py-2.5 px-3.5 whitespace-nowrap">School / Branch</th>
+                  <th className="py-2.5 px-3.5 whitespace-nowrap">Branch</th>
                   <th className="py-2.5 px-3.5 whitespace-nowrap">Position &amp; Department</th>
                   <th className="py-2.5 px-3.5 whitespace-nowrap">Status</th>
                   <th className="py-2.5 px-3.5 whitespace-nowrap">Joined Date</th>

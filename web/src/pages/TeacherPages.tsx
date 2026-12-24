@@ -1473,53 +1473,60 @@ export function TeacherProfilePage() {
           })}
         </div>
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
           {classGroups.map((classGroup) => {
             const sections = [...classGroup.sections.values()];
-            const open = shownClass === classGroup.id;
             return (
-              <article key={classGroup.id} className="overflow-hidden rounded-2xl border border-slate-200">
-                <button type="button" className="flex w-full items-center justify-between bg-slate-50/90 px-4 py-3.5 text-left hover:bg-slate-100 transition" onClick={() => setOpenClass(open ? "" : classGroup.id)}>
-                  <span className="inline-flex items-center gap-2 font-semibold text-slate-900"><GraduationCap className="h-4 w-4 text-blue-600" /> {classGroup.level}</span>
-                  <span className="text-xs font-medium text-slate-500">{sections.length} section{sections.length === 1 ? "" : "s"}</span>
-                </button>
-                {open ? (
-                  <div className="space-y-3 p-4">
-                    {sections.map((section) => (
-                      <div key={section.id} className="rounded-xl border border-slate-200 p-3.5 bg-white">
-                        <div className="flex items-center justify-between">
-                          <p className="font-semibold text-slate-900">Section {section.name}</p>
-                          <p className="text-xs text-slate-500 font-medium">{section.subjects.length} subject{section.subjects.length === 1 ? "" : "s"}</p>
-                        </div>
-                        <div className="mt-3 space-y-2">
-                          {section.subjects.map((subject, index) => (
-                            <div key={subject.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-[#f8fafc] px-3.5 py-2.5 transition hover:border-slate-200">
-                              <span className="inline-flex items-center gap-2.5 text-sm font-semibold text-slate-800">
-                                <span className={`h-2.5 w-2.5 rounded-full ${subjectDot[index % subjectDot.length]}`} />
-                                {subject.subject}
-                              </span>
-                              {isEditMode ? (
-                                <button
-                                  type="button"
-                                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                                  disabled={removingId === subject.id}
-                                  onClick={() => setConfirmDeleteSubject({ id: subject.id, name: subject.subject })}
-                                  title={`Remove ${subject.subject}`}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                              ) : null}
-                            </div>
-                          ))}
-                        </div>
+              <article key={classGroup.id} className="rounded-2xl border border-slate-200/90 bg-slate-50/40 p-3.5 shadow-2xs">
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/70">
+                  <span className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-blue-50 text-blue-600">
+                      <GraduationCap className="h-4 w-4" />
+                    </span>
+                    {classGroup.level}
+                  </span>
+                  <span className="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                    {sections.length} section{sections.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <div className="mt-3 space-y-2.5">
+                  {sections.map((section) => (
+                    <div key={section.id} className="rounded-xl border border-slate-200/80 bg-white p-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-bold text-slate-800">Section {section.name}</p>
+                        <p className="text-[11px] font-medium text-slate-400">
+                          {section.subjects.length} subject{section.subjects.length === 1 ? "" : "s"}
+                        </p>
                       </div>
-                    ))}
-                  </div>
-                ) : null}
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {section.subjects.map((subject, index) => (
+                          <span
+                            key={subject.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-[#f8fafc] px-2.5 py-1 text-xs font-semibold text-slate-800"
+                          >
+                            <span className={`h-2 w-2 rounded-full ${subjectDot[index % subjectDot.length]}`} />
+                            <span>{subject.subject}</span>
+                            {isEditMode ? (
+                              <button
+                                type="button"
+                                className="ml-1 text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                                disabled={removingId === subject.id}
+                                onClick={() => setConfirmDeleteSubject({ id: subject.id, name: subject.subject })}
+                                title={`Remove ${subject.subject}`}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            ) : null}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </article>
             );
           })}
-          {!classGroups.length ? <p className="rounded-xl bg-slate-50 px-4 py-6 text-sm text-slate-500">No classes or subjects are assigned yet.</p> : null}
+          {!classGroups.length ? <p className="rounded-xl bg-slate-50 px-4 py-6 text-sm text-slate-500 md:col-span-2">No classes or subjects are assigned yet.</p> : null}
         </div>
 
         {isEditMode ? (

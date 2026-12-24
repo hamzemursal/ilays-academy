@@ -53,7 +53,8 @@ import {
   Building2,
   Camera,
   DollarSign,
-  UserX
+  UserX,
+  Unlink as UnlinkIcon
 } from "lucide-react";
 import { api, type SessionUser } from "../lib/api";
 import { BranchContactCard, type BranchContactInfo } from "../components/BranchContactCard";
@@ -221,10 +222,10 @@ export function SchoolParentsPage() {
   useEffect(() => {
     api<SessionUser>("/api/v1/auth/me")
       .then((u) => setIsSuperAdmin(u.role === "SUPER_ADMIN" || Boolean(u.actingFromSuperAdmin)))
-      .catch(() => {});
+      .catch(() => { });
     api<Array<{ id: string; name: string; code?: string }>>("/api/v1/schools")
       .then((b) => setBranches(b || []))
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   async function handleConfirmDelete() {
@@ -364,7 +365,10 @@ export function SchoolParentsPage() {
     return true;
   }), [rows, q, portal, lifecycleFilter, childrenFilter, branchFilter]);
 
-  const getProfileUrl = (id: string) => isSuperAdmin ? `/superadmin/parents/${id}` : `/school/parents/${id}`;
+  const getProfileUrl = (id: string) =>
+    window.location.pathname.startsWith("/superadmin")
+      ? `/superadmin/parents/${id}`
+      : `/school/parents/${id}`;
 
   async function invite(parent: ParentRow) {
     setError("");
@@ -704,13 +708,12 @@ export function SchoolParentsPage() {
                       </div>
                     </div>
                   </div>
-                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    row.portalStatus === "ACTIVE"
-                      ? "bg-emerald-50 text-emerald-700"
-                      : row.portalStatus === "INVITED"
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${row.portalStatus === "ACTIVE"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : row.portalStatus === "INVITED"
                       ? "bg-amber-50 text-amber-700"
                       : "bg-slate-100 text-slate-600"
-                  }`}>
+                    }`}>
                     {row.portalStatus}
                   </span>
                 </div>
@@ -758,9 +761,8 @@ export function SchoolParentsPage() {
                       <button
                         type="button"
                         onClick={() => setToggleParent(row)}
-                        className={`p-1.5 rounded-lg border transition ${
-                          row.portalStatus === "ACTIVE" ? "border-amber-200 text-amber-600 hover:bg-amber-50" : "border-emerald-200 text-emerald-600 hover:bg-emerald-50"
-                        }`}
+                        className={`p-1.5 rounded-lg border transition ${row.portalStatus === "ACTIVE" ? "border-amber-200 text-amber-600 hover:bg-amber-50" : "border-emerald-200 text-emerald-600 hover:bg-emerald-50"
+                          }`}
                         title={row.portalStatus === "ACTIVE" ? "Deactivate Login" : "Activate Login"}
                       >
                         <ShieldAlert className="h-3.5 w-3.5" />
@@ -788,195 +790,192 @@ export function SchoolParentsPage() {
         ) : null}
 
         <div className={mobileView === "cards" ? "hidden sm:block" : "block"}>
-        <DataTable
-          headers={["Parent / Guardian", "Branches", "Contact Information", "Linked Children", "Portal Status", "Account Lifecycle", "Actions"]}
-          empty={
-            loading
-              ? "Loading parents..."
-              : filtered.length === 0
-              ? "No parents match the selected filter criteria."
-              : undefined
-          }
-        >
-          {filtered.map((row) => (
-            <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50/70 transition">
-              <td className="px-4 py-3 whitespace-nowrap">
-                <div className="flex items-center gap-3">
-                  {row.photoUrl ? (
-                    <img src={row.photoUrl} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-slate-200 shrink-0" />
-                  ) : (
-                    <Avatar name={row.name} seed={row.publicId} role="PARENT" />
-                  )}
-                  <div>
-                    <Link
-                      to={getProfileUrl(row.id)}
-                      className="font-semibold text-slate-900 hover:text-blue-600 transition block text-sm"
-                    >
-                      {row.name}
-                    </Link>
-                    <div className="mt-0.5">
-                      <span className="font-mono text-xs text-slate-400">ID: {row.publicId}</span>
+          <DataTable
+            headers={["Parent / Guardian", "Branches", "Contact Information", "Linked Children", "Portal Status", "Account Lifecycle", "Actions"]}
+            empty={
+              loading
+                ? "Loading parents..."
+                : filtered.length === 0
+                  ? "No parents match the selected filter criteria."
+                  : undefined
+            }
+          >
+            {filtered.map((row) => (
+              <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50/70 transition">
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <div className="flex items-center gap-3">
+                    {row.photoUrl ? (
+                      <img src={row.photoUrl} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-slate-200 shrink-0" />
+                    ) : (
+                      <Avatar name={row.name} seed={row.publicId} role="PARENT" />
+                    )}
+                    <div>
+                      <Link
+                        to={getProfileUrl(row.id)}
+                        className="font-semibold text-slate-900 hover:text-blue-600 transition block text-sm"
+                      >
+                        {row.name}
+                      </Link>
+                      <div className="mt-0.5">
+                        <span className="font-mono text-xs text-slate-400">ID: {row.publicId}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </td>
+                </td>
 
-              <td className="px-4 py-3 whitespace-nowrap">
-                {row.schools && row.schools.length > 0 ? (
-                  <div className="flex flex-wrap gap-1 max-w-[180px]">
-                    {row.schools.map((s) => (
-                      <span key={s.id} className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                        <Building2 className="h-3 w-3 text-slate-400" />
-                        {s.name}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="text-xs text-slate-400">—</span>
-                )}
-              </td>
-
-              <td className="px-4 py-3 whitespace-nowrap">
-                <div className="space-y-1">
-                  {row.phone ? (
-                    <a
-                      href={`tel:${row.phone}`}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-blue-600"
-                    >
-                      <Phone className="h-3.5 w-3.5 text-slate-400" />
-                      {row.phone}
-                    </a>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  {row.schools && row.schools.length > 0 ? (
+                    <div className="flex flex-wrap gap-1 max-w-[180px]">
+                      {row.schools.map((s) => (
+                        <span key={s.id} className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                          <Building2 className="h-3 w-3 text-slate-400" />
+                          {s.name}
+                        </span>
+                      ))}
+                    </div>
                   ) : (
                     <span className="text-xs text-slate-400">—</span>
                   )}
-                  {row.email && (
-                    <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                      <Mail className="h-3.5 w-3.5 text-slate-400" />
-                      <a href={`mailto:${row.email}`} className="hover:text-blue-600 truncate max-w-[170px]">
-                        {row.email}
+                </td>
+
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <div className="space-y-1">
+                    {row.phone ? (
+                      <a
+                        href={`tel:${row.phone}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-blue-600"
+                      >
+                        <Phone className="h-3.5 w-3.5 text-slate-400" />
+                        {row.phone}
                       </a>
-                    </div>
-                  )}
-                </div>
-              </td>
+                    ) : (
+                      <span className="text-xs text-slate-400">—</span>
+                    )}
+                    {row.email && (
+                      <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                        <Mail className="h-3.5 w-3.5 text-slate-400" />
+                        <a href={`mailto:${row.email}`} className="hover:text-blue-600 truncate max-w-[170px]">
+                          {row.email}
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </td>
 
-              <td className="px-4 py-3 whitespace-nowrap">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 border border-blue-200/60">
-                  <GraduationCap className="h-3.5 w-3.5 text-blue-600" />
-                  {row.childrenCount} {row.childrenCount === 1 ? "Child" : "Children"}
-                </span>
-              </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 border border-blue-200/60">
+                    <GraduationCap className="h-3.5 w-3.5 text-blue-600" />
+                    {row.childrenCount} {row.childrenCount === 1 ? "Child" : "Children"}
+                  </span>
+                </td>
 
-              <td className="px-4 py-3 whitespace-nowrap">
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                    row.portalStatus === "ACTIVE"
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${row.portalStatus === "ACTIVE"
                       ? "bg-emerald-50 text-emerald-700 border border-emerald-200/60"
                       : row.portalStatus === "INVITED"
-                      ? "bg-amber-50 text-amber-700 border border-amber-200/60"
-                      : "bg-slate-100 text-slate-600 border border-slate-200/60"
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      row.portalStatus === "ACTIVE"
+                        ? "bg-amber-50 text-amber-700 border border-amber-200/60"
+                        : "bg-slate-100 text-slate-600 border border-slate-200/60"
+                      }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${row.portalStatus === "ACTIVE"
                         ? "bg-emerald-500 animate-pulse"
                         : row.portalStatus === "INVITED"
-                        ? "bg-amber-500"
-                        : "bg-slate-400"
-                    }`}
-                  />
-                  {row.portalStatus === "NONE" ? "No account" : row.portalStatus}
-                </span>
-              </td>
-
-              <td className="px-4 py-3 whitespace-nowrap">
-                {(row.status ?? "ACTIVE") === "ARCHIVED" ? (
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200/80 cursor-help"
-                    title={row.archiveReason ? `Archived: ${row.archiveReason}` : "Archived account with historical read-only access"}
-                  >
-                    <Archive className="h-3.5 w-3.5 text-slate-500" />
-                    Archived
+                          ? "bg-amber-500"
+                          : "bg-slate-400"
+                        }`}
+                    />
+                    {row.portalStatus === "NONE" ? "No account" : row.portalStatus}
                   </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                    <CheckCheck className="h-3.5 w-3.5 text-emerald-600" />
-                    Active
-                  </span>
-                )}
-              </td>
+                </td>
 
-              <td className="px-4 py-3 text-right whitespace-nowrap">
-                <div className="flex items-center justify-end gap-1.5">
-                  {row.portalStatus === "NONE" ? (
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition shadow-2xs"
-                      onClick={() => invite(row)}
-                      title="Send portal invitation"
+                <td className="px-4 py-3 whitespace-nowrap">
+                  {(row.status ?? "ACTIVE") === "ARCHIVED" ? (
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200/80 cursor-help"
+                      title={row.archiveReason ? `Archived: ${row.archiveReason}` : "Archived account with historical read-only access"}
                     >
-                      <Send className="h-3.5 w-3.5" />
-                      Invite
-                    </button>
+                      <Archive className="h-3.5 w-3.5 text-slate-500" />
+                      Archived
+                    </span>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => setToggleParent(row)}
-                      className={`p-1.5 rounded-xl border border-slate-200 transition shadow-2xs ${
-                        row.portalStatus === "ACTIVE"
+                    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                      <CheckCheck className="h-3.5 w-3.5 text-emerald-600" />
+                      Active
+                    </span>
+                  )}
+                </td>
+
+                <td className="px-4 py-3 text-right whitespace-nowrap">
+                  <div className="flex items-center justify-end gap-1.5">
+                    {row.portalStatus === "NONE" ? (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition shadow-2xs"
+                        onClick={() => invite(row)}
+                        title="Send portal invitation"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        Invite
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setToggleParent(row)}
+                        className={`p-1.5 rounded-xl border border-slate-200 transition shadow-2xs ${row.portalStatus === "ACTIVE"
                           ? "text-amber-600 hover:bg-amber-50"
                           : "text-emerald-600 hover:bg-emerald-50"
-                      }`}
-                      title={row.portalStatus === "ACTIVE" ? "Deactivate Parent Portal Login" : "Activate Parent Portal Login"}
-                    >
-                      <ShieldAlert className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+                          }`}
+                        title={row.portalStatus === "ACTIVE" ? "Deactivate Parent Portal Login" : "Activate Parent Portal Login"}
+                      >
+                        <ShieldAlert className="h-3.5 w-3.5" />
+                      </button>
+                    )}
 
-                  {(row.status ?? "ACTIVE") === "ARCHIVED" ? (
+                    {(row.status ?? "ACTIVE") === "ARCHIVED" ? (
+                      <button
+                        type="button"
+                        onClick={() => setReactivateTarget(row)}
+                        className="p-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition shadow-2xs"
+                        title="Reactivate Account (Restore to Active)"
+                      >
+                        <ArchiveRestore className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => { setArchiveTarget(row); setArchiveReason(""); }}
+                        className="p-1.5 rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition shadow-2xs"
+                        title="Archive Account (Retain Historical Access)"
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+
+                    <Link
+                      to={getProfileUrl(row.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50/50 transition shadow-2xs"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      View
+                    </Link>
                     <button
                       type="button"
-                      onClick={() => setReactivateTarget(row)}
-                      className="p-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition shadow-2xs"
-                      title="Reactivate Account (Restore to Active)"
+                      onClick={() => {
+                        setDeleteParent(row);
+                        setDeleteScope("SCHOOL_ONLY");
+                      }}
+                      className="p-1.5 rounded-xl border border-slate-200 bg-white text-rose-500 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition shadow-2xs"
+                      title="Delete Parent"
                     >
-                      <ArchiveRestore className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => { setArchiveTarget(row); setArchiveReason(""); }}
-                      className="p-1.5 rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition shadow-2xs"
-                      title="Archive Account (Retain Historical Access)"
-                    >
-                      <Archive className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-
-                  <Link
-                    to={getProfileUrl(row.id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50/50 transition shadow-2xs"
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                    View
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDeleteParent(row);
-                      setDeleteScope("SCHOOL_ONLY");
-                    }}
-                    className="p-1.5 rounded-xl border border-slate-200 bg-white text-rose-500 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition shadow-2xs"
-                    title="Delete Parent"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </DataTable>
         </div>
       </div>
 
@@ -1435,6 +1434,7 @@ export function SchoolParentProfilePage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [toggleOpen, setToggleOpen] = useState(false);
   const [unlinkTarget, setUnlinkTarget] = useState<{ id: string; name: string } | null>(null);
+  const [selectedFeeYear, setSelectedFeeYear] = useState<string>("ALL");
   const [deleteScope, setDeleteScope] = useState<"SCHOOL_ONLY" | "ALL_ORGANIZATION">("SCHOOL_ONLY");
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
   const [archiveReason, setArchiveReason] = useState("");
@@ -1451,13 +1451,40 @@ export function SchoolParentProfilePage() {
     return profile.children;
   }, [profile, childrenTab, activeKids, alumniKids]);
 
+  const feeYears = useMemo(() => {
+    if (!profile?.feeBreakdown) return [];
+    const set = new Set<string>();
+    for (const fee of profile.feeBreakdown) {
+      if (fee.year) set.add(fee.year);
+    }
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [profile?.feeBreakdown]);
+
+  const filteredFees = useMemo(() => {
+    if (!profile?.feeBreakdown) return [];
+    if (selectedFeeYear === "ALL") return profile.feeBreakdown;
+    return profile.feeBreakdown.filter((fee) => (fee.year || "—") === selectedFeeYear);
+  }, [profile?.feeBreakdown, selectedFeeYear]);
+
+  const filteredFeeTotals = useMemo(() => {
+    return filteredFees.reduce(
+      (acc, fee) => {
+        acc.invoiced += fee.amount || 0;
+        acc.paid += fee.paidAmount || 0;
+        acc.balance += fee.balance || 0;
+        return acc;
+      },
+      { invoiced: 0, paid: 0, balance: 0 }
+    );
+  }, [filteredFees]);
+
   useEffect(() => {
     api<SessionUser>("/api/v1/auth/me")
       .then((u) => setIsSuperAdmin(u.role === "SUPER_ADMIN" || Boolean(u.actingFromSuperAdmin)))
-      .catch(() => {});
+      .catch(() => { });
     api<Array<{ id: string; name: string; code?: string }>>("/api/v1/schools")
       .then((b) => setBranches(b || []))
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   async function handleArchiveProfile() {
@@ -1503,7 +1530,7 @@ export function SchoolParentProfilePage() {
         method: "DELETE",
         body: JSON.stringify({ scope: deleteScope }),
       });
-      navigate(isSuperAdmin ? "/superadmin/parents" : "/school/parents");
+      navigate(window.location.pathname.startsWith("/superadmin") ? "/superadmin/parents" : "/school/parents");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not delete parent.");
     }
@@ -1605,7 +1632,7 @@ export function SchoolParentProfilePage() {
         <div>
           <h3 className="font-bold">Error loading parent</h3>
           <p className="text-sm">{error}</p>
-          <Link to={isSuperAdmin ? "/superadmin/parents" : "/school/parents"} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-800 underline">
+          <Link to={window.location.pathname.startsWith("/superadmin") ? "/superadmin/parents" : "/school/parents"} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-800 underline">
             ← Return to Parents
           </Link>
         </div>
@@ -1629,7 +1656,7 @@ export function SchoolParentProfilePage() {
       {/* Top Breadcrumb & Action bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          to={isSuperAdmin ? "/superadmin/parents" : "/school/parents"}
+          to={window.location.pathname.startsWith("/superadmin") ? "/superadmin/parents" : "/school/parents"}
           className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:border-blue-300 hover:text-blue-600 transition"
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Parents Directory
@@ -1653,9 +1680,9 @@ export function SchoolParentProfilePage() {
               const path = hasPortal
                 ? api<{ setPasswordPath: string }>(`/api/v1/parents/${profile.id}/access`, { method: "POST" })
                 : api<{ setPasswordPath: string }>(`/api/v1/guardians/${profile.id}/invite`, {
-                    method: "POST",
-                    body: JSON.stringify({ email: profile.email || window.prompt("Parent email for portal invite:") || "" }),
-                  });
+                  method: "POST",
+                  body: JSON.stringify({ email: profile.email || window.prompt("Parent email for portal invite:") || "" }),
+                });
               path
                 .then((result) => {
                   setPasswordLink({ url: passwordLinkUrl(result.setPasswordPath), email: profile.email || undefined });
@@ -1728,13 +1755,12 @@ export function SchoolParentProfilePage() {
                 />
               </label>
               <span
-                className={`absolute bottom-0 right-0 h-4 w-4 rounded-full ring-2 ring-white ${
-                  profile.portalStatus === "ACTIVE"
-                    ? "bg-emerald-500"
-                    : profile.portalStatus === "INVITED"
+                className={`absolute bottom-0 right-0 h-4 w-4 rounded-full ring-2 ring-white ${profile.portalStatus === "ACTIVE"
+                  ? "bg-emerald-500"
+                  : profile.portalStatus === "INVITED"
                     ? "bg-amber-500"
                     : "bg-slate-300"
-                }`}
+                  }`}
                 title={`Portal: ${profile.portalStatus}`}
               />
             </div>
@@ -1764,22 +1790,20 @@ export function SchoolParentProfilePage() {
                 )}
 
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    profile.portalStatus === "ACTIVE"
-                      ? "bg-emerald-50 text-emerald-700"
-                      : profile.portalStatus === "INVITED"
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${profile.portalStatus === "ACTIVE"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : profile.portalStatus === "INVITED"
                       ? "bg-amber-50 text-amber-700"
                       : "bg-slate-100 text-slate-600"
-                  }`}
+                    }`}
                 >
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      profile.portalStatus === "ACTIVE"
-                        ? "bg-emerald-500"
-                        : profile.portalStatus === "INVITED"
+                    className={`h-1.5 w-1.5 rounded-full ${profile.portalStatus === "ACTIVE"
+                      ? "bg-emerald-500"
+                      : profile.portalStatus === "INVITED"
                         ? "bg-amber-500"
                         : "bg-slate-400"
-                    }`}
+                      }`}
                   />
                   {profile.portalStatus === "ACTIVE" ? "Portal Active" : profile.portalStatus === "INVITED" ? "Portal Invited" : "No Portal Access"}
                 </span>
@@ -1843,7 +1867,7 @@ export function SchoolParentProfilePage() {
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                   <span className="text-xs font-semibold text-slate-500 flex items-center gap-1">
                     <Building2 className="h-3.5 w-3.5 text-slate-400" />
-                    Campuses / Branches:
+                    Branche:
                   </span>
                   {profile.schools.map((school) => (
                     <span key={school.id} className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-200/60 px-2 py-0.5 text-xs font-medium text-slate-700">
@@ -1875,9 +1899,9 @@ export function SchoolParentProfilePage() {
                 const path = hasPortal
                   ? api<{ setPasswordPath: string }>(`/api/v1/parents/${profile.id}/access`, { method: "POST" })
                   : api<{ setPasswordPath: string }>(`/api/v1/guardians/${profile.id}/invite`, {
-                      method: "POST",
-                      body: JSON.stringify({ email: profile.email || window.prompt("Parent email for portal invite:") || "" }),
-                    });
+                    method: "POST",
+                    body: JSON.stringify({ email: profile.email || window.prompt("Parent email for portal invite:") || "" }),
+                  });
                 path
                   .then((result) => {
                     setPasswordLink({ url: passwordLinkUrl(result.setPasswordPath), email: profile.email || undefined });
@@ -1918,11 +1942,10 @@ export function SchoolParentProfilePage() {
               <button
                 type="button"
                 onClick={() => setToggleOpen(true)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm transition ${
-                  profile.portalStatus === "ACTIVE"
-                    ? "border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
-                    : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                }`}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm transition ${profile.portalStatus === "ACTIVE"
+                  ? "border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                  : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  }`}
                 title={profile.portalStatus === "ACTIVE" ? "Deactivate Parent Portal" : "Activate Parent Portal"}
               >
                 <ShieldAlert className="h-3.5 w-3.5" />
@@ -1983,84 +2006,69 @@ export function SchoolParentProfilePage() {
         </div>
       )}
 
-      {/* 4 Clean Metric Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* 4 Compact Responsive Metric Cards */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Linked Children */}
-        <div className="flex items-center justify-between rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-3.5">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-blue-50 text-blue-600">
-              <Users className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Linked Children</p>
-              <p className="text-2xl font-black text-slate-900">{profile.childrenCount}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                {activeKids.length} Enrolled · {alumniKids.length} Alumni
-              </p>
-            </div>
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
+            <Users className="h-4.5 w-4.5" />
           </div>
-          <ChevronRight className="h-5 w-5 text-slate-300" />
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-slate-500 truncate">Linked Children</p>
+            <p className="text-lg font-black text-slate-900 leading-tight">{profile.childrenCount}</p>
+            <p className="text-[10px] text-slate-400 truncate">
+              {activeKids.length} Enrolled · {alumniKids.length} Alumni
+            </p>
+          </div>
         </div>
 
         {/* Total Invoiced */}
-        <div className="flex items-center justify-between rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-3.5">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-purple-50 text-purple-600">
-              <Receipt className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Total Invoiced</p>
-              <p className="text-2xl font-black text-slate-900">${profile.finances.invoiced.toLocaleString()}</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">All academic terms</p>
-            </div>
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-purple-50 text-purple-600">
+            <Receipt className="h-4.5 w-4.5" />
           </div>
-          <ChevronRight className="h-5 w-5 text-slate-300" />
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-slate-500 truncate">Total Invoiced</p>
+            <p className="text-lg font-black text-slate-900 leading-tight">${profile.finances.invoiced.toLocaleString()}</p>
+            <p className="text-[10px] text-slate-400 truncate">All academic terms</p>
+          </div>
         </div>
 
         {/* Total Paid */}
-        <div className="flex items-center justify-between rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-3.5">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-600">
-              <BadgeCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Total Paid</p>
-              <p className="text-2xl font-black text-slate-900">${profile.finances.paid.toLocaleString()}</p>
-              <p className="text-[11px] text-emerald-600 mt-0.5 font-medium">Settled fees</p>
-            </div>
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600">
+            <BadgeCheck className="h-4.5 w-4.5" />
           </div>
-          <ChevronRight className="h-5 w-5 text-slate-300" />
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-slate-500 truncate">Total Paid</p>
+            <p className="text-lg font-black text-slate-900 leading-tight">${profile.finances.paid.toLocaleString()}</p>
+            <p className="text-[10px] text-emerald-600 font-semibold truncate">Settled fees</p>
+          </div>
         </div>
 
         {/* Outstanding Balance */}
-        <div className="flex items-center justify-between rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-3.5">
-            <div
-              className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${
-                profile.finances.balance > 0 ? "bg-rose-50 text-rose-500" : "bg-emerald-50 text-emerald-600"
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
+          <div
+            className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${profile.finances.balance > 0 ? "bg-rose-50 text-rose-500" : "bg-emerald-50 text-emerald-600"
               }`}
-            >
-              <Wallet className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500">Fee Balance</p>
-              <p
-                className={`text-2xl font-black ${
-                  profile.finances.balance > 0 ? "text-rose-600" : "text-slate-900"
-                }`}
-              >
-                ${profile.finances.balance.toLocaleString()}
-              </p>
-              <p
-                className={`text-[11px] mt-0.5 ${
-                  profile.finances.balance > 0 ? "text-rose-500 font-medium" : "text-slate-400"
-                }`}
-              >
-                {profile.finances.balance > 0 ? "Pending collection" : "Fully settled"}
-              </p>
-            </div>
+          >
+            <Wallet className="h-4.5 w-4.5" />
           </div>
-          <ChevronRight className="h-5 w-5 text-slate-300" />
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold text-slate-500 truncate">Fee Balance</p>
+            <p
+              className={`text-lg font-black leading-tight ${profile.finances.balance > 0 ? "text-rose-600" : "text-slate-900"
+                }`}
+            >
+              ${profile.finances.balance.toLocaleString()}
+            </p>
+            <p
+              className={`text-[10px] truncate ${profile.finances.balance > 0 ? "text-rose-500 font-semibold" : "text-slate-400"
+                }`}
+            >
+              {profile.finances.balance > 0 ? "Pending collection" : "Fully settled"}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -2108,9 +2116,7 @@ export function SchoolParentProfilePage() {
                   {profile.childrenCount} {profile.childrenCount === 1 ? "Student" : "Students"}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Click on any student to view their profile, academic progress, and attendance.
-              </p>
+
             </div>
           </div>
 
@@ -2148,11 +2154,10 @@ export function SchoolParentProfilePage() {
                 setIsEditMode(next);
                 if (!next) setShowLinkBox(false);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-2xs transition ${
-                isEditMode
-                  ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-2xs transition ${isEditMode
+                ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
             >
               {isEditMode ? (
                 <>
@@ -2242,11 +2247,10 @@ export function SchoolParentProfilePage() {
                       key={rel.value}
                       type="button"
                       onClick={() => setChildRelationship(rel.value)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs ${
-                        childRelationship === rel.value
-                          ? "bg-blue-600 text-white shadow-xs"
-                          : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs ${childRelationship === rel.value
+                        ? "bg-blue-600 text-white shadow-xs"
+                        : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
                     >
                       {childRelationship === rel.value && <Check className="h-3.5 w-3.5" />}
                       <span>{rel.label}</span>
@@ -2459,9 +2463,8 @@ export function SchoolParentProfilePage() {
                   </div>
                   <div>
                     <span
-                      className={`block text-xs font-bold ${
-                        child.balance > 0 ? "text-rose-600" : "text-emerald-600"
-                      }`}
+                      className={`block text-xs font-bold ${child.balance > 0 ? "text-rose-600" : "text-emerald-600"
+                        }`}
                     >
                       ${child.balance.toLocaleString()}
                     </span>
@@ -2506,11 +2509,13 @@ export function SchoolParentProfilePage() {
 
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition shadow-2xs"
+                        className="group inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 shadow-2xs transition-all hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
                         title="Unlink student from parent"
                         onClick={() => setUnlinkTarget({ id: child.id, name: child.name })}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <span className="grid h-5 w-5 place-items-center rounded-lg bg-slate-100 text-slate-500 transition-colors group-hover:bg-rose-100 group-hover:text-rose-600">
+                          <UnlinkIcon className="h-3 w-3" />
+                        </span>
                         <span>Unlink</span>
                       </button>
                     </>
@@ -2527,8 +2532,8 @@ export function SchoolParentProfilePage() {
                 {childrenTab === "ACTIVE"
                   ? "No currently enrolled students linked"
                   : childrenTab === "ALUMNI"
-                  ? "No graduated alumni linked"
-                  : "No children linked to this parent yet"}
+                    ? "No graduated alumni linked"
+                    : "No children linked to this parent yet"}
               </p>
               <p className="text-xs text-slate-400 mt-0.5">Click the button below to search and link a registered student.</p>
               <button
@@ -2549,7 +2554,7 @@ export function SchoolParentProfilePage() {
 
       {/* FEES & FINANCIALS BREAKDOWN SECTION (LACAGAHA) */}
       <div className="rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2.5">
             <div className="grid h-8 w-8 place-items-center rounded-xl bg-purple-50 text-purple-600">
               <DollarSign className="h-4 w-4" />
@@ -2559,63 +2564,120 @@ export function SchoolParentProfilePage() {
               <p className="text-xs text-slate-400">Itemized billing and payment status for linked children</p>
             </div>
           </div>
-          <div className="text-right">
-            <span className="text-xs font-semibold text-slate-400 mr-2">Total Balance:</span>
-            <span className={`text-base font-black ${profile.finances.balance > 0 ? "text-rose-600" : "text-emerald-600"}`}>
-              ${profile.finances.balance.toLocaleString()}
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedFeeYear !== "ALL" && (
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50/70 px-2.5 py-1 text-[11px] font-semibold text-purple-700">
+                <span>{selectedFeeYear}:</span>
+                <span className="font-bold">${filteredFeeTotals.paid.toLocaleString()}</span>
+                <span className="text-purple-400">/</span>
+                <span>${filteredFeeTotals.invoiced.toLocaleString()}</span>
+              </span>
+            )}
+            <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-1.5 text-right">
+              <span className="text-xs font-semibold text-slate-400 mr-2">
+                {selectedFeeYear === "ALL" ? "Total Balance:" : `${selectedFeeYear} Balance:`}
+              </span>
+              <span className={`text-sm font-black ${(selectedFeeYear === "ALL" ? profile.finances.balance : filteredFeeTotals.balance) > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                ${(selectedFeeYear === "ALL" ? profile.finances.balance : filteredFeeTotals.balance).toLocaleString()}
+              </span>
+            </div>
           </div>
         </div>
 
         {profile.feeBreakdown && profile.feeBreakdown.length > 0 ? (
-          <div className="overflow-x-auto rounded-2xl border border-slate-100">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50/80 text-slate-500 font-bold border-b border-slate-100">
-                <tr>
-                  <th className="px-3.5 py-2.5">Student</th>
-                  <th className="px-3.5 py-2.5">Fee Title</th>
-                  <th className="px-3.5 py-2.5">Type</th>
-                  <th className="px-3.5 py-2.5">Campus / Branch</th>
-                  <th className="px-3.5 py-2.5">Academic Year</th>
-                  <th className="px-3.5 py-2.5 text-right">Invoiced</th>
-                  <th className="px-3.5 py-2.5 text-right">Paid</th>
-                  <th className="px-3.5 py-2.5 text-right">Balance</th>
-                  <th className="px-3.5 py-2.5 text-center">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
-                {profile.feeBreakdown.map((fee) => (
-                  <tr key={fee.id} className="hover:bg-slate-50/60 transition">
-                    <td className="px-3.5 py-2.5 font-bold text-slate-900">{fee.studentName}</td>
-                    <td className="px-3.5 py-2.5">{fee.title}</td>
-                    <td className="px-3.5 py-2.5">
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-600">
-                        {fee.type}
-                      </span>
-                    </td>
-                    <td className="px-3.5 py-2.5 text-slate-500">{fee.school || "—"}</td>
-                    <td className="px-3.5 py-2.5 text-slate-500">{fee.year || "—"}</td>
-                    <td className="px-3.5 py-2.5 text-right font-bold text-slate-900">${fee.amount.toLocaleString()}</td>
-                    <td className="px-3.5 py-2.5 text-right font-bold text-emerald-600">${fee.paidAmount.toLocaleString()}</td>
-                    <td className={`px-3.5 py-2.5 text-right font-bold ${fee.balance > 0 ? "text-rose-600" : "text-slate-400"}`}>
-                      ${fee.balance.toLocaleString()}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-center">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        fee.status === "PAID"
+          <>
+            {feeYears.length > 0 && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    <CalendarDays className="h-3.5 w-3.5 text-purple-500" />
+                    Academic Year:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFeeYear("ALL")}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${selectedFeeYear === "ALL"
+                      ? "bg-purple-600 text-white shadow-xs"
+                      : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
+                      }`}
+                  >
+                    <span>All Years</span>
+                    <span className={`rounded-full px-1.5 py-0.2 text-[10px] ${selectedFeeYear === "ALL" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"}`}>
+                      {profile.feeBreakdown.length}
+                    </span>
+                  </button>
+                  {feeYears.map((yr) => {
+                    const count = profile.feeBreakdown?.filter((f) => f.year === yr).length ?? 0;
+                    const active = selectedFeeYear === yr;
+                    return (
+                      <button
+                        key={yr}
+                        type="button"
+                        onClick={() => setSelectedFeeYear(yr)}
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${active
+                          ? "bg-purple-600 text-white shadow-xs"
+                          : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
+                          }`}
+                      >
+                        <span>{yr}</span>
+                        <span className={`rounded-full px-1.5 py-0.2 text-[10px] ${active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"}`}>
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="overflow-x-auto rounded-2xl border border-slate-100">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50/80 text-slate-500 font-bold border-b border-slate-100">
+                  <tr>
+                    <th className="px-3.5 py-2.5">Student</th>
+                    <th className="px-3.5 py-2.5">Fee Title</th>
+                    <th className="px-3.5 py-2.5">Type</th>
+                    <th className="px-3.5 py-2.5">Campus / Branch</th>
+                    <th className="px-3.5 py-2.5">Academic Year</th>
+                    <th className="px-3.5 py-2.5 text-right">Invoiced</th>
+                    <th className="px-3.5 py-2.5 text-right">Paid</th>
+                    <th className="px-3.5 py-2.5 text-right">Balance</th>
+                    <th className="px-3.5 py-2.5 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+                  {filteredFees.map((fee) => (
+                    <tr key={fee.id} className="hover:bg-slate-50/60 transition">
+                      <td className="px-3.5 py-2.5 font-bold text-slate-900">{fee.studentName}</td>
+                      <td className="px-3.5 py-2.5">{fee.title}</td>
+                      <td className="px-3.5 py-2.5">
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-600">
+                          {fee.type}
+                        </span>
+                      </td>
+                      <td className="px-3.5 py-2.5 text-slate-500">{fee.school || "—"}</td>
+                      <td className="px-3.5 py-2.5 text-slate-500">{fee.year || "—"}</td>
+                      <td className="px-3.5 py-2.5 text-right font-bold text-slate-900">${fee.amount.toLocaleString()}</td>
+                      <td className="px-3.5 py-2.5 text-right font-bold text-emerald-600">${fee.paidAmount.toLocaleString()}</td>
+                      <td className={`px-3.5 py-2.5 text-right font-bold ${fee.balance > 0 ? "text-rose-600" : "text-slate-400"}`}>
+                        ${fee.balance.toLocaleString()}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-center">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${fee.status === "PAID"
                           ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                           : fee.status === "PARTIAL"
-                          ? "bg-amber-50 text-amber-700 border border-amber-200"
-                          : "bg-rose-50 text-rose-700 border border-rose-200"
-                      }`}>
-                        {fee.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                            ? "bg-amber-50 text-amber-700 border border-amber-200"
+                            : "bg-rose-50 text-rose-700 border border-rose-200"
+                          }`}>
+                          {fee.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : (
           <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400">
             <Receipt className="mx-auto h-6 w-6 text-slate-300" />
@@ -3078,10 +3140,10 @@ function OverallResultCard({
   const computedAnnual = isTerm2Only
     ? null
     : (overall.average ?? (
-        term1.average !== null && term2.average !== null && term1.status !== "unavailable"
-          ? Math.round(((term1.average + term2.average) / 2) * 100) / 100
-          : null
-      ));
+      term1.average !== null && term2.average !== null && term1.status !== "unavailable"
+        ? Math.round(((term1.average + term2.average) / 2) * 100) / 100
+        : null
+    ));
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3">
@@ -3171,8 +3233,8 @@ function LegacyParentFeesPage() {
     status === "PAID"
       ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20"
       : status === "PARTIALLY_PAID"
-      ? "bg-amber-50 text-amber-700 ring-1 ring-amber-600/20"
-      : "bg-rose-50 text-rose-700 ring-1 ring-rose-600/20";
+        ? "bg-amber-50 text-amber-700 ring-1 ring-amber-600/20"
+        : "bg-rose-50 text-rose-700 ring-1 ring-rose-600/20";
 
   return (
     <div className="space-y-5 pb-10">
@@ -3344,9 +3406,8 @@ function LegacyParentFeesPage() {
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      percent === 100 ? "bg-emerald-500" : "bg-blue-600"
-                    }`}
+                    className={`h-full rounded-full transition-all duration-500 ${percent === 100 ? "bg-emerald-500" : "bg-blue-600"
+                      }`}
                     style={{ width: `${percent}%` }}
                   />
                 </div>
@@ -3537,44 +3598,40 @@ export function ParentDashboard() {
             <button
               type="button"
               onClick={() => setStatusTab("ALL")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
-                statusTab === "ALL"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${statusTab === "ALL"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               All ({children.length})
             </button>
             <button
               type="button"
               onClick={() => setStatusTab("ACTIVE")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
-                statusTab === "ACTIVE"
-                  ? "bg-white text-emerald-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${statusTab === "ACTIVE"
+                ? "bg-white text-emerald-700 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               Active ({activeCount})
             </button>
             <button
               type="button"
               onClick={() => setStatusTab("ALUMNI")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
-                statusTab === "ALUMNI"
-                  ? "bg-white text-blue-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${statusTab === "ALUMNI"
+                ? "bg-white text-blue-700 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               Alumni ({alumniCount})
             </button>
             <button
               type="button"
               onClick={() => setStatusTab("TRANSFERRED")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
-                statusTab === "TRANSFERRED"
-                  ? "bg-white text-amber-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${statusTab === "TRANSFERRED"
+                ? "bg-white text-amber-700 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               Transferred ({transferredCount})
             </button>
@@ -3639,13 +3696,12 @@ export function ParentDashboard() {
                     />
                   ) : (
                     <div
-                      className={`grid h-14 w-14 sm:h-16 sm:w-16 place-items-center rounded-full font-black text-sm sm:text-base tracking-wider ring-3 shadow-inner ${
-                        isTransferred
-                          ? "bg-gradient-to-br from-amber-100 via-orange-50 to-amber-200 text-amber-800 ring-amber-100/90"
-                          : isActive
+                      className={`grid h-14 w-14 sm:h-16 sm:w-16 place-items-center rounded-full font-black text-sm sm:text-base tracking-wider ring-3 shadow-inner ${isTransferred
+                        ? "bg-gradient-to-br from-amber-100 via-orange-50 to-amber-200 text-amber-800 ring-amber-100/90"
+                        : isActive
                           ? "bg-gradient-to-br from-violet-100 via-purple-50 to-indigo-100 text-purple-700 ring-purple-100/90"
                           : "bg-gradient-to-br from-sky-100 via-blue-50 to-indigo-100 text-blue-700 ring-blue-100/90"
-                      }`}
+                        }`}
                     >
                       {initials}
                     </div>
@@ -4085,11 +4141,10 @@ export function ParentChildPage() {
                   </div>
 
                   <div className="flex items-center gap-4 shrink-0">
-                    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset ${
-                      enrollment.status === "ACTIVE"
-                        ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
-                        : "bg-blue-50 text-blue-700 ring-blue-600/20"
-                    }`}>
+                    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset ${enrollment.status === "ACTIVE"
+                      ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20"
+                      : "bg-blue-50 text-blue-700 ring-blue-600/20"
+                      }`}>
                       <span className="h-1.5 w-1.5 rounded-full bg-current" />
                       {enrollment.status}
                     </span>
@@ -4226,21 +4281,19 @@ export function ParentChildPage() {
             {conductReports.map((report) => (
               <div
                 key={report.id}
-                className={`rounded-xl border p-4 transition ${
-                  report.isPositive
-                    ? "border-emerald-200 bg-emerald-50/30"
-                    : "border-slate-200 bg-slate-50/40"
-                }`}
+                className={`rounded-xl border p-4 transition ${report.isPositive
+                  ? "border-emerald-200 bg-emerald-50/30"
+                  : "border-slate-200 bg-slate-50/40"
+                  }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200/60 pb-3">
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                          report.isPositive
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-blue-100 text-blue-800"
-                        }`}
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${report.isPositive
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-blue-100 text-blue-800"
+                          }`}
                       >
                         {report.isPositive ? <Award className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
                         {report.category.replace(/_/g, " ")}
@@ -4383,15 +4436,14 @@ export function ParentChildPage() {
                         ${fee.balance.toLocaleString()}
                       </td>
                       <td className="px-3.5 py-2.5 text-center">
-                        <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
-                          fee.status === "PAID"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : fee.status === "PARTIALLY_PAID" || fee.status === "PARTIAL"
-                              ? "bg-amber-50 text-amber-700 border-amber-200"
-                              : fee.status === "WAIVED"
-                                ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                                : "bg-rose-50 text-rose-700 border-rose-200"
-                        }`}>
+                        <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${fee.status === "PAID"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : fee.status === "PARTIALLY_PAID" || fee.status === "PARTIAL"
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : fee.status === "WAIVED"
+                              ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                              : "bg-rose-50 text-rose-700 border-rose-200"
+                          }`}>
                           {fee.status}
                         </span>
                       </td>

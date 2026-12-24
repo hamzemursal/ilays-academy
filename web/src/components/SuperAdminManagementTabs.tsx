@@ -239,9 +239,8 @@ export function SuperAdminStaffPositionsTab() {
                     <div className="flex items-center gap-2">
                       <span className="text-base font-bold text-slate-900">{cat.name}</span>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          cat.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
-                        }`}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${cat.isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
+                          }`}
                       >
                         {cat.isActive ? "Active" : "Disabled"}
                       </span>
@@ -285,11 +284,10 @@ export function SuperAdminStaffPositionsTab() {
                       {cat.positions.map((pos) => (
                         <div
                           key={pos.id}
-                          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                            pos.isActive
-                              ? "border-slate-200 bg-slate-50/70 text-slate-800"
-                              : "border-slate-200 bg-slate-100/50 text-slate-400 line-through"
-                          }`}
+                          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${pos.isActive
+                            ? "border-slate-200 bg-slate-50/70 text-slate-800"
+                            : "border-slate-200 bg-slate-100/50 text-slate-400 line-through"
+                            }`}
                         >
                           <span>{pos.name}</span>
                           <button
@@ -544,13 +542,12 @@ export function SuperAdminPositionRequestsTab() {
                 <div className="flex items-center gap-2.5">
                   <span className="font-bold text-slate-900 text-base">{req.title}</span>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      req.status === "PENDING"
-                        ? "bg-amber-50 text-amber-700 border border-amber-200"
-                        : req.status === "APPROVED"
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${req.status === "PENDING"
+                      ? "bg-amber-50 text-amber-700 border border-amber-200"
+                      : req.status === "APPROVED"
                         ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                         : "bg-rose-50 text-rose-700 border border-rose-200"
-                    }`}
+                      }`}
                   >
                     {req.status}
                   </span>
@@ -651,17 +648,16 @@ export function SuperAdminPositionRequestsTab() {
                 type="button"
                 disabled={submittingReview}
                 onClick={handleConfirmReview}
-                className={`rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm transition ${
-                  reviewModalTarget.action === "APPROVED"
-                    ? "bg-emerald-600 hover:bg-emerald-500"
-                    : "bg-rose-600 hover:bg-rose-500"
-                }`}
+                className={`rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm transition ${reviewModalTarget.action === "APPROVED"
+                  ? "bg-emerald-600 hover:bg-emerald-500"
+                  : "bg-rose-600 hover:bg-rose-500"
+                  }`}
               >
                 {submittingReview
                   ? "Processing..."
                   : reviewModalTarget.action === "APPROVED"
-                  ? "Confirm Approval"
-                  : "Confirm Rejection"}
+                    ? "Confirm Approval"
+                    : "Confirm Rejection"}
               </button>
             </div>
           </div>
@@ -718,10 +714,10 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
   useEffect(() => {
     api<Array<{ id: string; name: string }>>("/api/v1/superadmin/schools")
       .then((res) => setSchools(res || []))
-      .catch(() => {});
+      .catch(() => { });
     api<CategoryWithPositions[]>("/api/v1/staff-categories")
       .then((res) => setCategories(res || []))
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -826,8 +822,7 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
         body: JSON.stringify({ reason: toggleReason.trim() || undefined }),
       });
       setMessage(
-        `Global status for ${toggleTarget.name} updated to ${
-          toggleTarget.globalStatus === "ACTIVE" ? "INACTIVE" : "ACTIVE"
+        `Global status for ${toggleTarget.name} updated to ${toggleTarget.globalStatus === "ACTIVE" ? "INACTIVE" : "ACTIVE"
         }.`
       );
       setToggleTarget(null);
@@ -861,27 +856,24 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
           <button
             type="button"
             onClick={() => setRegistryType("teachers")}
-            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
-              registryType === "teachers" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
-            }`}
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${registryType === "teachers" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
+              }`}
           >
             Teachers
           </button>
           <button
             type="button"
             onClick={() => setRegistryType("staff")}
-            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
-              registryType === "staff" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
-            }`}
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${registryType === "staff" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
+              }`}
           >
             Staff Members
           </button>
           <button
             type="button"
             onClick={() => setRegistryType("guardians")}
-            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
-              registryType === "guardians" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
-            }`}
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${registryType === "guardians" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
+              }`}
           >
             Parents / Guardians
           </button>
@@ -998,8 +990,8 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                   registryType === "teachers"
                     ? `/school/teachers/${person.id}`
                     : registryType === "guardians"
-                    ? `/superadmin/parents/${person.id}`
-                    : `/school/staff/${person.id}`;
+                      ? `/superadmin/parents/${person.id}`
+                      : `/school/staff/${person.id}`;
                 return (
                   <tr key={person.id} className="hover:bg-slate-50/70 transition">
                     <td className="py-2.5 px-3.5">
@@ -1033,8 +1025,8 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                               (registryType === "teachers"
                                 ? "Teacher"
                                 : registryType === "staff"
-                                ? "Staff Member"
-                                : "Parent / Guardian")}
+                                  ? "Staff Member"
+                                  : "Parent / Guardian")}
                           </span>
                         </div>
                         {person.category && (
@@ -1060,16 +1052,14 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
 
                     <td className="py-2.5 px-3">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          person.globalStatus === "ACTIVE"
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            : "bg-rose-50 text-rose-700 border border-rose-200"
-                        }`}
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${person.globalStatus === "ACTIVE"
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : "bg-rose-50 text-rose-700 border border-rose-200"
+                          }`}
                       >
                         <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            person.globalStatus === "ACTIVE" ? "bg-emerald-500" : "bg-rose-500"
-                          }`}
+                          className={`h-1.5 w-1.5 rounded-full ${person.globalStatus === "ACTIVE" ? "bg-emerald-500" : "bg-rose-500"
+                            }`}
                         />
                         {person.globalStatus}
                       </span>
@@ -1081,11 +1071,10 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                           {(person.schools || []).map((sc) => (
                             <span
                               key={sc.schoolId}
-                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold border ${
-                                sc.relationshipStatus === "ACTIVE"
-                                  ? "bg-blue-50 text-blue-700 border-blue-200/80"
-                                  : "bg-slate-100 text-slate-500 border-slate-200"
-                              }`}
+                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold border ${sc.relationshipStatus === "ACTIVE"
+                                ? "bg-blue-50 text-blue-700 border-blue-200/80"
+                                : "bg-slate-100 text-slate-500 border-slate-200"
+                                }`}
                             >
                               <Building2 className="h-2.5 w-2.5" />
                               {sc.schoolName}
@@ -1114,11 +1103,10 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                             setToggleTarget(person);
                             setToggleReason("");
                           }}
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold shadow-2xs transition active:scale-95 cursor-pointer ${
-                            person.globalStatus === "ACTIVE"
-                              ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                              : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                          }`}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold shadow-2xs transition active:scale-95 cursor-pointer ${person.globalStatus === "ACTIVE"
+                            ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                            }`}
                           title={person.globalStatus === "ACTIVE" ? "Deactivate" : "Activate"}
                         >
                           <Power className="h-3 w-3" />
@@ -1130,15 +1118,15 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                 );
               })}
 
-            {!people.length && !loading && (
-              <tr>
-                <td colSpan={5} className="py-12 text-center text-slate-400">
-                  No records match your search query in the global {registryType} registry.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+              {!people.length && !loading && (
+                <tr>
+                  <td colSpan={5} className="py-12 text-center text-slate-400">
+                    No records match your search query in the global {registryType} registry.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -1155,11 +1143,10 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                   <div className="flex items-center gap-2">
                     <h4 className="text-base font-bold text-slate-900">{selectedPerson.name}</h4>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        selectedPerson.globalStatus === "ACTIVE"
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                          : "bg-rose-50 text-rose-700 border border-rose-200"
-                      }`}
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${selectedPerson.globalStatus === "ACTIVE"
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        : "bg-rose-50 text-rose-700 border border-rose-200"
+                        }`}
                     >
                       <span className={`h-1.5 w-1.5 rounded-full ${selectedPerson.globalStatus === "ACTIVE" ? "bg-emerald-500" : "bg-rose-500"}`} />
                       {selectedPerson.globalStatus}
@@ -1237,11 +1224,10 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                           </div>
                         </div>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            sc.relationshipStatus === "ACTIVE"
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                              : "bg-slate-100 text-slate-500 border border-slate-200"
-                          }`}
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${sc.relationshipStatus === "ACTIVE"
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            : "bg-slate-100 text-slate-500 border border-slate-200"
+                            }`}
                         >
                           {sc.relationshipStatus || "ACTIVE"}
                         </span>
@@ -1294,11 +1280,10 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                       setToggleTarget(p);
                       setToggleReason("");
                     }}
-                    className={`rounded-xl border px-3 py-2 text-xs font-semibold shadow-2xs transition cursor-pointer ${
-                      selectedPerson.globalStatus === "ACTIVE"
-                        ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                        : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                    }`}
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold shadow-2xs transition cursor-pointer ${selectedPerson.globalStatus === "ACTIVE"
+                      ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                      : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                      }`}
                   >
                     {selectedPerson.globalStatus === "ACTIVE" ? "Deactivate Globally" : "Reactivate Globally"}
                   </button>
@@ -1354,11 +1339,10 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                 type="button"
                 disabled={toggling}
                 onClick={handleConfirmGlobalToggle}
-                className={`rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm transition ${
-                  toggleTarget.globalStatus === "ACTIVE"
-                    ? "bg-rose-600 hover:bg-rose-500"
-                    : "bg-emerald-600 hover:bg-emerald-500"
-                }`}
+                className={`rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm transition ${toggleTarget.globalStatus === "ACTIVE"
+                  ? "bg-rose-600 hover:bg-rose-500"
+                  : "bg-emerald-600 hover:bg-emerald-500"
+                  }`}
               >
                 {toggling ? "Saving..." : toggleTarget.globalStatus === "ACTIVE" ? "Confirm Deactivation" : "Confirm Reactivation"}
               </button>
@@ -1381,7 +1365,7 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                 </div>
                 <div>
                   <h4 className="text-base font-bold text-slate-900">Register New Teacher</h4>
-                  <p className="text-xs text-slate-500">Register teacher identity and link to campus.</p>
+                  <p className="text-xs text-slate-500">Register teacher identity and link to BRANCH.</p>
                 </div>
               </div>
               <button

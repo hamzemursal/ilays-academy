@@ -45,12 +45,12 @@ export const MAX_STORE_SIZE = 10000;
 
 /**
  * Normalizes email input safely and computes a truncated SHA-256 hash.
- *
+ * 
  * Input validation:
  * - Requires string type, non-empty, max 254 characters (RFC 5321 path limit), and '@' present.
  * - Trims whitespace and lowercases.
  * - Malformed, oversized, or non-string inputs map to static key "invalid" to prevent unbounded memory growth.
- *
+ * 
  * Privacy & Security limitations:
  * - Produces a 16-character hex hash (64 bits of entropy).
  * - Avoids storing raw email strings in memory keys or logs.
@@ -271,7 +271,7 @@ export function createIpVolumeLimiter(options: IpVolumeRateLimitOptions = {}) {
 /**
  * Tier 2: Targeted Failed Authentication Limiter (IP + Account Hash)
  * Must be mounted post-body-parser so req.body.email is available.
- *
+ * 
  * Invariants:
  * 1. Counts ONLY completed HTTP 401 authentication failures.
  * 2. Resets failure count on HTTP 200 success.
