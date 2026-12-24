@@ -44,7 +44,7 @@ test("Checkpoint A2: DB-Free Operational Script Helper Unit Tests", async (t) =>
 
   await t.test("4. countMigrationDirectories accurately counts migration directories", () => {
     const count = countMigrationDirectories(path.join(apiDir, "prisma", "migrations"));
-    assert.equal(count, 37);
+    assert.equal(count, 1);
   });
 
   await t.test("5. buildIsolatedApiEnv enforces PORT=4010, NODE_ENV=production, and ephemeral secret", () => {

@@ -202,15 +202,23 @@ export type OfficialDocumentManifest = {
   updatedAt: string;
 };
 
+const INSTITUTION_NAME = "Ilays Educational Academy";
+
 const BRAND = {
-  navy: "#172B4D",
-  teal: "#0F766E",
-  gold: "#C6A45C",
-  lightGrey: "#F3F5F8",
+  navy: "#2B4C9B",
+  navyDark: "#1E3A8A",
+  crimson: "#C83232",
+  mint: "#B9DFB0",
+  mintLight: "#EDF7EA",
+  teal: "#2B4C9B",
+  gold: "#E2E8F0",
+  lightGrey: "#F8FAFC",
   white: "#FFFFFF",
+  ink: "#0F172A",
   slate700: "#334155",
-  slate500: "#64748B",
-  border: "#CBD5E1",
+  slate500: "#475569",
+  border: "#94A3B8",
+  gridBorder: "#334155",
 };
 
 function docStorageDir(schoolId: string, studentId: string, docId: string) {
@@ -447,14 +455,14 @@ export function buildDefaultEditableFields(
     return {
       recipientName: "Admissions / Scholarship Committee",
       salutation: "To Whom It May Concern,",
-      openingParagraph: `It is with great pleasure that I recommend ${ctx.student.fullName} (Student ID: ${ctx.student.permanentId}), a student of ${ctx.school.name}, who has been enrolled in ${classText} during ${yearText}.`,
-      bodyParagraph: `Throughout their time at ${ctx.school.name}, ${ctx.student.fullName} has demonstrated strong academic commitment ${avgPhrase}, exemplary classroom conduct, and respect for teachers and peers. They consistently participate constructively in school activities and show maturity and readiness for further academic challenges.`,
+      openingParagraph: `It is with great pleasure that I recommend ${ctx.student.fullName} (Student ID: ${ctx.student.permanentId}), a student of ${INSTITUTION_NAME}, who has been enrolled in ${classText} during ${yearText}.`,
+      bodyParagraph: `Throughout their time at ${INSTITUTION_NAME}, ${ctx.student.fullName} has demonstrated strong academic commitment ${avgPhrase}, exemplary classroom conduct, and respect for teachers and peers. They consistently participate constructively in school activities and show maturity and readiness for further academic challenges.`,
       closingParagraph: `We confidently endorse ${ctx.student.fullName} for admission, scholarship, or academic placement. Please feel free to contact the Office of the Principal should you require any additional verification.`,
       conductRemarks: "Exemplary conduct, punctual, and respectful.",
       destinationSchool: "",
       transferReason: "",
       signatoryName: "Office of the Principal",
-      signatoryTitle: "Principal / Headteacher",
+      signatoryTitle: `${INSTITUTION_NAME} Headteacher`,
     };
   }
 
@@ -462,14 +470,14 @@ export function buildDefaultEditableFields(
     return {
       recipientName: "To Whom It May Concern",
       salutation: "To Whom It May Concern,",
-      openingParagraph: `This is to certify that ${ctx.student.fullName} (Student ID: ${ctx.student.permanentId}) has been a bona fide student of ${ctx.school.name} in ${classText} (${yearText}).`,
-      bodyParagraph: `During their period of study at ${ctx.school.name}, ${ctx.student.fullName} has maintained good moral character, regular attendance, and respectful behavior toward faculty and fellow students.`,
+      openingParagraph: `This is to certify that ${ctx.student.fullName} (Student ID: ${ctx.student.permanentId}) has been a bona fide student of ${INSTITUTION_NAME} in ${classText} (${yearText}).`,
+      bodyParagraph: `During their period of study at ${INSTITUTION_NAME}, ${ctx.student.fullName} has maintained good moral character, regular attendance, and respectful behavior toward faculty and fellow students.`,
       closingParagraph: `We wish ${ctx.student.fullName} every success in their future endeavors.`,
       conductRemarks: "Good moral character and satisfactory school citizenship.",
       destinationSchool: "",
       transferReason: "",
       signatoryName: "Office of the Principal",
-      signatoryTitle: "Principal / Headteacher",
+      signatoryTitle: `${INSTITUTION_NAME} Headteacher`,
     };
   }
 
@@ -480,7 +488,7 @@ export function buildDefaultEditableFields(
     return {
       recipientName: "To Whom It May Concern",
       salutation: "To Whom It May Concern,",
-      openingParagraph: `This certifies the institutional and financial clearance status of ${ctx.student.fullName} (Student ID: ${ctx.student.permanentId}) at ${ctx.school.name} for ${classText} (${yearText}).`,
+      openingParagraph: `This certifies the institutional and financial clearance status of ${ctx.student.fullName} (Student ID: ${ctx.student.permanentId}) at ${INSTITUTION_NAME} for ${classText} (${yearText}).`,
       bodyParagraph: `${finNote} All school books, laboratory items, and institutional records have been reviewed by the school administration.`,
       closingParagraph: "Issued for official administrative and transfer clearance purposes.",
       conductRemarks: "Cleared by School Administration & Finance Office.",
@@ -494,14 +502,14 @@ export function buildDefaultEditableFields(
   return {
     recipientName: "To Whom It May Concern",
     salutation: "To Whom It May Concern,",
-    openingParagraph: `This official document verifies the academic and enrollment record of ${ctx.student.fullName} (Student ID: ${ctx.student.permanentId}) at ${ctx.school.name}.`,
+    openingParagraph: `This official document verifies the academic and enrollment record of ${ctx.student.fullName} (Student ID: ${ctx.student.permanentId}) at ${INSTITUTION_NAME}.`,
     bodyParagraph: `The student is recorded in ${classText} for the ${yearText} academic session ${avgPhrase}.`,
-    closingParagraph: "Issued upon official administrative request and verified against Ilays Educational Academy records.",
+    closingParagraph: `Issued upon official administrative request and verified against ${INSTITUTION_NAME} records.`,
     conductRemarks: "Good standing.",
     destinationSchool: "",
     transferReason: "",
     signatoryName: "Office of the Principal",
-    signatoryTitle: "Principal / Headteacher",
+    signatoryTitle: `${INSTITUTION_NAME} Headteacher`,
   };
 }
 
@@ -589,131 +597,137 @@ export async function renderOfficialDocumentPdf(
   const fields = manifest.editableFields;
 
   return new Promise<Buffer>((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 46, info: { Title: `${meta.title} - ${ctx.student.fullName}` } });
+    const margin = 38;
+    const doc = new PDFDocument({ size: "A4", margin, info: { Title: `${meta.title} - ${ctx.student.fullName}` } });
     const chunks: Buffer[] = [];
     doc.on("data", (c) => chunks.push(c));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
 
     const pageWidth = doc.page.width;
-    const contentWidth = pageWidth - 92;
+    const contentWidth = pageWidth - margin * 2;
 
     if (watermarkBuf) {
       try {
         doc.save();
-        doc.opacity(0.06);
-        doc.image(watermarkBuf, (pageWidth - 280) / 2, 260, { width: 280 });
+        doc.opacity(0.05);
+        doc.image(watermarkBuf, (pageWidth - 280) / 2, 270, { width: 280 });
         doc.restore();
       } catch {
         // ignore bad watermark
       }
     }
 
-    // Top accent bar
-    doc.rect(46, 32, contentWidth, 4).fill(BRAND.navy);
-    doc.rect(46, 36, contentWidth, 2).fill(BRAND.gold);
-
-    let y = 46;
+    let y = 24;
     if (logoBuf) {
       try {
-        const logoW = Math.min(contentWidth, 420);
-        const logoX = 46 + (contentWidth - logoW) / 2;
-        doc.image(logoBuf, logoX, y, { width: logoW });
-        y += Math.round(logoW / 3) + 10;
+        const logoW = contentWidth;
+        doc.image(logoBuf, margin, y, { width: logoW });
+        y += Math.round(logoW / 3) + 4;
       } catch {
-        doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(18).text(ctx.school.name.toUpperCase(), 46, y, {
+        doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(18).text(INSTITUTION_NAME.toUpperCase(), margin, y, {
           width: contentWidth,
           align: "center",
         });
         y += 28;
       }
     } else {
-      doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(18).text(ctx.school.name.toUpperCase(), 46, y, {
+      doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(18).text(INSTITUTION_NAME.toUpperCase(), margin, y, {
         width: contentWidth,
         align: "center",
       });
       y += 28;
     }
 
-    // Branch subtitle line
-    const branchInfo = [
-      ctx.school.name,
-      `Code: ${ctx.school.code}`,
-      ctx.school.address || null,
-      ctx.school.contactPhone || null,
-    ]
+    // Crisp Royal Blue + Crimson institutional rules beneath full-width banner
+    doc.rect(margin, y, contentWidth, 2.5).fill(BRAND.navy);
+    doc.rect(margin, y + 2.5, contentWidth, 1.5).fill(BRAND.crimson);
+    y += 7;
+
+    // Unified institutional subtitle line (no internal branch name or code)
+    const branchInfo = [INSTITUTION_NAME, ctx.school.address || null, ctx.school.contactPhone || null]
       .filter(Boolean)
       .join("  •  ");
-    doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(8.5).text(branchInfo, 46, y, {
+    doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(8).text(branchInfo, margin, y, {
       width: contentWidth,
       align: "center",
     });
-    y += 16;
+    y += 13;
 
-    // Document title banner
-    doc.roundedRect(46, y, contentWidth, 38, 4).fill(BRAND.navy);
-    doc.fillColor(BRAND.white).font("Helvetica-Bold").fontSize(12.5).text(meta.title, 58, y + 7, {
-      width: contentWidth - 24,
-      align: "center",
+    // Document Title Banner (Ilays Royal Blue)
+    doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(13.5).text(meta.title, margin, y, {
+      width: contentWidth,
+      align: "left",
     });
-    doc.fillColor(BRAND.gold).font("Helvetica").fontSize(8).text(meta.subtitle, 58, y + 23, {
-      width: contentWidth - 24,
-      align: "center",
+    y += 17;
+    doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(8).text(meta.subtitle, margin, y, {
+      width: contentWidth,
+      align: "left",
     });
-    y += 48;
+    y += 14;
 
-    // Metadata strip
-    const metaHeight = duplicateCopy ? 42 : 26;
-    doc.roundedRect(46, y, contentWidth, metaHeight, 4).fill(BRAND.lightGrey);
-    doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(8.5).text(`Ref No: ${manifest.documentNumber}`, 56, y + 8);
-    doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(8.5).text(
-      duplicateCopy ? `DUPLICATE COPY (${duplicateCopy.duplicateNumber})` : `Status: ${manifest.status} (v${manifest.version})`,
-      220,
-      y + 8,
+    // Reference / ID & Issue Date Row
+    doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(9).text(
+      `ID: ${ctx.student.permanentId}   |   Ref: ${manifest.documentNumber}`,
+      margin,
+      y,
     );
-    doc.text(`Original Issued: ${formatHumanDate(manifest.approvedAt || manifest.updatedAt)}`, 360, y + 8, {
-      width: contentWidth - 324,
-      align: "right",
-    });
-    if (duplicateCopy) {
-      doc.fillColor("#B91C1C").font("Helvetica-Bold").fontSize(8).text(
-        `DUPLICATE COPY ISSUED: ${formatHumanDate(duplicateCopy.duplicateIssuedAt)}  •  Operator: ${duplicateCopy.operatorName}  •  Reason: ${duplicateCopy.reason}`,
-        56,
-        y + 23,
-        { width: contentWidth - 20 },
-      );
-    }
-    y += metaHeight + 10;
-
-    // Student Identity Card
-    doc.roundedRect(46, y, contentWidth, 58, 4).strokeColor(BRAND.border).fillAndStroke(BRAND.white, BRAND.border);
-    doc.fillColor(BRAND.teal).font("Helvetica-Bold").fontSize(8.5).text("VERIFIED STUDENT IDENTITY", 56, y + 7);
-    doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(9.5).text(ctx.student.fullName, 56, y + 20);
-    doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(8.5).text(
-      `Permanent ID: ${ctx.student.permanentId}${ctx.student.secondaryPermanentId ? ` / ${ctx.student.secondaryPermanentId}` : ""}   |   Gender: ${ctx.student.gender || "N/A"}   |   DOB: ${formatHumanDate(ctx.student.dateOfBirth)}`,
-      56,
-      y + 34,
-    );
-    const curEnr = ctx.currentEnrollment;
     doc.text(
-      `Class: ${curEnr ? `${curEnr.classLabel}${curEnr.sectionName ? ` (${curEnr.sectionName})` : ""}` : "N/A"}   |   Academic Year: ${curEnr?.academicYearName || "N/A"}   |   Guardian: ${ctx.student.guardianName || "N/A"}`,
-      56,
-      y + 45,
+      duplicateCopy
+        ? `DUPLICATE COPY (${duplicateCopy.duplicateNumber})  •  ${formatHumanDate(manifest.approvedAt || manifest.updatedAt)}`
+        : `Date: ${formatHumanDate(manifest.approvedAt || manifest.updatedAt)}   (${manifest.status} v${manifest.version})`,
+      margin,
+      y,
+      { width: contentWidth, align: "right" },
     );
-    y += 70;
+    y += 15;
+
+    if (duplicateCopy) {
+      doc.roundedRect(margin, y, contentWidth, 18, 2).fill("#FEF2F2");
+      doc.fillColor(BRAND.crimson).font("Helvetica-Bold").fontSize(8).text(
+        `DUPLICATE COPY ISSUED: ${formatHumanDate(duplicateCopy.duplicateIssuedAt)}  •  Operator: ${duplicateCopy.operatorName}  •  Reason: ${duplicateCopy.reason}`,
+        margin + 6,
+        y + 5,
+        { width: contentWidth - 12 },
+      );
+      y += 24;
+    }
+
+    // Student Identity Grid (matching Ilays Transcript header table)
+    const curEnr = ctx.currentEnrollment;
+    const halfW = contentWidth / 2;
+    doc.lineWidth(0.7).strokeColor(BRAND.gridBorder);
+    doc.rect(margin, y, contentWidth, 44).fillAndStroke(BRAND.lightGrey, BRAND.gridBorder);
+    doc.moveTo(margin + halfW, y).lineTo(margin + halfW, y + 44).stroke();
+    doc.moveTo(margin, y + 22).lineTo(margin + contentWidth, y + 22).stroke();
+
+    doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(8.5).text(`Student name: `, margin + 6, y + 6, { continued: true });
+    doc.font("Helvetica").text(ctx.student.fullName);
+    doc.font("Helvetica-Bold").text(`Class / Year: `, margin + halfW + 6, y + 6, { continued: true });
+    doc.font("Helvetica").text(
+      `${curEnr ? `${curEnr.classLabel}${curEnr.sectionName ? ` (${curEnr.sectionName})` : ""}` : "N/A"} — ${curEnr?.academicYearName || "N/A"}`,
+    );
+
+    doc.font("Helvetica-Bold").text(`Student ID: `, margin + 6, y + 28, { continued: true });
+    doc.font("Helvetica").text(
+      `${ctx.student.permanentId}${ctx.student.secondaryPermanentId ? ` / ${ctx.student.secondaryPermanentId}` : ""}  |  Gender: ${ctx.student.gender || "N/A"}`,
+    );
+    doc.font("Helvetica-Bold").text(`School name: `, margin + halfW + 6, y + 28, { continued: true });
+    doc.font("Helvetica").text(INSTITUTION_NAME);
+    y += 54;
 
     // Document-specific body
     const isLetter = manifest.documentType === "RECOMMENDATION_LETTER" || manifest.documentType === "CHARACTER_CERTIFICATE";
     if (isLetter) {
       if (fields.recipientName) {
-        doc.fillColor(BRAND.slate500).font("Helvetica-Bold").fontSize(9).text(`To: ${fields.recipientName}`, 46, y);
-        y += 16;
+        doc.fillColor(BRAND.slate500).font("Helvetica-Bold").fontSize(9.5).text(`To: ${fields.recipientName}`, margin, y);
+        y += 15;
       }
-      doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(10).text(fields.salutation, 46, y);
+      doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(10.5).text(fields.salutation, margin, y);
       y += 18;
       for (const para of [fields.openingParagraph, fields.bodyParagraph, fields.closingParagraph]) {
         if (!para) continue;
-        doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(10).text(para, 46, y, {
+        doc.fillColor(BRAND.ink).font("Helvetica").fontSize(10).text(para, margin, y, {
           width: contentWidth,
           align: "justify",
           lineGap: 3,
@@ -721,39 +735,39 @@ export async function renderOfficialDocumentPdf(
         y = doc.y + 10;
       }
     } else {
-      doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(9.5).text(fields.openingParagraph, 46, y, {
+      doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(9).text(fields.openingParagraph, margin, y, {
         width: contentWidth,
         lineGap: 2.5,
       });
       y = doc.y + 8;
       if (fields.bodyParagraph) {
-        doc.text(fields.bodyParagraph, 46, y, { width: contentWidth, lineGap: 2.5 });
+        doc.text(fields.bodyParagraph, margin, y, { width: contentWidth, lineGap: 2.5 });
         y = doc.y + 10;
       }
     }
 
     // Transfer details if TC
     if (manifest.documentType === "TRANSFER_CERTIFICATE") {
-      doc.roundedRect(46, y, contentWidth, 40, 4).fill(BRAND.lightGrey);
-      doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(8.5).text("TRANSFER PARTICULARS", 56, y + 6);
-      doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(8.5).text(
+      doc.rect(margin, y, contentWidth, 38).fillAndStroke(BRAND.mintLight, BRAND.gridBorder);
+      doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(8.5).text("TRANSFER PARTICULARS", margin + 8, y + 6);
+      doc.fillColor(BRAND.ink).font("Helvetica").fontSize(8.5).text(
         `Destination School: ${fields.destinationSchool || "Not specified"}   |   Reason: ${fields.transferReason || "Parent / Guardian Request"}`,
-        56,
-        y + 21,
+        margin + 8,
+        y + 20,
       );
-      y += 50;
+      y += 48;
     }
 
     // Financial clearance box if Clearance Certificate
     if (manifest.documentType === "CLEARANCE_CERTIFICATE") {
-      doc.roundedRect(46, y, contentWidth, 42, 4).fill(BRAND.lightGrey);
-      doc.fillColor(BRAND.teal).font("Helvetica-Bold").fontSize(8.5).text("FINANCIAL CLEARANCE SUMMARY", 56, y + 6);
-      doc.fillColor(BRAND.navy).font("Helvetica").fontSize(8.5).text(
+      doc.rect(margin, y, contentWidth, 40).fillAndStroke(BRAND.mintLight, BRAND.gridBorder);
+      doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(8.5).text("FINANCIAL CLEARANCE SUMMARY", margin + 8, y + 6);
+      doc.fillColor(BRAND.ink).font("Helvetica").fontSize(8.5).text(
         `Total Invoiced: $${ctx.financialClearance.totalInvoiced.toLocaleString()}   |   Total Paid: $${ctx.financialClearance.totalPaid.toLocaleString()}   |   Outstanding Balance: $${ctx.financialClearance.outstandingBalance.toLocaleString()}   |   Status: ${ctx.financialClearance.isCleared ? "CLEARED" : "BALANCE OUTSTANDING"}`,
-        56,
+        margin + 8,
         y + 21,
       );
-      y += 52;
+      y += 50;
     }
 
     // Published Academic Years Table for Transcript / Full History / Current Year Report
@@ -763,104 +777,256 @@ export async function renderOfficialDocumentPdf(
       manifest.documentType === "CURRENT_YEAR_REPORT";
 
     if (showAcademic) {
-      const yearsToShow =
-        manifest.documentType === "CURRENT_YEAR_REPORT"
-          ? ctx.academicHistory.slice(0, 1)
-          : ctx.academicHistory;
-
-      doc.fillColor(BRAND.teal).font("Helvetica-Bold").fontSize(9.5).text("PUBLISHED ACADEMIC RECORDS", 46, y);
-      y += 14;
+      const yearsToShow = (
+        manifest.documentType === "CURRENT_YEAR_REPORT" ? ctx.academicHistory.slice(0, 1) : [...ctx.academicHistory].reverse()
+      );
 
       if (yearsToShow.length === 0) {
-        doc.fillColor(BRAND.slate500).font("Helvetica-Oblique").fontSize(9).text("No published academic years recorded.", 46, y);
+        doc.fillColor(BRAND.slate500).font("Helvetica-Oblique").fontSize(9).text("No published academic years recorded.", margin, y);
         y += 18;
-      } else {
-        for (const yr of yearsToShow) {
-          if (y > 680) {
-            doc.addPage();
-            y = 46;
+      } else if (yearsToShow.length === 1) {
+        const yr = yearsToShow[0];
+        const colWidths = [32, contentWidth - 272, 80, 80, 80];
+        const rowH = 16;
+
+        doc.rect(margin, y, contentWidth, 18).fill(BRAND.navy);
+        doc.fillColor(BRAND.white).font("Helvetica-Bold").fontSize(8.5).text(
+          `${yr.academicYearName}  —  ${yr.classLabel}${yr.sectionName ? ` (${yr.sectionName})` : ""}`,
+          margin + 6,
+          y + 5,
+        );
+        doc.text(
+          `Annual Avg: ${yr.annualAverage != null ? `${yr.annualAverage}%` : "Pending both terms"}`,
+          margin + 6,
+          y + 5,
+          { width: contentWidth - 12, align: "right" },
+        );
+        y += 18;
+
+        const headers = ["#", "MAADDO / SUBJECT", "TERM 1", "TERM 2", "AVERAGE"];
+        let cx = margin;
+        doc.lineWidth(0.6).strokeColor(BRAND.gridBorder);
+        for (let i = 0; i < headers.length; i++) {
+          doc.rect(cx, y, colWidths[i], rowH).fillAndStroke(BRAND.mint, BRAND.gridBorder);
+          doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(8).text(headers[i], cx + 4, y + 4.5, {
+            width: colWidths[i] - 8,
+            align: i <= 1 ? "left" : "center",
+          });
+          cx += colWidths[i];
+        }
+        y += rowH;
+
+        const allSubjects = Array.from(
+          new Set([...yr.term1.subjects.map((s) => s.subject), ...yr.term2.subjects.map((s) => s.subject)]),
+        ).sort();
+
+        allSubjects.slice(0, 18).forEach((subj, idx) => {
+          const t1s = yr.term1.subjects.find((s) => s.subject === subj);
+          const t2s = yr.term2.subjects.find((s) => s.subject === subj);
+          const t1Val = t1s ? (t1s.isAbsent ? "Absent" : `${t1s.marks ?? "—"}`) : "—";
+          const t2Val = t2s ? (t2s.isAbsent ? "Absent" : `${t2s.marks ?? "—"}`) : "—";
+          const avgNums = [t1s?.percentage, t2s?.percentage].filter((v): v is number => v != null);
+          const subjAvg = avgNums.length > 0 ? `${Math.round((avgNums.reduce((a, b) => a + b, 0) / avgNums.length) * 10) / 10}%` : "—";
+
+          const cells = [`${idx + 1}`, subj, t1Val, t2Val, subjAvg];
+          const rowFill = idx % 2 === 1 ? BRAND.lightGrey : BRAND.white;
+          cx = margin;
+          for (let i = 0; i < cells.length; i++) {
+            doc.rect(cx, y, colWidths[i], rowH).fillAndStroke(rowFill, BRAND.gridBorder);
+            doc.fillColor(BRAND.ink).font(i === 1 ? "Helvetica-Bold" : "Helvetica").fontSize(8).text(cells[i], cx + 4, y + 4.5, {
+              width: colWidths[i] - 8,
+              align: i <= 1 ? "left" : "center",
+            });
+            cx += colWidths[i];
           }
-          doc.roundedRect(46, y, contentWidth, 20, 3).fill(BRAND.navy);
-          doc.fillColor(BRAND.white).font("Helvetica-Bold").fontSize(8.5).text(
-            `${yr.academicYearName}  —  ${yr.classLabel}${yr.sectionName ? ` (${yr.sectionName})` : ""}`,
-            54,
-            y + 6,
-          );
-          doc.fillColor(BRAND.gold).text(
-            `Annual Avg: ${yr.annualAverage != null ? `${yr.annualAverage}%` : "Pending both terms"}`,
-            340,
-            y + 6,
-            { width: contentWidth - 348, align: "right" },
-          );
-          y += 24;
+          y += rowH;
+        });
 
-          doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(8).text(
-            `Term 1: ${yr.term1.published && yr.term1.average != null ? `${yr.term1.average}% (${yr.term1.obtained}/${yr.term1.possible})` : "Not Published"}   |   Term 2: ${yr.term2.published && yr.term2.average != null ? `${yr.term2.average}% (${yr.term2.obtained}/${yr.term2.possible})` : "Not Published"}`,
-            54,
-            y,
-          );
-          y += 14;
+        const totalObtained = yr.term1.obtained + yr.term2.obtained;
+        const totalPossible = yr.term1.possible + yr.term2.possible;
+        const totalCells = [
+          "",
+          "WADAR / TOTAL",
+          yr.term1.published ? `${yr.term1.obtained}/${yr.term1.possible}` : "—",
+          yr.term2.published ? `${yr.term2.obtained}/${yr.term2.possible}` : "—",
+          totalPossible > 0 ? `${totalObtained}/${totalPossible}` : "—",
+        ];
+        cx = margin;
+        for (let i = 0; i < totalCells.length; i++) {
+          doc.rect(cx, y, colWidths[i], rowH).fillAndStroke(BRAND.crimson, BRAND.gridBorder);
+          doc.fillColor(BRAND.white).font("Helvetica-Bold").fontSize(8).text(totalCells[i], cx + 4, y + 4.5, {
+            width: colWidths[i] - 8,
+            align: i <= 1 ? "left" : "center",
+          });
+          cx += colWidths[i];
+        }
+        y += rowH;
 
-          // Subject breakdown if available
-          const allSubjects = Array.from(
-            new Set([...yr.term1.subjects.map((s) => s.subject), ...yr.term2.subjects.map((s) => s.subject)]),
-          );
-          for (const subj of allSubjects.slice(0, 12)) {
-            if (y > 720) {
-              doc.addPage();
-              y = 46;
-            }
+        const avgCells = [
+          "",
+          "AVERAGE / CELCELIS",
+          yr.term1.published && yr.term1.average != null ? `${yr.term1.average}%` : "—",
+          yr.term2.published && yr.term2.average != null ? `${yr.term2.average}%` : "—",
+          yr.annualAverage != null ? `${yr.annualAverage}%` : "—",
+        ];
+        cx = margin;
+        for (let i = 0; i < avgCells.length; i++) {
+          doc.rect(cx, y, colWidths[i], rowH).fillAndStroke(BRAND.mint, BRAND.gridBorder);
+          doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(8).text(avgCells[i], cx + 4, y + 4.5, {
+            width: colWidths[i] - 8,
+            align: i <= 1 ? "left" : "center",
+          });
+          cx += colWidths[i];
+        }
+        y += rowH + 10;
+      } else {
+        // Unified Multi-Year Summative Matrix (Form 1 -> Form 4 on 1 single page, matching Ilays Transcript)
+        const numYears = yearsToShow.length;
+        const codeW = 36;
+        const yearColW = Math.min(82, Math.floor((contentWidth - codeW - 150) / numYears));
+        const subjW = contentWidth - codeW - yearColW * numYears;
+        const colWidths = [codeW, subjW, ...yearsToShow.map(() => yearColW)];
+        const rowH = 16;
+
+        // Transcript range bar (Royal Blue)
+        doc.rect(margin, y, contentWidth, 18).fill(BRAND.navy);
+        doc.fillColor(BRAND.white).font("Helvetica-Bold").fontSize(8.5).text(
+          `TRANSCRIPT FROM ${yearsToShow[0].classLabel.toUpperCase()} TO ${yearsToShow[numYears - 1].classLabel.toUpperCase()}`,
+          margin + 6,
+          y + 5,
+        );
+        y += 18;
+
+        // Header row (Mint Green #B9DFB0)
+        const headers = [
+          "#",
+          "MAADDO / SUBJECT",
+          ...yearsToShow.map((yr) => `${yr.classLabel}`),
+        ];
+        let cx = margin;
+        doc.lineWidth(0.6).strokeColor(BRAND.gridBorder);
+        for (let i = 0; i < headers.length; i++) {
+          doc.rect(cx, y, colWidths[i], rowH).fillAndStroke(BRAND.mint, BRAND.gridBorder);
+          doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(8).text(headers[i], cx + 4, y + 4.5, {
+            width: colWidths[i] - 8,
+            align: i <= 1 ? "left" : "center",
+          });
+          cx += colWidths[i];
+        }
+        y += rowH;
+
+        const allSubjects = Array.from(
+          new Set(
+            yearsToShow.flatMap((yr) => [
+              ...yr.term1.subjects.map((s) => s.subject),
+              ...yr.term2.subjects.map((s) => s.subject),
+            ]),
+          ),
+        ).sort();
+
+        allSubjects.slice(0, 18).forEach((subj, idx) => {
+          if (y > 700) {
+            doc.addPage();
+            y = margin;
+          }
+          const yearCells = yearsToShow.map((yr) => {
             const t1s = yr.term1.subjects.find((s) => s.subject === subj);
             const t2s = yr.term2.subjects.find((s) => s.subject === subj);
-            doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(8).text(
-              `• ${subj}:  Term 1 = ${t1s ? (t1s.isAbsent ? "Absent" : `${t1s.marks ?? "—"}/${t1s.maxMarks}`) : "—"}   |   Term 2 = ${t2s ? (t2s.isAbsent ? "Absent" : `${t2s.marks ?? "—"}/${t2s.maxMarks}`) : "—"}`,
-              62,
-              y,
-            );
-            y += 12;
+            const nums = [t1s?.percentage, t2s?.percentage].filter((v): v is number => v != null);
+            return nums.length > 0 ? `${Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10}%` : "";
+          });
+          const cells = [`${idx + 1}`, subj, ...yearCells];
+          const rowFill = idx % 2 === 1 ? BRAND.lightGrey : BRAND.white;
+          cx = margin;
+          for (let i = 0; i < cells.length; i++) {
+            doc.rect(cx, y, colWidths[i], rowH).fillAndStroke(rowFill, BRAND.gridBorder);
+            doc.fillColor(BRAND.ink).font(i === 1 ? "Helvetica-Bold" : "Helvetica").fontSize(8).text(cells[i], cx + 4, y + 4.5, {
+              width: colWidths[i] - 8,
+              align: i <= 1 ? "left" : "center",
+            });
+            cx += colWidths[i];
           }
-          y += 6;
+          y += rowH;
+        });
+
+        // WADAR / TOTAL row (Crimson Red #C83232 with white bold text)
+        const totalCells = [
+          "",
+          "WADAR / TOTAL",
+          ...yearsToShow.map((yr) => {
+            const obt = yr.term1.obtained + yr.term2.obtained;
+            const pos = yr.term1.possible + yr.term2.possible;
+            return pos > 0 ? `${obt}/${pos}` : "—";
+          }),
+        ];
+        cx = margin;
+        for (let i = 0; i < totalCells.length; i++) {
+          doc.rect(cx, y, colWidths[i], rowH).fillAndStroke(BRAND.crimson, BRAND.gridBorder);
+          doc.fillColor(BRAND.white).font("Helvetica-Bold").fontSize(8).text(totalCells[i], cx + 4, y + 4.5, {
+            width: colWidths[i] - 8,
+            align: i <= 1 ? "left" : "center",
+          });
+          cx += colWidths[i];
         }
+        y += rowH;
+
+        // AVERAGE / CELCELIS row (Mint Green #B9DFB0)
+        const avgCells = [
+          "",
+          "AVERAGE / CELCELIS",
+          ...yearsToShow.map((yr) => (yr.annualAverage != null ? `${yr.annualAverage}%` : yr.term1.average != null ? `${yr.term1.average}%` : "—")),
+        ];
+        cx = margin;
+        for (let i = 0; i < avgCells.length; i++) {
+          doc.rect(cx, y, colWidths[i], rowH).fillAndStroke(BRAND.mint, BRAND.gridBorder);
+          doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(8).text(avgCells[i], cx + 4, y + 4.5, {
+            width: colWidths[i] - 8,
+            align: i <= 1 ? "left" : "center",
+          });
+          cx += colWidths[i];
+        }
+        y += rowH + 10;
       }
     }
 
     // Signature & Stamp Footer Block
     if (y > 670) {
       doc.addPage();
-      y = 46;
+      y = margin;
     }
-    const sigY = Math.max(y + 18, 665);
-    doc.strokeColor(BRAND.border).moveTo(46, sigY).lineTo(240, sigY).stroke();
+    const sigY = Math.max(y + 18, 675);
+    doc.strokeColor(BRAND.gridBorder).lineWidth(0.7).moveTo(margin, sigY).lineTo(margin + 190, sigY).stroke();
     if (sigBuf) {
       try {
-        doc.image(sigBuf, 70, sigY - 46, { width: 120 });
+        doc.image(sigBuf, margin + 20, sigY - 46, { width: 120 });
       } catch {
         // fallback blank
       }
     }
-    doc.fillColor(BRAND.navy).font("Helvetica-Bold").fontSize(9).text(fields.signatoryName || "Principal", 46, sigY + 6);
-    doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(8).text(fields.signatoryTitle || "Principal / Headteacher", 46, sigY + 18);
+    doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(9.5).text(fields.signatoryName || "School Headteacher", margin, sigY + 6);
+    doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(8).text(fields.signatoryTitle || "School Headteacher / Principal", margin, sigY + 18);
 
     // Official Stamp Area
-    doc.roundedRect(contentWidth - 74, sigY - 48, 120, 62, 6).strokeColor(BRAND.border).dash(3, { space: 2 }).stroke();
+    doc.roundedRect(contentWidth - 82, sigY - 48, 120, 62, 6).strokeColor(BRAND.border).dash(3, { space: 2 }).stroke();
     doc.undash();
     if (stampBuf) {
       try {
-        doc.image(stampBuf, contentWidth - 54, sigY - 44, { width: 80 });
+        doc.image(stampBuf, contentWidth - 62, sigY - 44, { width: 80 });
       } catch {
         // fallback blank
       }
     } else {
-      doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(7.5).text("OFFICIAL SCHOOL STAMP", contentWidth - 68, sigY - 20, {
+      doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(7.5).text("OFFICIAL SCHOOL STAMP", contentWidth - 76, sigY - 20, {
         width: 108,
         align: "center",
       });
     }
 
+    doc.strokeColor(BRAND.border).lineWidth(0.5).moveTo(margin, 782).lineTo(margin + contentWidth, 782).stroke();
     doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(7.5).text(
-      `${ctx.school.name} • Verified Institutional Document • ${manifest.documentNumber}`,
-      46,
-      785,
+      `${INSTITUTION_NAME}${ctx.school.address ? `, ${ctx.school.address}` : ""}  •  ${manifest.documentNumber}`,
+      margin,
+      788,
       { width: contentWidth, align: "center" },
     );
 
@@ -895,12 +1061,12 @@ export async function renderOfficialDocumentDocx(
             new TableCell({
               width: { size: 100, type: WidthType.PERCENTAGE },
               borders: {
-                top: { style: BorderStyle.SINGLE, size: 24, color: "172B4D" },
-                bottom: { style: BorderStyle.SINGLE, size: 12, color: "C6A45C" },
+                top: { style: BorderStyle.NONE },
+                bottom: { style: BorderStyle.DOUBLE, size: 12, color: "2B4C9B" },
                 left: { style: BorderStyle.NONE },
                 right: { style: BorderStyle.NONE },
               },
-              margins: { top: 120, bottom: 120, left: 80, right: 80 },
+              margins: { top: 40, bottom: 100, left: 0, right: 0 },
               children: [
                 ...(logoBuf
                   ? [
@@ -911,7 +1077,7 @@ export async function renderOfficialDocumentDocx(
                           new ImageRun({
                             data: logoBuf,
                             type: "png",
-                            transformation: { width: 480, height: 160 },
+                            transformation: { width: 580, height: 193 },
                           }),
                         ],
                       }),
@@ -920,7 +1086,7 @@ export async function renderOfficialDocumentDocx(
                       new Paragraph({
                         alignment: AlignmentType.CENTER,
                         children: [
-                          new TextRun({ text: ctx.school.name.toUpperCase(), bold: true, size: 32, color: "172B4D" }),
+                          new TextRun({ text: ctx.school.name.toUpperCase(), bold: true, size: 32, color: "2B4C9B" }),
                         ],
                       }),
                     ]),
@@ -928,7 +1094,7 @@ export async function renderOfficialDocumentDocx(
                   alignment: AlignmentType.CENTER,
                   children: [
                     new TextRun({
-                      text: `${ctx.school.name}  •  Code: ${ctx.school.code}${ctx.school.address ? `  •  ${ctx.school.address}` : ""}`,
+                      text: `${INSTITUTION_NAME}${ctx.school.address ? `  •  ${ctx.school.address}` : ""}`,
                       size: 18,
                       color: "64748B",
                     }),
@@ -948,9 +1114,9 @@ export async function renderOfficialDocumentDocx(
           children: [
             new TableCell({
               width: { size: 100, type: WidthType.PERCENTAGE },
-              shading: { type: ShadingType.CLEAR, fill: "172B4D" },
+              shading: { type: ShadingType.CLEAR, fill: "2B4C9B" },
               borders: noBorders,
-              margins: { top: 120, bottom: 120, left: 160, right: 160 },
+              margins: { top: 110, bottom: 110, left: 160, right: 160 },
               children: [
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
@@ -958,7 +1124,7 @@ export async function renderOfficialDocumentDocx(
                 }),
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
-                  children: [new TextRun({ text: meta.subtitle, size: 17, color: "C6A45C" })],
+                  children: [new TextRun({ text: meta.subtitle, size: 17, color: "E2E8F0" })],
                 }),
               ],
             }),
@@ -1049,6 +1215,8 @@ export async function renderOfficialDocumentDocx(
     manifest.documentType === "CURRENT_YEAR_REPORT"
   ) {
     const yearsToShow = manifest.documentType === "CURRENT_YEAR_REPORT" ? ctx.academicHistory.slice(0, 1) : ctx.academicHistory;
+    const gridBorder = { style: BorderStyle.SINGLE, size: 4, color: "334155" };
+    const cellBorders = { top: gridBorder, bottom: gridBorder, left: gridBorder, right: gridBorder };
     for (const yr of yearsToShow) {
       children.push(
         new Paragraph({
@@ -1058,23 +1226,69 @@ export async function renderOfficialDocumentDocx(
               text: `${yr.academicYearName} — ${yr.classLabel}${yr.sectionName ? ` (${yr.sectionName})` : ""}  |  Annual Avg: ${yr.annualAverage != null ? `${yr.annualAverage}%` : "Pending both terms"}`,
               bold: true,
               size: 20,
-              color: "0F766E",
+              color: "2B4C9B",
             }),
           ],
         }),
       );
-      children.push(
-        new Paragraph({
-          spacing: { after: 80 },
-          children: [
-            new TextRun({
-              text: `Term 1: ${yr.term1.published && yr.term1.average != null ? `${yr.term1.average}%` : "Not Published"}   |   Term 2: ${yr.term2.published && yr.term2.average != null ? `${yr.term2.average}%` : "Not Published"}`,
-              size: 19,
-              color: "334155",
-            }),
-          ],
-        }),
+      const allSubjects = Array.from(
+        new Set([...yr.term1.subjects.map((s) => s.subject), ...yr.term2.subjects.map((s) => s.subject)]),
       );
+      const makeRow = (cells: string[], fill: string | null, textColor: string, bold: boolean) =>
+        new TableRow({
+          children: cells.map((text, idx) =>
+            new TableCell({
+              width: { size: idx === 0 ? 8 : idx === 1 ? 44 : 16, type: WidthType.PERCENTAGE },
+              borders: cellBorders,
+              shading: fill ? { type: ShadingType.CLEAR, fill } : undefined,
+              margins: { top: 60, bottom: 60, left: 80, right: 80 },
+              children: [
+                new Paragraph({
+                  alignment: idx <= 1 ? AlignmentType.LEFT : AlignmentType.CENTER,
+                  children: [new TextRun({ text, bold, size: 18, color: textColor })],
+                }),
+              ],
+            }),
+          ),
+        });
+
+      const tableRows: TableRow[] = [
+        makeRow(["#", "MAADDO / SUBJECT", "TERM 1", "TERM 2", "AVERAGE"], "B9DFB0", "0F172A", true),
+        ...allSubjects.slice(0, 14).map((subj, idx) => {
+          const t1s = yr.term1.subjects.find((s) => s.subject === subj);
+          const t2s = yr.term2.subjects.find((s) => s.subject === subj);
+          const t1Val = t1s ? (t1s.isAbsent ? "Absent" : `${t1s.marks ?? "—"}`) : "—";
+          const t2Val = t2s ? (t2s.isAbsent ? "Absent" : `${t2s.marks ?? "—"}`) : "—";
+          const avgNums = [t1s?.percentage, t2s?.percentage].filter((v): v is number => v != null);
+          const subjAvg = avgNums.length > 0 ? `${Math.round((avgNums.reduce((a, b) => a + b, 0) / avgNums.length) * 10) / 10}%` : "—";
+          return makeRow([`${idx + 1}`, subj, t1Val, t2Val, subjAvg], idx % 2 === 1 ? "F8FAFC" : null, "0F172A", idx === 1);
+        }),
+        makeRow(
+          [
+            "",
+            "WADAR / TOTAL",
+            yr.term1.published ? `${yr.term1.obtained}/${yr.term1.possible}` : "—",
+            yr.term2.published ? `${yr.term2.obtained}/${yr.term2.possible}` : "—",
+            yr.term1.possible + yr.term2.possible > 0 ? `${yr.term1.obtained + yr.term2.obtained}/${yr.term1.possible + yr.term2.possible}` : "—",
+          ],
+          "C83232",
+          "FFFFFF",
+          true,
+        ),
+        makeRow(
+          [
+            "",
+            "AVERAGE / CELCELIS",
+            yr.term1.published && yr.term1.average != null ? `${yr.term1.average}%` : "—",
+            yr.term2.published && yr.term2.average != null ? `${yr.term2.average}%` : "—",
+            yr.annualAverage != null ? `${yr.annualAverage}%` : "—",
+          ],
+          "B9DFB0",
+          "0F172A",
+          true,
+        ),
+      ];
+      children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: tableRows }));
     }
   }
 
@@ -1128,7 +1342,7 @@ export async function renderOfficialDocumentDocx(
               new Paragraph({
                 alignment: AlignmentType.CENTER,
                 children: [
-                  new TextRun({ text: `${ctx.school.name}  •  ${manifest.documentNumber}  •  Page `, size: 16, color: "94A3B8" }),
+                  new TextRun({ text: `${INSTITUTION_NAME}  •  ${manifest.documentNumber}  •  Page `, size: 16, color: "94A3B8" }),
                   new TextRun({ children: [PageNumber.CURRENT], size: 16, color: "94A3B8" }),
                 ],
               }),

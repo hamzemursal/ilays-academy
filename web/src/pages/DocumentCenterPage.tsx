@@ -794,48 +794,65 @@ export function DocumentCenterPage() {
 
           {/* Right: Live A4 Preview */}
           <div className="xl:col-span-7 flex justify-center">
-            <div className="w-full max-w-[794px] rounded-xl border border-slate-300 bg-white p-8 shadow-lg print:shadow-none print:border-0">
-              <div className="h-1.5 w-full bg-[#172B4D]" />
-              <div className="h-0.5 w-full bg-[#C6A45C] mb-4" />
-
-              {/* Horizontal Logo */}
-              <div className="flex flex-col items-center border-b-2 border-[#0F766E] pb-3 mb-4">
+            <div className="w-full max-w-[794px] rounded-xl border border-slate-300 bg-white p-7 shadow-lg print:shadow-none print:border-0">
+              {/* Full-Width Horizontal Logo Banner */}
+              <div className="flex flex-col items-center pb-2 mb-3">
                 <img
                   src="/assets/branding/ilays-academy-logo.png"
                   alt="Ilays Educational Academy"
-                  className="max-h-24 w-auto object-contain"
+                  className="w-full h-auto object-contain"
                 />
-                <p className="mt-1.5 text-[11px] font-semibold text-slate-500 text-center">
-                  {activeDoc.snapshot.school.name} • Code: {activeDoc.snapshot.school.code}
+                <div className="mt-1.5 h-[3px] w-full bg-[#2B4C9B]" />
+                <div className="h-[2px] w-full bg-[#C83232]" />
+                <p className="mt-1 text-[11px] font-medium text-slate-600 text-center">
+                  Ilays Educational Academy
                   {activeDoc.snapshot.school.address ? ` • ${activeDoc.snapshot.school.address}` : ""}
                 </p>
               </div>
 
-              {/* Document Title Banner */}
-              <div className="rounded-lg bg-[#172B4D] px-4 py-2.5 text-center mb-4">
-                <div className="text-sm font-black tracking-wide text-white uppercase">
+              {/* Document Title & Reference Row */}
+              <div className="mb-3">
+                <h2 className="text-base font-black tracking-wide text-[#2B4C9B] uppercase">
                   {DOCUMENT_TYPES.find((x) => x.type === activeDoc.documentType)?.label}
-                </div>
-                <div className="text-[11px] text-[#C6A45C]">
-                  Ref: {activeDoc.documentNumber} • Status: {activeDoc.status} (v{activeDoc.version})
+                </h2>
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-900">
+                  <span>
+                    ID: {activeDoc.snapshot.student.permanentId} &nbsp;|&nbsp; Ref: {activeDoc.documentNumber}
+                  </span>
+                  <span>
+                    Status: {activeDoc.status} (v{activeDoc.version})
+                  </span>
                 </div>
               </div>
 
-              {/* Verified Identity Strip */}
-              <div className="rounded-lg border border-slate-200 bg-[#F3F5F8] p-3 mb-4 text-xs">
-                <div className="font-bold text-[#172B4D]">{activeDoc.snapshot.student.fullName}</div>
-                <div className="text-slate-600 mt-0.5">
-                  Permanent ID: <strong>{activeDoc.snapshot.student.permanentId}</strong>
-                  {activeDoc.snapshot.currentEnrollment
-                    ? ` • Class: ${activeDoc.snapshot.currentEnrollment.classLabel}${activeDoc.snapshot.currentEnrollment.sectionName ? ` (${activeDoc.snapshot.currentEnrollment.sectionName})` : ""} • ${activeDoc.snapshot.currentEnrollment.academicYearName}`
-                    : ""}
+              {/* Student Identity Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 border border-slate-700 bg-slate-50 text-xs mb-4">
+                <div className="border-b sm:border-r border-slate-700 px-2.5 py-1.5">
+                  <span className="font-bold text-slate-900">Student name: </span>
+                  <span className="text-slate-800">{activeDoc.snapshot.student.fullName}</span>
+                </div>
+                <div className="border-b border-slate-700 px-2.5 py-1.5">
+                  <span className="font-bold text-slate-900">Class / Year: </span>
+                  <span className="text-slate-800">
+                    {activeDoc.snapshot.currentEnrollment
+                      ? `${activeDoc.snapshot.currentEnrollment.classLabel}${activeDoc.snapshot.currentEnrollment.sectionName ? ` (${activeDoc.snapshot.currentEnrollment.sectionName})` : ""} — ${activeDoc.snapshot.currentEnrollment.academicYearName}`
+                      : "N/A"}
+                  </span>
+                </div>
+                <div className="sm:border-r border-b sm:border-b-0 border-slate-700 px-2.5 py-1.5">
+                  <span className="font-bold text-slate-900">Student ID: </span>
+                  <span className="text-slate-800">{activeDoc.snapshot.student.permanentId}</span>
+                </div>
+                <div className="px-2.5 py-1.5">
+                  <span className="font-bold text-slate-900">School name: </span>
+                  <span className="text-slate-800">Ilays Educational Academy</span>
                 </div>
               </div>
 
               {/* Body */}
-              <div className="space-y-3 text-xs leading-relaxed text-slate-700 mb-5">
+              <div className="space-y-3 text-xs leading-relaxed text-slate-800 mb-5">
                 {activeDoc.editableFields.salutation && (
-                  <p className="font-bold text-[#172B4D]">{activeDoc.editableFields.salutation}</p>
+                  <p className="font-bold text-slate-900">{activeDoc.editableFields.salutation}</p>
                 )}
                 <p>{activeDoc.editableFields.openingParagraph}</p>
                 <p>{activeDoc.editableFields.bodyParagraph}</p>
@@ -843,41 +860,161 @@ export function DocumentCenterPage() {
               </div>
 
               {/* Published Academic History Table (when applicable) */}
-              {showAcademicPreview && (
-                <div className="mb-6 space-y-2">
-                  <div className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
-                    Published Academic Records
-                  </div>
-                  {(activeDoc.documentType === "CURRENT_YEAR_REPORT"
+              {showAcademicPreview && (() => {
+                const yearsToShow =
+                  activeDoc.documentType === "CURRENT_YEAR_REPORT"
                     ? activeDoc.snapshot.academicHistory.slice(0, 1)
-                    : activeDoc.snapshot.academicHistory
-                  ).map((yr) => (
-                    <div key={yr.enrollmentId} className="rounded-lg border border-slate-200 overflow-hidden text-xs">
-                      <div className="bg-[#172B4D] text-white px-3 py-1.5 flex justify-between font-bold">
-                        <span>{yr.academicYearName} — {yr.classLabel}</span>
-                        <span className="text-[#C6A45C]">
-                          Annual Avg: {yr.annualAverage != null ? `${yr.annualAverage}%` : "Pending both terms"}
+                    : [...activeDoc.snapshot.academicHistory].reverse();
+
+                if (yearsToShow.length === 0) return null;
+
+                if (yearsToShow.length === 1) {
+                  const yr = yearsToShow[0];
+                  const allSubjects = Array.from(
+                    new Set([...yr.term1.subjects.map((s) => s.subject), ...yr.term2.subjects.map((s) => s.subject)]),
+                  ).sort();
+                  const totalObtained = yr.term1.obtained + yr.term2.obtained;
+                  const totalPossible = yr.term1.possible + yr.term2.possible;
+                  return (
+                    <div className="mb-6 overflow-hidden border border-slate-700 text-xs">
+                      <div className="bg-[#2B4C9B] text-white px-3 py-1.5 flex justify-between font-bold">
+                        <span>
+                          {yr.academicYearName} — {yr.classLabel}
+                          {yr.sectionName ? ` (${yr.sectionName})` : ""}
                         </span>
+                        <span>Annual Avg: {yr.annualAverage != null ? `${yr.annualAverage}%` : "Pending both terms"}</span>
                       </div>
-                      <div className="px-3 py-2 bg-slate-50 text-slate-700 flex justify-between">
-                        <span>Term 1: {yr.term1.published && yr.term1.average != null ? `${yr.term1.average}%` : "Not Published"}</span>
-                        <span>Term 2: {yr.term2.published && yr.term2.average != null ? `${yr.term2.average}%` : "Not Published"}</span>
-                      </div>
+                      <table className="w-full border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-[#B9DFB0] text-slate-900 font-bold">
+                            <th className="border border-slate-700 px-2 py-1 text-left w-8">#</th>
+                            <th className="border border-slate-700 px-2 py-1 text-left">MAADDO / SUBJECT</th>
+                            <th className="border border-slate-700 px-2 py-1 text-center w-20">TERM 1</th>
+                            <th className="border border-slate-700 px-2 py-1 text-center w-20">TERM 2</th>
+                            <th className="border border-slate-700 px-2 py-1 text-center w-20">AVERAGE</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {allSubjects.slice(0, 18).map((subj, idx) => {
+                            const t1s = yr.term1.subjects.find((s) => s.subject === subj);
+                            const t2s = yr.term2.subjects.find((s) => s.subject === subj);
+                            const t1Val = t1s ? (t1s.isAbsent ? "Absent" : `${t1s.marks ?? "—"}`) : "—";
+                            const t2Val = t2s ? (t2s.isAbsent ? "Absent" : `${t2s.marks ?? "—"}`) : "—";
+                            const t1Pct = t1s && !t1s.isAbsent && t1s.marks != null && t1s.maxMarks > 0 ? (t1s.marks / t1s.maxMarks) * 100 : null;
+                            const t2Pct = t2s && !t2s.isAbsent && t2s.marks != null && t2s.maxMarks > 0 ? (t2s.marks / t2s.maxMarks) * 100 : null;
+                            const avgNums = [t1Pct, t2Pct].filter((v): v is number => v != null);
+                            const subjAvg = avgNums.length > 0 ? `${Math.round((avgNums.reduce((a, b) => a + b, 0) / avgNums.length) * 10) / 10}%` : "—";
+                            return (
+                              <tr key={subj} className={idx % 2 === 1 ? "bg-slate-50" : "bg-white"}>
+                                <td className="border border-slate-700 px-2 py-1 text-slate-700">{idx + 1}</td>
+                                <td className="border border-slate-700 px-2 py-1 font-semibold text-slate-900">{subj}</td>
+                                <td className="border border-slate-700 px-2 py-1 text-center">{t1Val}</td>
+                                <td className="border border-slate-700 px-2 py-1 text-center">{t2Val}</td>
+                                <td className="border border-slate-700 px-2 py-1 text-center">{subjAvg}</td>
+                              </tr>
+                            );
+                          })}
+                          <tr className="bg-[#C83232] text-white font-bold">
+                            <td className="border border-slate-700 px-2 py-1" />
+                            <td className="border border-slate-700 px-2 py-1">WADAR / TOTAL</td>
+                            <td className="border border-slate-700 px-2 py-1 text-center">{yr.term1.published ? `${yr.term1.obtained}/${yr.term1.possible}` : "—"}</td>
+                            <td className="border border-slate-700 px-2 py-1 text-center">{yr.term2.published ? `${yr.term2.obtained}/${yr.term2.possible}` : "—"}</td>
+                            <td className="border border-slate-700 px-2 py-1 text-center">{totalPossible > 0 ? `${totalObtained}/${totalPossible}` : "—"}</td>
+                          </tr>
+                          <tr className="bg-[#B9DFB0] text-slate-900 font-bold">
+                            <td className="border border-slate-700 px-2 py-1" />
+                            <td className="border border-slate-700 px-2 py-1">AVERAGE / CELCELIS</td>
+                            <td className="border border-slate-700 px-2 py-1 text-center">{yr.term1.published && yr.term1.average != null ? `${yr.term1.average}%` : "—"}</td>
+                            <td className="border border-slate-700 px-2 py-1 text-center">{yr.term2.published && yr.term2.average != null ? `${yr.term2.average}%` : "—"}</td>
+                            <td className="border border-slate-700 px-2 py-1 text-center">{yr.annualAverage != null ? `${yr.annualAverage}%` : "—"}</td>
+                          </tr>
+                        </tbody>
+                      </table>
                     </div>
-                  ))}
-                </div>
-              )}
+                  );
+                }
+
+                const allSubjects = Array.from(
+                  new Set(yearsToShow.flatMap((yr) => [...yr.term1.subjects.map((s) => s.subject), ...yr.term2.subjects.map((s) => s.subject)])),
+                ).sort();
+                return (
+                  <div className="mb-6 overflow-hidden border border-slate-700 text-xs">
+                    <div className="bg-[#2B4C9B] text-white px-3 py-1.5 font-bold uppercase">
+                      TRANSCRIPT FROM {yearsToShow[0].classLabel} TO {yearsToShow[yearsToShow.length - 1].classLabel}
+                    </div>
+                    <table className="w-full border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-[#B9DFB0] text-slate-900 font-bold">
+                          <th className="border border-slate-700 px-2 py-1 text-left w-8">#</th>
+                          <th className="border border-slate-700 px-2 py-1 text-left">MAADDO / SUBJECT</th>
+                          {yearsToShow.map((yr) => (
+                            <th key={yr.enrollmentId} className="border border-slate-700 px-2 py-1 text-center">
+                              {yr.classLabel}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {allSubjects.slice(0, 18).map((subj, idx) => (
+                          <tr key={subj} className={idx % 2 === 1 ? "bg-slate-50" : "bg-white"}>
+                            <td className="border border-slate-700 px-2 py-1 text-slate-700">{idx + 1}</td>
+                            <td className="border border-slate-700 px-2 py-1 font-semibold text-slate-900">{subj}</td>
+                            {yearsToShow.map((yr) => {
+                              const t1s = yr.term1.subjects.find((s) => s.subject === subj);
+                              const t2s = yr.term2.subjects.find((s) => s.subject === subj);
+                              const t1Pct = t1s && !t1s.isAbsent && t1s.marks != null && t1s.maxMarks > 0 ? (t1s.marks / t1s.maxMarks) * 100 : null;
+                              const t2Pct = t2s && !t2s.isAbsent && t2s.marks != null && t2s.maxMarks > 0 ? (t2s.marks / t2s.maxMarks) * 100 : null;
+                              const nums = [t1Pct, t2Pct].filter((v): v is number => v != null);
+                              return (
+                                <td key={yr.enrollmentId} className="border border-slate-700 px-2 py-1 text-center">
+                                  {nums.length > 0 ? `${Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10}%` : ""}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                        <tr className="bg-[#C83232] text-white font-bold">
+                          <td className="border border-slate-700 px-2 py-1" />
+                          <td className="border border-slate-700 px-2 py-1">WADAR / TOTAL</td>
+                          {yearsToShow.map((yr) => {
+                            const obt = yr.term1.obtained + yr.term2.obtained;
+                            const pos = yr.term1.possible + yr.term2.possible;
+                            return (
+                              <td key={yr.enrollmentId} className="border border-slate-700 px-2 py-1 text-center">
+                                {pos > 0 ? `${obt}/${pos}` : "—"}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                        <tr className="bg-[#B9DFB0] text-slate-900 font-bold">
+                          <td className="border border-slate-700 px-2 py-1" />
+                          <td className="border border-slate-700 px-2 py-1">AVERAGE / CELCELIS</td>
+                          {yearsToShow.map((yr) => (
+                            <td key={yr.enrollmentId} className="border border-slate-700 px-2 py-1 text-center">
+                              {yr.annualAverage != null ? `${yr.annualAverage}%` : yr.term1.average != null ? `${yr.term1.average}%` : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
 
               {/* Signature & Stamp */}
               <div className="mt-10 pt-4 border-t border-slate-200 flex items-end justify-between gap-6">
                 <div>
-                  <div className="h-10 border-b border-slate-400 w-44 mb-1" />
-                  <div className="text-xs font-bold text-[#172B4D]">{activeDoc.editableFields.signatoryName}</div>
+                  <div className="h-10 border-b border-slate-600 w-44 mb-1" />
+                  <div className="text-xs font-bold text-slate-900">{activeDoc.editableFields.signatoryName}</div>
                   <div className="text-[11px] text-slate-500">{activeDoc.editableFields.signatoryTitle}</div>
                 </div>
                 <div className="h-16 w-32 rounded-lg border border-dashed border-slate-300 grid place-items-center text-[10px] font-bold text-slate-400 text-center px-2">
                   OFFICIAL SCHOOL STAMP
                 </div>
+              </div>
+              <div className="mt-6 pt-2 border-t border-slate-200 text-center text-[10px] text-slate-500">
+                Ilays Educational Academy
+                {activeDoc.snapshot.school.address ? `, ${activeDoc.snapshot.school.address}` : ""} • {activeDoc.documentNumber}
               </div>
             </div>
           </div>
