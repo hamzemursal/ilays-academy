@@ -21,6 +21,7 @@ RUN npm ci
 COPY tsconfig.json ./
 COPY src ./src/
 COPY assets ./assets/
+COPY scripts ./scripts/
 
 # Generate Prisma Client and compile TypeScript
 RUN npx prisma generate
