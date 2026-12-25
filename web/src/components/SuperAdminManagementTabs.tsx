@@ -697,6 +697,8 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
     email: "",
     phone: "",
     qualification: "",
+    nationalId: "",
+    address: "",
     schoolId: "",
   });
 
@@ -756,6 +758,8 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
           email: teacherForm.email.trim(),
           phone: teacherForm.phone.trim(),
           qualification: teacherForm.qualification.trim() || undefined,
+          nationalId: teacherForm.nationalId.trim() || undefined,
+          address: teacherForm.address.trim() || undefined,
           schoolId: teacherForm.schoolId || undefined,
         }),
       });
@@ -934,7 +938,9 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                   email: "",
                   phone: "",
                   qualification: "",
-                  schoolId: schools[0]?.id || "",
+                  nationalId: "",
+                  address: "",
+                  schoolId: "",
                 });
                 setShowCreateTeacherModal(true);
               }}
@@ -1378,14 +1384,13 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
 
             <div className="mt-4 space-y-3.5">
               <label className="block text-xs font-semibold text-slate-700">
-                Branch *
+                Branch <span className="font-normal text-slate-400">(Optional — assign now or later)</span>
                 <select
-                  required
                   value={teacherForm.schoolId}
                   onChange={(e) => setTeacherForm({ ...teacherForm, schoolId: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
                 >
-                  <option value="">Select Branch ...</option>
+                  <option value="">No Branch Assigned Yet (Unassigned)</option>
                   {schools.map((sc) => (
                     <option key={sc.id} value={sc.id}>
                       {sc.name}
@@ -1447,7 +1452,7 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
               </div>
 
               <label className="block text-xs font-semibold text-slate-700">
-                Academic Qualification(optinal)
+                Academic Qualification <span className="font-normal text-slate-400">(Optional)</span>
                 <input
                   type="text"
                   placeholder="e.g. B.Ed in Science & Mathematics"
@@ -1456,6 +1461,30 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
                 />
               </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="block text-xs font-semibold text-slate-700">
+                  NIRA / National ID <span className="font-normal text-slate-400">(Optional)</span>
+                  <input
+                    type="text"
+                    placeholder="Optional NIRA number"
+                    value={teacherForm.nationalId}
+                    onChange={(e) => setTeacherForm({ ...teacherForm, nationalId: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-slate-700">
+                  Address <span className="font-normal text-slate-400">(Optional)</span>
+                  <input
+                    type="text"
+                    placeholder="District / Street"
+                    value={teacherForm.address}
+                    onChange={(e) => setTeacherForm({ ...teacherForm, address: e.target.value })}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                </label>
+              </div>
             </div>
 
             <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-3">

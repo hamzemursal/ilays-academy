@@ -59,6 +59,24 @@ async function schoolOfAdmin(userId: string) {
   return { ...user.school, isSuperAdmin: false };
 }
 
+async function resolveSuperAdminContext(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, include: { school: true } });
+  if (user?.role === "SUPER_ADMIN") {
+    if (user.school?.isActive) {
+      return { organizationId: user.school.organizationId, schoolId: user.school.id, school: user.school, isSuperAdmin: true };
+    }
+    const school = await prisma.school.findFirst({ where: { isActive: true }, orderBy: { createdAt: "asc" } });
+    if (school) {
+      return { organizationId: school.organizationId, schoolId: school.id, school, isSuperAdmin: true };
+    }
+    const org = await prisma.organization.findFirst({ orderBy: { createdAt: "asc" } });
+    if (!org) throw new HttpError(404, "Organization was not found.");
+    return { organizationId: org.id, schoolId: null as string | null, school: null, isSuperAdmin: true };
+  }
+  if (!user?.school?.isActive) throw new HttpError(403, "You are not allowed to access this record.");
+  return { organizationId: user.school.organizationId, schoolId: user.school.id, school: user.school, isSuperAdmin: false };
+}
+
 async function nextParentNumber(tx: Prisma.TransactionClient, organizationId: string) {
   const rows = await tx.$queryRaw<Array<{ value: number }>>`
     INSERT INTO "IdSequence" ("id", "value") VALUES (${`guardian:${organizationId}`}, 1)
@@ -70,18 +88,18 @@ async function nextParentNumber(tx: Prisma.TransactionClient, organizationId: st
 
 parentsRouter.post("/parents", requireAuth, requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"), async (req, res, next) => {
   try {
-    const adminSchool = await schoolOfAdmin(req.authUser!.id);
+    const adminCtx = await resolveSuperAdminContext(req.authUser!.id);
     const body = createParentSchema.safeParse(req.body);
     if (!body.success) throw new HttpError(400, "Parent first name and last name are required.");
-    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN" || Boolean((req.authUser as any)?.actingFromSuperAdmin) || adminSchool.isSuperAdmin;
+    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN" || Boolean((req.authUser as any)?.actingFromSuperAdmin) || adminCtx.isSuperAdmin;
     const targetSchoolId = (req.body?.schoolId && req.body.schoolId !== "NONE" && req.body.schoolId !== "")
       ? String(req.body.schoolId)
-      : (isSuperAdmin ? null : adminSchool.id);
+      : (isSuperAdmin ? null : adminCtx.schoolId);
     const created = await prisma.$transaction(async (tx) => {
-      const sequence = await nextParentNumber(tx, adminSchool.organizationId);
+      const sequence = await nextParentNumber(tx, adminCtx.organizationId);
       const guardian = await tx.guardian.create({
         data: {
-          organizationId: adminSchool.organizationId,
+          organizationId: adminCtx.organizationId,
           registeredSchoolId: targetSchoolId,
           publicId: `PAR-${String(sequence).padStart(5, "0")}`,
           firstName: body.data.firstName,
@@ -523,17 +541,17 @@ parentsRouter.delete("/parents/:id/photo", requireAuth, requireRole("SCHOOL_ADMI
 
 parentsRouter.get("/parents", requireAuth, requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"), async (req, res, next) => {
   try {
-    const adminSchool = await schoolOfAdmin(req.authUser!.id);
-    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN" || Boolean((req.authUser as any)?.actingFromSuperAdmin) || adminSchool.isSuperAdmin;
+    const adminCtx = await resolveSuperAdminContext(req.authUser!.id);
+    const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN" || Boolean((req.authUser as any)?.actingFromSuperAdmin) || adminCtx.isSuperAdmin;
     const filterStatus = String(req.query.status ?? "").toUpperCase();
     const schoolIdFilter = req.query.schoolId ? String(req.query.schoolId) : null;
 
     const whereCondition: Prisma.GuardianWhereInput = {
-      organizationId: adminSchool.organizationId,
+      organizationId: adminCtx.organizationId,
       ...(filterStatus === "ACTIVE" || filterStatus === "ARCHIVED" ? { status: filterStatus } : {}),
       ...(isSuperAdmin
         ? (schoolIdFilter ? parentVisibleAtSchool(schoolIdFilter) : {})
-        : parentVisibleAtSchool(adminSchool.id)),
+        : parentVisibleAtSchool(adminCtx.schoolId!)),
     };
 
     const guardians = await prisma.guardian.findMany({
@@ -570,12 +588,12 @@ parentsRouter.get("/parents", requireAuth, requireRole("SCHOOL_ADMIN", "SUPER_AD
 
     res.json(
       guardians.map((guardian) => {
-        const branchLink = guardian.schools.find((gs) => gs.schoolId === adminSchool.id);
+        const branchLink = adminCtx.schoolId ? guardian.schools.find((gs) => gs.schoolId === adminCtx.schoolId) : undefined;
         const branchStatus = branchLink?.status ?? "ACTIVE";
         const scopedStudents = isSuperAdmin
           ? guardian.students
           : guardian.students.filter((st) =>
-              st.student.enrollments.some((enr) => enr.schoolId === adminSchool.id),
+              st.student.enrollments.some((enr) => enr.schoolId === adminCtx.schoolId),
             );
 
         const schoolsMap = new Map<string, { id: string; name: string; code: string }>();
@@ -596,8 +614,8 @@ parentsRouter.get("/parents", requireAuth, requireRole("SCHOOL_ADMIN", "SUPER_AD
               schoolsMap.set(sc.id, { id: sc.id, name: sc.name, code: sc.code });
             }
           });
-        } else {
-          schoolsMap.set(adminSchool.id, { id: adminSchool.id, name: adminSchool.name, code: adminSchool.code });
+        } else if (adminCtx.school) {
+          schoolsMap.set(adminCtx.school.id, { id: adminCtx.school.id, name: adminCtx.school.name, code: adminCtx.school.code });
         }
 
         const activeChildren = scopedStudents.filter((s) => s.student.status === "ACTIVE");
@@ -632,7 +650,7 @@ parentsRouter.get("/parents", requireAuth, requireRole("SCHOOL_ADMIN", "SUPER_AD
           children: scopedStudents.map((link) => {
             const enrollment = isSuperAdmin
               ? link.student.enrollments[0]
-              : (link.student.enrollments.find((enr) => enr.schoolId === adminSchool.id) ?? link.student.enrollments[0]);
+              : (link.student.enrollments.find((enr) => enr.schoolId === adminCtx.schoolId) ?? link.student.enrollments[0]);
             return {
               id: link.student.id,
               permanentId: link.student.secondaryPermanentId ?? link.student.permanentId,

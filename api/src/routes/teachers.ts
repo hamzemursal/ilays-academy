@@ -22,6 +22,8 @@ const teacherSchema = z.object({
   email: z.string().email(),
   phone: z.string().trim().min(5),
   qualification: z.string().trim().max(120).optional().nullable(),
+  nationalId: z.string().trim().max(40).optional().nullable(),
+  address: z.string().trim().max(240).optional().nullable(),
   schoolId: z.string().optional().nullable(),
   assignment: z.object({
     sectionId: z.string().min(1),
@@ -544,24 +546,40 @@ teachersRouter.patch("/teachers/:id", async (req, res, next) => {
 teachersRouter.post("/teachers", async (req, res, next) => {
   try {
     const isSuperAdmin = req.authUser?.role === "SUPER_ADMIN" || Boolean((req.authUser as any)?.actingFromSuperAdmin);
-    let school = await schoolOfAdmin(req.authUser!.id);
     const body = teacherSchema.safeParse(req.body);
     if (!body.success) throw new HttpError(400, "Teacher name, email, and phone are required.");
-    if (isSuperAdmin && body.data.schoolId) {
-      const explicitSchool = await prisma.school.findUnique({ where: { id: body.data.schoolId } });
-      if (explicitSchool) school = explicitSchool;
+
+    let school: Awaited<ReturnType<typeof schoolOfAdmin>> | null = null;
+    let organizationId = "";
+    if (isSuperAdmin) {
+      if (body.data.schoolId) {
+        const explicitSchool = await prisma.school.findUnique({ where: { id: body.data.schoolId } });
+        if (!explicitSchool) throw new HttpError(404, "Selected branch was not found.");
+        school = explicitSchool;
+        organizationId = explicitSchool.organizationId;
+      } else {
+        const org = await prisma.organization.findFirst({ orderBy: { createdAt: "asc" } });
+        if (!org) throw new HttpError(404, "Organization was not found.");
+        organizationId = org.id;
+      }
+    } else {
+      school = await schoolOfAdmin(req.authUser!.id);
+      organizationId = school.organizationId;
     }
+
     const email = body.data.email.toLowerCase();
     const existing = await prisma.user.findUnique({ where: { email }, include: { teacher: true } });
     if (existing?.teacher) {
-      if (existing.teacher.organizationId !== school.organizationId) {
+      if (existing.teacher.organizationId !== organizationId) {
         throw new HttpError(409, "This email already belongs to a teacher outside this organization.");
       }
-      await prisma.teacherSchool.upsert({
-        where: { teacherId_schoolId: { teacherId: existing.teacher.id, schoolId: school.id } },
-        update: {},
-        create: { teacherId: existing.teacher.id, schoolId: school.id },
-      });
+      if (school) {
+        await prisma.teacherSchool.upsert({
+          where: { teacherId_schoolId: { teacherId: existing.teacher.id, schoolId: school.id } },
+          update: {},
+          create: { teacherId: existing.teacher.id, schoolId: school.id },
+        });
+      }
       res.status(200).json({ id: existing.teacher.id, publicId: existing.teacher.publicId, linked: true });
       return;
     }
@@ -570,6 +588,7 @@ teachersRouter.post("/teachers", async (req, res, next) => {
       include: { classGroup: true; subjects: true };
     }> | null = null;
     if (body.data.assignment) {
+      if (!school) throw new HttpError(400, "Choose a branch before assigning a section.");
       assignmentSection = await prisma.section.findFirst({
         where: { id: body.data.assignment.sectionId, classGroup: { schoolId: school.id } },
         include: { classGroup: true, subjects: true },
@@ -591,7 +610,7 @@ teachersRouter.post("/teachers", async (req, res, next) => {
     const teacher = await prisma.$transaction(async (tx) => {
       let publicId = "";
       for (let attempt = 0; attempt < 25; attempt += 1) {
-        const sequence = await nextValue(tx, `teacher:${school.organizationId}`);
+        const sequence = await nextValue(tx, `teacher:${organizationId}`);
         const candidate = `TCH-${String(sequence).padStart(5, "0")}`;
         const exists = await tx.teacher.findUnique({
           where: { publicId: candidate },
@@ -612,7 +631,7 @@ teachersRouter.post("/teachers", async (req, res, next) => {
           status: "INVITED",
           firstName: body.data.firstName,
           lastName: body.data.lastName,
-          schoolId: school.id,
+          schoolId: school ? school.id : null,
           isDemo: false,
         },
       });
@@ -625,15 +644,17 @@ teachersRouter.post("/teachers", async (req, res, next) => {
       });
       const created = await tx.teacher.create({
         data: {
-          organizationId: school.organizationId,
+          organizationId,
           userId: user.id,
           publicId,
           phone: body.data.phone,
           qualification: body.data.qualification?.trim() || null,
-          schools: { create: { schoolId: school.id } },
+          nationalId: body.data.nationalId?.trim() || null,
+          address: body.data.address?.trim() || null,
+          ...(school ? { schools: { create: { schoolId: school.id } } } : {}),
         },
       });
-      if (body.data.assignment && assignmentSection) {
+      if (body.data.assignment && assignmentSection && school) {
         await tx.teacherAssignment.createMany({
           data: body.data.assignment.subjectIds.map((subjectId) => ({
             teacherId: created.id,
