@@ -188,6 +188,7 @@ export function NewStudentRegistrationForm() {
     firstName: "",
     fatherName: "",
     grandfatherName: "",
+    motherName: "",
     gender: "",
     dateOfBirth: "",
     admissionDate: new Date().toISOString().slice(0, 10),
@@ -663,6 +664,7 @@ export function NewStudentRegistrationForm() {
           firstName: form.firstName.trim(),
           fatherName: form.fatherName.trim(),
           grandfatherName: form.grandfatherName.trim(),
+          motherName: form.motherName.trim() || undefined,
           gender: form.gender,
           dateOfBirth: form.dateOfBirth,
           admissionDate: form.admissionDate,
@@ -885,6 +887,10 @@ export function NewStudentRegistrationForm() {
                 <input className={fieldInputClass} placeholder="Enter grandfather's name" value={form.grandfatherName} onChange={(e) => setField("grandfatherName", e.target.value)} required />
               </label>
               <label className="text-xs font-semibold text-slate-700">
+                Mother's Name <span className="text-[11px] font-normal text-slate-400">(Optional)</span>
+                <input className={fieldInputClass} placeholder="Enter mother's full name" value={form.motherName} onChange={(e) => setField("motherName", e.target.value)} />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
                 Gender <span className="text-rose-500">*</span>
                 <select className={fieldInputClass} value={form.gender} onChange={(e) => setField("gender", e.target.value)} required>
                   <option value="">Select gender</option>
@@ -931,6 +937,18 @@ export function NewStudentRegistrationForm() {
               <label className="text-xs font-semibold text-slate-700">
                 Home Address (optional)
                 <input className={fieldInputClass} placeholder="District / neighborhood" value={form.address} onChange={(e) => setField("address", e.target.value)} />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Place of Birth (optional)
+                <input className={fieldInputClass} placeholder="City / Region" value={form.placeOfBirth} onChange={(e) => setField("placeOfBirth", e.target.value)} />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Other Responsible / Emergency Contact (optional)
+                <input className={fieldInputClass} placeholder="Full name of emergency contact" value={form.emergencyContactName} onChange={(e) => setField("emergencyContactName", e.target.value)} />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Emergency Contact Phone (optional)
+                <input className={fieldInputClass} placeholder="+252..." value={form.emergencyContactPhone} onChange={(e) => setField("emergencyContactPhone", e.target.value)} />
               </label>
               <div className="text-xs font-semibold text-slate-700">
                 Profile Photo (optional)

@@ -738,8 +738,7 @@ export function SchoolAccountantsPage({ user }: { user?: SessionUser }) {
                   )}
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-slate-800 block">Profile Picture (Optional)</span>
-                  <p className="text-[11px] text-slate-400">JPEG, PNG or WEBP up to 5MB</p>
+                  <span className="text-xs font-bold text-slate-800 block"> Picture </span>
                   <input
                     ref={addFileInputRef}
                     type="file"
@@ -819,7 +818,7 @@ export function SchoolAccountantsPage({ user }: { user?: SessionUser }) {
               {/* Optional Fields: DOB, NIRA */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-700 block mb-1">Date of Birth / Age (Optional)</label>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Date of Birth  (Optional)</label>
                   <input
                     type="date"
                     className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
@@ -840,7 +839,7 @@ export function SchoolAccountantsPage({ user }: { user?: SessionUser }) {
 
               {/* Qualifications */}
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Professional Qualifications (Optional)</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1"> Qualifications</label>
                 <input
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
                   placeholder="e.g. B.Sc. in Accounting & Finance, Certified Public Accountant (CPA)"
@@ -865,7 +864,7 @@ export function SchoolAccountantsPage({ user }: { user?: SessionUser }) {
               <div className="p-3 rounded-xl bg-blue-50/60 border border-blue-200 text-xs text-blue-800 flex items-start gap-2">
                 <Shield className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold">Campus Auto-Assignment:</span> This accountant will be automatically assigned to <span className="font-semibold">{campusTitle}</span>. They will appear in the central Super Admin directory, but as a School Admin, you manage their campus credentials exclusively.
+                  <span className="font-bold">Campus Auto-Assignment:</span> Assigned automatically to {campusTitle}.
                 </div>
               </div>
 

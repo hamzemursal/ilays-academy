@@ -86,6 +86,10 @@ export function FeesSetupPanel() {
   const [secondaryExitUsd, setSecondaryExitUsd] = useState("0");
   const [savingExitFee, setSavingExitFee] = useState(false);
   const [exitFeeMsg, setExitFeeMsg] = useState("");
+  const [docIssuanceUsd, setDocIssuanceUsd] = useState("0");
+  const [savingDocIssuance, setSavingDocIssuance] = useState(false);
+  const [docIssuanceMsg, setDocIssuanceMsg] = useState("");
+  const [docIssuanceReadOnly, setDocIssuanceReadOnly] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -125,7 +129,39 @@ export function FeesSetupPanel() {
         setSecondaryExitUsd(((res.config.secondaryExitFeeCents || 0) / 100).toFixed(2));
       })
       .catch(() => {});
+
+    api<{ config: { amountCents: number }; readOnly?: boolean }>(
+      `/api/v1/fees/setup/document-issuance-fee?schoolId=${encodeURIComponent(data.school.id)}`,
+    )
+      .then((res) => {
+        setDocIssuanceUsd(((res.config.amountCents || 0) / 100).toFixed(2));
+        setDocIssuanceReadOnly(Boolean(res.readOnly));
+      })
+      .catch(() => {});
   }, [data?.school?.id]);
+
+  async function saveDocIssuanceFeeConfig() {
+    if (!data?.school?.id) return;
+    setSavingDocIssuance(true);
+    setDocIssuanceMsg("");
+    setError("");
+    try {
+      const amountCents = Math.max(0, Math.round((Number(docIssuanceUsd) || 0) * 100));
+      await api("/api/v1/fees/setup/document-issuance-fee", {
+        method: "PUT",
+        body: JSON.stringify({
+          schoolId: data.school.id,
+          amountCents,
+          currency: "USD",
+        }),
+      });
+      setDocIssuanceMsg("Saved Official Document Issuance Fee.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save document issuance fee.");
+    } finally {
+      setSavingDocIssuance(false);
+    }
+  }
 
   async function saveExitFeeConfig() {
     if (!data?.school?.id) return;
@@ -705,58 +741,120 @@ export function FeesSetupPanel() {
         </div>
       )}
 
-      {/* Branch-Specific Primary & Secondary Exit Fee Configuration */}
-      {data && !data.readOnly && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">
-                External Transfer Exit Fee Defaults — {data.school.name}
-              </h3>
-              <p className="text-xs text-slate-500">
-                Configure separate branch-level standard exit fees for Primary (Class 1–8) and Secondary (Form 1–4) external transfers.
-              </p>
+      {/* Modern Branch Special Fees: Official Document Issuance Fee & External Transfer Exit Fee */}
+      {data && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {/* Official Document Issuance Fee (Visible to School Admin & Read-Only for Accountant) */}
+          <section className="relative overflow-hidden rounded-2xl border border-teal-200/80 bg-gradient-to-br from-teal-50/70 via-white to-white p-5 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-teal-100 pb-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center rounded-full bg-teal-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal-800 border border-teal-200">
+                    One Common Price • All 7 Documents
+                  </span>
+                  {(data.readOnly || docIssuanceReadOnly) && (
+                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600 border border-slate-200">
+                      Read-Only
+                    </span>
+                  )}
+                </div>
+                <h3 className="mt-1.5 text-sm font-black text-slate-900">
+                  Official Document Issuance Fee — {data.school.name}
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Selecting 1 or all 7 official documents charges this same one-time branch fee.
+                </p>
+              </div>
+              {docIssuanceMsg && (
+                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700">
+                  {docIssuanceMsg}
+                </span>
+              )}
             </div>
-            {exitFeeMsg && (
-              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700">
-                {exitFeeMsg}
-              </span>
-            )}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3 items-end">
-            <label className="block text-xs font-semibold text-slate-700">
-              Primary Exit Fee (Class 1–8) USD
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={primaryExitUsd}
-                onChange={(e) => setPrimaryExitUsd(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-slate-700">
-              Secondary Exit Fee (Form 1–4) USD
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={secondaryExitUsd}
-                onChange={(e) => setSecondaryExitUsd(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
-              />
-            </label>
-            <button
-              type="button"
-              disabled={savingExitFee}
-              onClick={() => void saveExitFeeConfig()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] hover:bg-[#0d635c] px-4 py-2 text-xs font-bold text-white shadow-xs cursor-pointer disabled:opacity-50"
-            >
-              <Save className="h-3.5 w-3.5" />
-              <span>{savingExitFee ? "Saving..." : "Save Exit Fee Defaults"}</span>
-            </button>
-          </div>
-        </section>
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+              <label className="block flex-1 text-xs font-bold text-slate-700">
+                Common Issuance Fee (USD)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  disabled={data.readOnly || docIssuanceReadOnly}
+                  value={docIssuanceUsd}
+                  onChange={(e) => setDocIssuanceUsd(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-teal-200 bg-white px-3.5 py-2.5 text-sm font-black text-slate-900 shadow-2xs focus:border-teal-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500"
+                />
+              </label>
+              {!data.readOnly && !docIssuanceReadOnly && (
+                <button
+                  type="button"
+                  disabled={savingDocIssuance}
+                  onClick={() => void saveDocIssuanceFeeConfig()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F766E] hover:bg-[#0d635c] px-5 py-2.5 text-xs font-bold text-white shadow-sm cursor-pointer disabled:opacity-50 transition"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  <span>{savingDocIssuance ? "Saving..." : "Save Issuance Fee"}</span>
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* Branch-Specific Primary & Secondary Exit Fee Configuration */}
+          {!data.readOnly && (
+            <section className="relative overflow-hidden rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/70 via-white to-white p-5 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-blue-100 pb-3">
+                <div>
+                  <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-800 border border-blue-200">
+                    External Transfers Only
+                  </span>
+                  <h3 className="mt-1.5 text-sm font-black text-slate-900">
+                    External Transfer Exit Fee — {data.school.name}
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Separate standard exit fees for Primary (Class 1–8) and Secondary (Form 1–4) transfers.
+                  </p>
+                </div>
+                {exitFeeMsg && (
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700">
+                    {exitFeeMsg}
+                  </span>
+                )}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3 items-end">
+                <label className="block text-xs font-bold text-slate-700">
+                  Primary (Class 1–8) USD
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={primaryExitUsd}
+                    onChange={(e) => setPrimaryExitUsd(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 shadow-2xs"
+                  />
+                </label>
+                <label className="block text-xs font-bold text-slate-700">
+                  Secondary (Form 1–4) USD
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={secondaryExitUsd}
+                    onChange={(e) => setSecondaryExitUsd(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 shadow-2xs"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={savingExitFee}
+                  onClick={() => void saveExitFeeConfig()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-sm cursor-pointer disabled:opacity-50 transition"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  <span>{savingExitFee ? "Saving..." : "Save Exit Fee"}</span>
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
       )}
     </div>
   );

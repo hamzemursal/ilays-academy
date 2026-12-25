@@ -13,6 +13,10 @@ import {
   resolveEffectiveBaseFee,
 } from "../lib/feesSetup.js";
 import { getBranchExitFeeConfig, saveBranchExitFeeConfig } from "../lib/exitFeeConfig.js";
+import {
+  getBranchDocumentIssuanceFeeConfig,
+  saveBranchDocumentIssuanceFeeConfig,
+} from "../lib/documentIssuanceFeeConfig.js";
 
 export const feesSetupRouter = Router();
 
@@ -30,7 +34,21 @@ async function resolveSetupSchool(userId: string, role: string, requestedSchoolI
   if (!targetSchoolId) {
     throw new HttpError(403, "No authorized branch assigned to your account.");
   }
-  await assertAdminBranchAccess(userId, targetSchoolId);
+  if (role === "ACCOUNTANT") {
+    const accBranch = await prisma.accountantSchool.findFirst({
+      where: {
+        schoolId: targetSchoolId,
+        status: "ACTIVE",
+        accountant: { userId, status: "ACTIVE" },
+      },
+      select: { id: true },
+    });
+    if (!accBranch && user?.schoolId !== targetSchoolId) {
+      throw new HttpError(403, "Accountant does not have access to this branch.");
+    }
+  } else {
+    await assertAdminBranchAccess(userId, targetSchoolId);
+  }
   const school = await prisma.school.findUnique({ where: { id: targetSchoolId } });
   if (!school || !school.isActive) throw new HttpError(403, "Branch is inactive or not found.");
   return school;
@@ -1428,6 +1446,77 @@ feesSetupRouter.put(
         school: { id: school.id, name: school.name, code: school.code, type: school.type },
         config: updated,
       });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// 11. Branch-Specific Official Document Issuance Fee Configuration (One Common Price for All 7 Documents)
+feesSetupRouter.get(
+  "/fees/setup/document-issuance-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN", "ACCOUNTANT"),
+  async (req, res, next) => {
+    try {
+      const requestedSchoolId = typeof req.query.schoolId === "string" ? req.query.schoolId : undefined;
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, requestedSchoolId);
+      const config = await getBranchDocumentIssuanceFeeConfig(school.id);
+      res.json({
+        school: { id: school.id, name: school.name, code: school.code, type: school.type },
+        config,
+        readOnly: req.authUser!.role === "ACCOUNTANT" || req.authUser!.role === "SUPER_ADMIN",
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+feesSetupRouter.put(
+  "/fees/setup/document-issuance-fee",
+  requireAuth,
+  requireRole("SCHOOL_ADMIN", "SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      const body = z
+        .object({
+          schoolId: z.string().optional(),
+          amountCents: z.number().int().min(0).max(100_000_00),
+          currency: z.string().trim().min(1).max(10).default("USD"),
+        })
+        .safeParse(req.body);
+
+      if (!body.success) {
+        throw new HttpError(400, body.error.issues[0]?.message || "Invalid document issuance fee configuration.");
+      }
+
+      const school = await resolveSetupSchool(req.authUser!.id, req.authUser!.role, body.data.schoolId);
+      const actor = await prisma.user.findUnique({
+        where: { id: req.authUser!.id },
+        select: { firstName: true, lastName: true },
+      });
+      const actorName = actor ? `${actor.firstName} ${actor.lastName}`.trim() : req.authUser!.role;
+
+      const saved = await saveBranchDocumentIssuanceFeeConfig({
+        schoolId: school.id,
+        amountCents: body.data.amountCents,
+        currency: body.data.currency,
+        updatedAt: new Date().toISOString(),
+        updatedByUserId: req.authUser!.id,
+        updatedByName: actorName,
+      });
+
+      await writeAudit({
+        schoolId: school.id,
+        actorUserId: req.authUser!.id,
+        action: "DOCUMENT_ISSUANCE_FEE_CONFIG_UPDATED",
+        entityType: "School",
+        entityId: school.id,
+        summary: `Updated branch Official Document Issuance Fee to $${(saved.amountCents / 100).toFixed(2)} (${saved.currency}).`,
+      });
+
+      res.json({ school: { id: school.id, name: school.name, code: school.code, type: school.type }, config: saved });
     } catch (error) {
       next(error);
     }

@@ -43,6 +43,32 @@ type StudentSummary = {
   latestYear: string;
 };
 
+type DocumentFinancialSummary = {
+  configuredAmountCents: number;
+  currency: string;
+  issuanceFee: {
+    feeId: string | null;
+    invoiceNumber: string | null;
+    amountCents: number;
+    discountCents: number;
+    paidCents: number;
+    outstandingCents: number;
+    status: "NO_FEE" | "UNPAID" | "PARTIALLY_PAID" | "PAID" | "WAIVED";
+    receiptNumbers: string[];
+    createdAt: string | null;
+  };
+  exitFee: {
+    feeId: string | null;
+    invoiceNumber: string | null;
+    amountCents: number;
+    paidCents: number;
+    outstandingCents: number;
+    status: string | null;
+    receiptNumbers: string[];
+  } | null;
+  combinedOutstandingCents: number;
+};
+
 type DocumentManifest = {
   id: string;
   studentId: string;
@@ -61,6 +87,10 @@ type DocumentManifest = {
     transferReason: string;
     signatoryName: string;
     signatoryTitle: string;
+    motherName?: string;
+    fatherName?: string;
+    textAlign?: "left" | "center" | "right" | "justify";
+    fontSize?: "sm" | "md" | "lg";
   };
   snapshot: {
     school: { id: string; name: string; code: string; address: string | null; contactPhone: string | null };
@@ -69,6 +99,8 @@ type DocumentManifest = {
       permanentId: string;
       secondaryPermanentId: string | null;
       fullName: string;
+      fatherName?: string;
+      motherName?: string | null;
       gender: string | null;
       dateOfBirth: string | null;
       guardianName: string | null;
@@ -124,10 +156,20 @@ type DocumentManifest = {
 export function DocumentCenterPage() {
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState("");
+  const [filterYearId, setFilterYearId] = useState("");
+  const [filterLevel, setFilterLevel] = useState("");
+  const [filterSection, setFilterSection] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
+  const [filterOptions, setFilterOptions] = useState<{
+    years: Array<{ id: string; name: string; isCurrent: boolean }>;
+    levels: Array<{ value: string; label: string }>;
+    sections: string[];
+  }>({ years: [], levels: [], sections: [] });
   const [students, setStudents] = useState<StudentSummary[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState(searchParams.get("studentId") || "");
   const [context, setContext] = useState<DocumentManifest["snapshot"] | null>(null);
   const [docs, setDocs] = useState<DocumentManifest[]>([]);
+  const [financialSummary, setFinancialSummary] = useState<DocumentFinancialSummary | null>(null);
   const [branding, setBranding] = useState<{ logo: boolean; stamp: boolean; signature: boolean; watermark: boolean }>({
     logo: true,
     stamp: false,
@@ -135,7 +177,15 @@ export function DocumentCenterPage() {
     watermark: false,
   });
   const [activeDoc, setActiveDoc] = useState<DocumentManifest | null>(null);
+  const [focusedField, setFocusedField] = useState<"openingParagraph" | "bodyParagraph" | "closingParagraph">("openingParagraph");
   const [selectedTypes, setSelectedTypes] = useState<OfficialDocumentType[]>(["RECOMMENDATION_LETTER"]);
+  const [showAllHistory, setShowAllHistory] = useState(false);
+
+  const visibleDocs = showAllHistory
+    ? docs
+    : selectedTypes.length > 0
+      ? docs.filter((d) => selectedTypes.includes(d.documentType))
+      : [];
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -147,12 +197,33 @@ export function DocumentCenterPage() {
   const [dupAmountUsd, setDupAmountUsd] = useState("10");
   const [dupDiscountUsd, setDupDiscountUsd] = useState("5");
   const [dupFeeReason, setDupFeeReason] = useState("");
+  const [payOpen, setPayOpen] = useState(false);
+  const [payMethod, setPayMethod] = useState<"CASH" | "ZAAD" | "E_DAHAB" | "SAHAL" | "BANK_TRANSFER">("CASH");
+  const [payAmountUsd, setPayAmountUsd] = useState("");
+  const [payRef, setPayRef] = useState("");
 
   useEffect(() => {
-    api<{ students: StudentSummary[] }>(`/api/v1/official-documents/students?q=${encodeURIComponent(query)}`)
-      .then((res) => setStudents(res.students || []))
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (filterYearId) params.set("academicYearId", filterYearId);
+    if (filterLevel) params.set("level", filterLevel);
+    if (filterSection) params.set("sectionName", filterSection);
+    if (filterStatus) params.set("status", filterStatus);
+
+    api<{
+      students: StudentSummary[];
+      filters?: {
+        years: Array<{ id: string; name: string; isCurrent: boolean }>;
+        levels: Array<{ value: string; label: string }>;
+        sections: string[];
+      };
+    }>(`/api/v1/official-documents/students?${params.toString()}`)
+      .then((res) => {
+        setStudents(res.students || []);
+        if (res.filters) setFilterOptions(res.filters);
+      })
       .catch(() => {});
-  }, [query]);
+  }, [query, filterYearId, filterLevel, filterSection, filterStatus]);
 
   async function loadStudentDocs(studentId: string) {
     if (!studentId) return;
@@ -162,10 +233,12 @@ export function DocumentCenterPage() {
       const res = await api<{
         context: DocumentManifest["snapshot"];
         documents: DocumentManifest[];
+        financialSummary?: DocumentFinancialSummary;
         branding: { logo: boolean; stamp: boolean; signature: boolean; watermark: boolean };
       }>(`/api/v1/official-documents/student/${studentId}`);
       setContext(res.context);
       setDocs(res.documents || []);
+      setFinancialSummary(res.financialSummary ?? null);
       setBranding(res.branding);
       if (res.documents?.length > 0) {
         setActiveDoc((prev) => res.documents.find((d) => d.id === prev?.id) || res.documents[0]);
@@ -185,6 +258,61 @@ export function DocumentCenterPage() {
     }
   }, [selectedStudentId]);
 
+  useEffect(() => {
+    if (visibleDocs.length === 0) {
+      if (activeDoc !== null) setActiveDoc(null);
+      return;
+    }
+    if (!activeDoc || !visibleDocs.some((d) => d.id === activeDoc.id)) {
+      setActiveDoc(visibleDocs[0]);
+    }
+  }, [docs, selectedTypes, showAllHistory]);
+
+  function applyInlineFormat(prefix: string, suffix: string) {
+    if (!activeDoc) return;
+    const el = document.getElementById(`doc-field-${focusedField}`) as HTMLTextAreaElement | null;
+    const currentVal = activeDoc.editableFields[focusedField] || "";
+    if (!el) {
+      setActiveDoc({
+        ...activeDoc,
+        editableFields: { ...activeDoc.editableFields, [focusedField]: `${prefix}${currentVal}${suffix}` },
+      });
+      return;
+    }
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    const selected = start !== end ? currentVal.slice(start, end) : "text";
+    const nextVal = `${currentVal.slice(0, start)}${prefix}${selected}${suffix}${currentVal.slice(end)}`;
+    setActiveDoc({
+      ...activeDoc,
+      editableFields: { ...activeDoc.editableFields, [focusedField]: nextVal },
+    });
+  }
+
+  function renderFormattedRuns(input: string): Array<{ text: string; bold?: boolean; italic?: boolean; color?: string }> {
+    if (!input) return [];
+    const tokenRegex = /(\*\*[^*]+\*\*|\*[^*]+\*|\[color=(#[0-9a-fA-F]{6})\][\s\S]*?\[\/color\])/g;
+    const runs: Array<{ text: string; bold?: boolean; italic?: boolean; color?: string }> = [];
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = tokenRegex.exec(input)) !== null) {
+      if (match.index > lastIndex) runs.push({ text: input.slice(lastIndex, match.index) });
+      const token = match[0];
+      if (token.startsWith("**") && token.endsWith("**")) {
+        runs.push({ text: token.slice(2, -2), bold: true });
+      } else if (token.startsWith("*") && token.endsWith("*")) {
+        runs.push({ text: token.slice(1, -1), italic: true });
+      } else if (token.startsWith("[color=")) {
+        const hex = match[2];
+        const inner = token.replace(/^\[color=#[0-9a-fA-F]{6}\]/, "").replace(/\[\/color\]$/, "");
+        for (const ir of renderFormattedRuns(inner)) runs.push({ ...ir, color: ir.color || hex });
+      }
+      lastIndex = match.index + token.length;
+    }
+    if (lastIndex < input.length) runs.push({ text: input.slice(lastIndex) });
+    return runs;
+  }
+
   function toggleType(t: OfficialDocumentType) {
     setSelectedTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
   }
@@ -202,6 +330,7 @@ export function DocumentCenterPage() {
           body: JSON.stringify({ studentId: selectedStudentId, documentType: t }),
         });
       }
+      setShowAllHistory(false);
       await loadStudentDocs(selectedStudentId);
       if (lastCreated) setActiveDoc(lastCreated);
       setMessage(`Generated ${selectedTypes.length} editable draft(s) ready for review.`);
@@ -243,7 +372,10 @@ export function DocumentCenterPage() {
     try {
       const approved = await api<DocumentManifest>(`/api/v1/official-documents/${activeDoc.id}/approve`, {
         method: "POST",
-        body: JSON.stringify({ studentId: activeDoc.studentId }),
+        body: JSON.stringify({
+          studentId: activeDoc.studentId,
+          editableFields: activeDoc.editableFields,
+        }),
       });
       setActiveDoc(approved);
       await loadStudentDocs(activeDoc.studentId);
@@ -276,15 +408,108 @@ export function DocumentCenterPage() {
   }
 
   function downloadFile(format: "pdf" | "docx") {
-    if (!activeDoc) return;
+    if (!activeDoc || activeDoc.status !== "APPROVED") return;
     const url = `/api/v1/official-documents/${activeDoc.id}/download?studentId=${encodeURIComponent(activeDoc.studentId)}&format=${format}`;
     void triggerBlobDownload(url, `main-${format}`, `${activeDoc.documentNumber}_v${activeDoc.version}.${format}`);
+  }
+
+  async function downloadAllApproved(format: "pdf" | "docx") {
+    const approvedDocs = visibleDocs.filter((d) => d.status === "APPROVED");
+    for (const d of approvedDocs) {
+      const url = `/api/v1/official-documents/${d.id}/download?studentId=${encodeURIComponent(d.studentId)}&format=${format}`;
+      await triggerBlobDownload(url, `bulk-${d.id}-${format}`, `${d.documentNumber}_v${d.version}.${format}`);
+    }
   }
 
   function downloadDuplicateFile(duplicateId: string, format: "pdf" | "docx") {
     if (!activeDoc) return;
     const url = `/api/v1/official-documents/${activeDoc.id}/duplicate-download?studentId=${encodeURIComponent(activeDoc.studentId)}&duplicateId=${encodeURIComponent(duplicateId)}&format=${format}`;
     void triggerBlobDownload(url, `dup-${duplicateId}-${format}`, `${activeDoc.documentNumber}_duplicate.${format}`);
+  }
+
+  async function deleteDraftDocument() {
+    if (!activeDoc || activeDoc.status !== "DRAFT") return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      await api(`/api/v1/official-documents/${activeDoc.id}?studentId=${encodeURIComponent(activeDoc.studentId)}`, {
+        method: "DELETE",
+      });
+      setMessage(`Deleted draft ${activeDoc.documentNumber}.`);
+      await loadStudentDocs(activeDoc.studentId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete draft.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function startNewBillableRequest() {
+    if (!context) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      const res = await api<{ financialSummary: DocumentFinancialSummary }>(
+        `/api/v1/official-documents/student/${context.student.id}/new-billable-request`,
+        { method: "POST" },
+      );
+      setFinancialSummary(res.financialSummary);
+      setMessage(
+        `Created new Document Issuance Fee invoice (${res.financialSummary.issuanceFee.invoiceNumber ?? "DOCFEE"}).`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start new billable request.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function collectIssuancePayment() {
+    if (!context || !financialSummary?.issuanceFee.feeId) return;
+    const amountCents = Math.round((Number(payAmountUsd) || 0) * 100);
+    if (amountCents <= 0) {
+      setError("Enter a valid payment amount greater than $0.00.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      await api(`/api/v1/fees/${financialSummary.issuanceFee.feeId}/payments`, {
+        method: "POST",
+        body: JSON.stringify({
+          allocations: [
+            {
+              paymentMethod: payMethod,
+              amountCents,
+              transactionRef: payRef.trim() || undefined,
+            },
+          ],
+        }),
+      });
+      setPayOpen(false);
+      setPayRef("");
+      await loadStudentDocs(context.student.id);
+      setMessage("Payment recorded successfully. Receipt and financial summary updated.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not record payment.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function deferAndCloseSession() {
+    const studentName = context?.student.fullName || "student";
+    setSelectedStudentId("");
+    setContext(null);
+    setDocs([]);
+    setActiveDoc(null);
+    setFinancialSummary(null);
+    setPayOpen(false);
+    setError("");
+    setMessage(`Session closed for ${studentName}. Approved documents and any unpaid invoice remain safely stored.`);
   }
 
   async function issueDuplicateCopy() {
@@ -383,25 +608,86 @@ export function DocumentCenterPage() {
               className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-xs font-medium outline-none focus:border-[#0F766E] focus:bg-white"
             />
           </div>
-          <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-100">
-            {students.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setSelectedStudentId(s.id)}
-                className={`w-full text-left px-3 py-2.5 text-xs transition flex items-center justify-between cursor-pointer ${
-                  selectedStudentId === s.id ? "bg-[#0F766E]/10 text-[#172B4D] font-bold" : "hover:bg-slate-50 text-slate-700"
-                }`}
-              >
-                <div>
-                  <div className="font-bold text-slate-900">{s.fullName}</div>
-                  <div className="text-[11px] text-slate-500">
-                    {s.permanentId} · {s.latestClass} ({s.latestYear})
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
+            <select
+              value={filterYearId}
+              onChange={(e) => setFilterYearId(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-semibold text-slate-700 outline-none focus:border-[#0F766E]"
+            >
+              <option value="">All Years</option>
+              {filterOptions.years.map((y) => (
+                <option key={y.id} value={y.id}>
+                  {y.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterLevel}
+              onChange={(e) => setFilterLevel(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-semibold text-slate-700 outline-none focus:border-[#0F766E]"
+            >
+              <option value="">All Classes</option>
+              {filterOptions.levels.map((l) => (
+                <option key={l.value} value={l.value}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterSection}
+              onChange={(e) => setFilterSection(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-semibold text-slate-700 outline-none focus:border-[#0F766E]"
+            >
+              <option value="">All Sections</option>
+              {filterOptions.sections.map((sec) => (
+                <option key={sec} value={sec}>
+                  Section {sec}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-semibold text-slate-700 outline-none focus:border-[#0F766E]"
+            >
+              <option value="">All Status</option>
+              <option value="ACTIVE">Active</option>
+              <option value="ALUMNI">Alumni</option>
+            </select>
+          </div>
+          <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-100">
+            {students.length === 0 ? (
+              <div className="p-4 text-center text-xs text-slate-400">
+                No students found for the selected Year / Class / Section filter.
+              </div>
+            ) : (
+              students.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSelectedStudentId(s.id)}
+                  className={`w-full text-left px-3 py-2.5 text-xs transition flex items-center justify-between cursor-pointer ${
+                    selectedStudentId === s.id ? "bg-[#0F766E]/10 text-[#172B4D] font-bold" : "hover:bg-slate-50 text-slate-700"
+                  }`}
+                >
+                  <div>
+                    <div className="font-bold text-slate-900">{s.fullName}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {s.permanentId} · {s.latestClass} • {s.latestYear}
+                    </div>
                   </div>
-                </div>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">{s.status}</span>
-              </button>
-            ))}
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      s.status === "ALUMNI"
+                        ? "bg-indigo-100 text-indigo-700"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {s.status}
+                  </span>
+                </button>
+              ))
+            )}
           </div>
         </div>
 
@@ -473,24 +759,265 @@ export function DocumentCenterPage() {
             </div>
           </div>
 
+          {/* Shared Document Issuance Financial Summary (Separate from Individual Document Cards) */}
+          {financialSummary && (
+            <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 via-white to-blue-50/40 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                    Shared Document Financial Summary • One Common Fee (1–7 Documents)
+                  </span>
+                  <div className="text-xs text-slate-600 mt-0.5">
+                    {financialSummary.issuanceFee.invoiceNumber
+                      ? `Invoice: ${financialSummary.issuanceFee.invoiceNumber}`
+                      : financialSummary.configuredAmountCents > 0
+                        ? "Invoice will be created on first draft"
+                        : "Branch issuance fee is $0.00"}
+                    {financialSummary.issuanceFee.receiptNumbers.length > 0 && (
+                      <span className="ml-2 font-mono font-semibold text-emerald-700">
+                        • Receipt: {financialSummary.issuanceFee.receiptNumbers.join(", ")}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {financialSummary.issuanceFee.feeId && financialSummary.issuanceFee.outstandingCents > 0 && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => {
+                        setPayAmountUsd((financialSummary.issuanceFee.outstandingCents / 100).toFixed(2));
+                        setPayOpen((v) => !v);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs cursor-pointer disabled:opacity-50"
+                    >
+                      <span>Collect Payment Now</span>
+                    </button>
+                  )}
+                  {financialSummary.configuredAmountCents > 0 &&
+                    (financialSummary.issuanceFee.status === "NO_FEE" ||
+                      financialSummary.issuanceFee.status === "PAID" ||
+                      financialSummary.issuanceFee.status === "WAIVED") && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => void startNewBillableRequest()}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 shadow-2xs cursor-pointer disabled:opacity-50"
+                      >
+                        <span>
+                          {financialSummary.issuanceFee.status === "NO_FEE"
+                            ? `Create Issuance Invoice ($${(financialSummary.configuredAmountCents / 100).toFixed(2)})`
+                            : "Start New Billable Request"}
+                        </span>
+                      </button>
+                    )}
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={deferAndCloseSession}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs cursor-pointer disabled:opacity-50"
+                  >
+                    <span>{financialSummary.issuanceFee.outstandingCents > 0 ? "Defer & Close" : "Close Session"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {payOpen && financialSummary.issuanceFee.feeId && financialSummary.issuanceFee.outstandingCents > 0 && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 grid gap-2 sm:grid-cols-4 items-end text-xs">
+                  <label className="block font-semibold text-slate-700">
+                    Method
+                    <select
+                      value={payMethod}
+                      onChange={(e) => setPayMethod(e.target.value as typeof payMethod)}
+                      className="mt-1 w-full rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                    >
+                      <option value="CASH">Cash</option>
+                      <option value="ZAAD">ZAAD</option>
+                      <option value="E_DAHAB">E-Dahab</option>
+                      <option value="SAHAL">SAHAL</option>
+                      <option value="BANK_TRANSFER">Bank Transfer</option>
+                    </select>
+                  </label>
+                  <label className="block font-semibold text-slate-700">
+                    Amount (USD)
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={payAmountUsd}
+                      onChange={(e) => setPayAmountUsd(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-bold"
+                    />
+                  </label>
+                  <label className="block font-semibold text-slate-700">
+                    Reference (Optional)
+                    <input
+                      type="text"
+                      value={payRef}
+                      onChange={(e) => setPayRef(e.target.value)}
+                      placeholder="Txn / Slip #"
+                      className="mt-1 w-full rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void collectIssuancePayment()}
+                      className="flex-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                    >
+                      Confirm Pay
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPayOpen(false)}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Document Issuance Fee</span>
+                  <span className="text-sm font-black text-slate-900">
+                    ${((financialSummary.issuanceFee.feeId ? financialSummary.issuanceFee.amountCents : financialSummary.configuredAmountCents) / 100).toFixed(2)}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-2.5">
+                  <span className="text-[10px] font-bold uppercase text-emerald-700 block">Amount Paid</span>
+                  <span className="text-sm font-black text-emerald-800">
+                    ${(financialSummary.issuanceFee.paidCents / 100).toFixed(2)}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-2.5">
+                  <span className="text-[10px] font-bold uppercase text-amber-700 block">Outstanding Balance</span>
+                  <span className="text-sm font-black text-amber-900">
+                    ${(financialSummary.issuanceFee.outstandingCents / 100).toFixed(2)}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-2.5">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Payment Status</span>
+                  <span
+                    className={`mt-0.5 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      financialSummary.issuanceFee.status === "PAID"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : financialSummary.issuanceFee.status === "PARTIALLY_PAID"
+                          ? "bg-blue-100 text-blue-700"
+                          : financialSummary.issuanceFee.status === "WAIVED"
+                            ? "bg-slate-200 text-slate-700"
+                            : financialSummary.issuanceFee.status === "UNPAID"
+                              ? "bg-rose-100 text-rose-700"
+                              : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {financialSummary.issuanceFee.status}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {docs.length > 0 && (
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
-              {docs.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => setActiveDoc(d)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                    activeDoc?.id === d.id
-                      ? "border-[#172B4D] bg-[#172B4D] text-white"
-                      : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                  }`}
-                >
-                  <FileCheck2 className="h-3.5 w-3.5" />
-                  <span>{DOCUMENT_TYPES.find((x) => x.type === d.documentType)?.label}</span>
-                  <span className="opacity-75">({d.status} v{d.version})</span>
-                </button>
-              ))}
+            <div className="pt-3 border-t border-slate-100 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    {showAllHistory
+                      ? `All Student Documents (${docs.length})`
+                      : `Selected Documents (${visibleDocs.length})`}
+                  </span>
+                  {!showAllHistory && docs.length > visibleDocs.length && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllHistory(true)}
+                      className="rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 cursor-pointer transition"
+                    >
+                      Show All History ({docs.length})
+                    </button>
+                  )}
+                  {showAllHistory && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllHistory(false)}
+                      className="rounded-full border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 cursor-pointer transition"
+                    >
+                      Filter to Selected Only
+                    </button>
+                  )}
+                </div>
+
+                {visibleDocs.filter((d) => d.status === "APPROVED").length >= 2 && (
+                  <button
+                    type="button"
+                    disabled={downloadingKey !== null}
+                    onClick={() => void downloadAllApproved("pdf")}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2B4C9B] hover:bg-[#1E3A8A] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs cursor-pointer disabled:opacity-50 transition"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download All Approved ({visibleDocs.filter((d) => d.status === "APPROVED").length} PDF)</span>
+                  </button>
+                )}
+              </div>
+
+              {visibleDocs.length > 0 ? (
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {visibleDocs.map((d) => {
+                    const isActive = activeDoc?.id === d.id;
+                    const label = DOCUMENT_TYPES.find((x) => x.type === d.documentType)?.label ?? d.documentType;
+                    const shortNum = d.documentNumber.split("-").pop();
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => setActiveDoc(d)}
+                        className={`group flex items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition cursor-pointer ${
+                          isActive
+                            ? "border-blue-600 bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/20"
+                            : "border-emerald-200 bg-emerald-50/75 text-emerald-950 hover:border-emerald-300 hover:bg-emerald-100/70"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
+                              isActive ? "bg-white/20 text-white" : "bg-white border border-emerald-200 text-emerald-700"
+                            }`}
+                          >
+                            <FileCheck2 className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold leading-tight">{label}</p>
+                            <p className={`text-[11px] font-mono mt-0.5 ${isActive ? "text-blue-100" : "text-emerald-700/80"}`}>
+                              #{shortNum} · v{d.version}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            d.status === "APPROVED"
+                              ? isActive
+                                ? "bg-white/20 text-white"
+                                : "bg-emerald-200/80 text-emerald-900"
+                              : isActive
+                                ? "bg-amber-300/25 text-amber-100"
+                                : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {d.status}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
+                  No documents match the currently selected checkboxes. Select document types above and click{" "}
+                  <span className="font-bold text-slate-700">Prepare Selected Draft(s)</span>, or click{" "}
+                  <span className="font-bold text-slate-700">Show All History</span>.
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -504,14 +1031,19 @@ export function DocumentCenterPage() {
       ) : activeDoc ? (
         <div className="grid gap-5 xl:grid-cols-12">
           {/* Left: Editable Fields & Actions */}
-          <div className="xl:col-span-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3 print:hidden">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Document Editor</span>
-                <h3 className="text-sm font-bold text-slate-900">{activeDoc.documentNumber}</h3>
+          <div className="xl:col-span-5 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4 print:hidden">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#172B4D]/10 text-[#172B4D]">
+                  <FileCheck2 className="h-4 w-4" />
+                </span>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Document Editor</span>
+                  <h3 className="text-sm font-extrabold text-slate-900 leading-tight">{activeDoc.documentNumber}</h3>
+                </div>
               </div>
               <span
-                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                className={`rounded-full px-3 py-1 text-[10px] font-extrabold tracking-wide ${
                   activeDoc.status === "APPROVED"
                     ? "bg-emerald-100 text-emerald-700"
                     : "bg-amber-100 text-amber-800"
@@ -521,38 +1053,159 @@ export function DocumentCenterPage() {
               </span>
             </div>
 
-            <div className="space-y-2.5 text-xs">
-              <label className="block font-semibold text-slate-700">
-                Recipient / Addressee
-                <input
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                  value={activeDoc.editableFields.recipientName}
-                  onChange={(e) =>
-                    setActiveDoc({
-                      ...activeDoc,
-                      editableFields: { ...activeDoc.editableFields, recipientName: e.target.value },
-                    })
-                  }
-                />
-              </label>
-              <label className="block font-semibold text-slate-700">
-                Salutation
-                <input
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-                  value={activeDoc.editableFields.salutation}
-                  onChange={(e) =>
-                    setActiveDoc({
-                      ...activeDoc,
-                      editableFields: { ...activeDoc.editableFields, salutation: e.target.value },
-                    })
-                  }
-                />
-              </label>
+            <div className="space-y-3.5 text-xs">
+              {/* Rich Formatting Toolbar */}
+              <div className="rounded-xl border border-slate-200/90 bg-slate-50/90 px-3 py-2 flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1">Format:</span>
+                <button
+                  type="button"
+                  title="Bold selected text"
+                  onClick={() => applyInlineFormat("**", "**")}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-black text-slate-900 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                >
+                  B
+                </button>
+                <button
+                  type="button"
+                  title="Italic selected text"
+                  onClick={() => applyInlineFormat("*", "*")}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs italic font-semibold text-slate-900 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                >
+                  I
+                </button>
+                <span className="h-4 w-px bg-slate-300 mx-1" />
+                {[
+                  { hex: "#0F172A", label: "Black" },
+                  { hex: "#2B4C9B", label: "Ilays Blue" },
+                  { hex: "#C83232", label: "Crimson Red" },
+                  { hex: "#0F766E", label: "Emerald" },
+                ].map((c) => (
+                  <button
+                    key={c.hex}
+                    type="button"
+                    title={`Color selected text: ${c.label}`}
+                    onClick={() => applyInlineFormat(`[color=${c.hex}]`, "[/color]")}
+                    className="h-5 w-5 rounded-full border-2 border-white ring-1 ring-slate-300 cursor-pointer hover:scale-110 transition"
+                    style={{ backgroundColor: c.hex }}
+                  />
+                ))}
+                <span className="h-4 w-px bg-slate-300 mx-1" />
+                {(["left", "center", "right", "justify"] as const).map((align) => (
+                  <button
+                    key={align}
+                    type="button"
+                    title={`Align ${align}`}
+                    onClick={() =>
+                      setActiveDoc({
+                        ...activeDoc,
+                        editableFields: { ...activeDoc.editableFields, textAlign: align },
+                      })
+                    }
+                    className={`rounded-lg border px-2 py-1 text-[10px] font-bold uppercase cursor-pointer transition ${
+                      (activeDoc.editableFields.textAlign || "justify") === align
+                        ? "border-[#2B4C9B] bg-[#2B4C9B] text-white shadow-2xs"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    {align[0]}
+                  </button>
+                ))}
+                <span className="h-4 w-px bg-slate-300 mx-1" />
+                {(["sm", "md", "lg"] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    title={`Font size ${sz}`}
+                    onClick={() =>
+                      setActiveDoc({
+                        ...activeDoc,
+                        editableFields: { ...activeDoc.editableFields, fontSize: sz },
+                      })
+                    }
+                    className={`rounded-lg border px-2 py-1 text-[10px] font-bold uppercase cursor-pointer transition ${
+                      (activeDoc.editableFields.fontSize || "md") === sz
+                        ? "border-[#0F766E] bg-[#0F766E] text-white shadow-2xs"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+
+              {/* Parent Identity Card */}
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Student Parent Identity (Printed on Document)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <label className="block font-semibold text-slate-700">
+                    Mother&apos;s Name
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#2B4C9B] focus:outline-none"
+                      placeholder="Enter mother's full name"
+                      value={activeDoc.editableFields.motherName ?? activeDoc.snapshot.student.motherName ?? ""}
+                      onChange={(e) =>
+                        setActiveDoc({
+                          ...activeDoc,
+                          editableFields: { ...activeDoc.editableFields, motherName: e.target.value },
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="block font-semibold text-slate-700">
+                    Father&apos;s Name
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#2B4C9B] focus:outline-none"
+                      placeholder="Enter father's name"
+                      value={activeDoc.editableFields.fatherName ?? activeDoc.snapshot.student.fatherName ?? ""}
+                      onChange={(e) =>
+                        setActiveDoc({
+                          ...activeDoc,
+                          editableFields: { ...activeDoc.editableFields, fatherName: e.target.value },
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label className="block font-semibold text-slate-700">
+                  Recipient / Addressee
+                  <input
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#2B4C9B] focus:outline-none"
+                    value={activeDoc.editableFields.recipientName}
+                    onChange={(e) =>
+                      setActiveDoc({
+                        ...activeDoc,
+                        editableFields: { ...activeDoc.editableFields, recipientName: e.target.value },
+                      })
+                    }
+                  />
+                </label>
+                <label className="block font-semibold text-slate-700">
+                  Salutation
+                  <input
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#2B4C9B] focus:outline-none"
+                    value={activeDoc.editableFields.salutation}
+                    onChange={(e) =>
+                      setActiveDoc({
+                        ...activeDoc,
+                        editableFields: { ...activeDoc.editableFields, salutation: e.target.value },
+                      })
+                    }
+                  />
+                </label>
+              </div>
+
               <label className="block font-semibold text-slate-700">
                 Opening Paragraph
                 <textarea
+                  id="doc-field-openingParagraph"
                   rows={3}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  onFocus={() => setFocusedField("openingParagraph")}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-[#2B4C9B] focus:outline-none"
                   value={activeDoc.editableFields.openingParagraph}
                   onChange={(e) =>
                     setActiveDoc({
@@ -565,8 +1218,10 @@ export function DocumentCenterPage() {
               <label className="block font-semibold text-slate-700">
                 Body Paragraph
                 <textarea
+                  id="doc-field-bodyParagraph"
                   rows={4}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  onFocus={() => setFocusedField("bodyParagraph")}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-[#2B4C9B] focus:outline-none"
                   value={activeDoc.editableFields.bodyParagraph}
                   onChange={(e) =>
                     setActiveDoc({
@@ -579,8 +1234,10 @@ export function DocumentCenterPage() {
               <label className="block font-semibold text-slate-700">
                 Closing Paragraph
                 <textarea
+                  id="doc-field-closingParagraph"
                   rows={2}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  onFocus={() => setFocusedField("closingParagraph")}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs leading-relaxed text-slate-900 focus:border-[#2B4C9B] focus:outline-none"
                   value={activeDoc.editableFields.closingParagraph}
                   onChange={(e) =>
                     setActiveDoc({
@@ -590,11 +1247,11 @@ export function DocumentCenterPage() {
                   }
                 />
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <label className="block font-semibold text-slate-700">
                   Signatory Name
                   <input
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#2B4C9B] focus:outline-none"
                     value={activeDoc.editableFields.signatoryName}
                     onChange={(e) =>
                       setActiveDoc({
@@ -607,7 +1264,7 @@ export function DocumentCenterPage() {
                 <label className="block font-semibold text-slate-700">
                   Signatory Title
                   <input
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#2B4C9B] focus:outline-none"
                     value={activeDoc.editableFields.signatoryTitle}
                     onChange={(e) =>
                       setActiveDoc({
@@ -629,6 +1286,16 @@ export function DocumentCenterPage() {
               >
                 Save Draft
               </button>
+              {activeDoc.status === "DRAFT" && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void deleteDraftDocument()}
+                  className="rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3 py-2 text-xs font-bold text-rose-700 cursor-pointer"
+                >
+                  Delete Draft
+                </button>
+              )}
               <button
                 type="button"
                 disabled={saving}
@@ -640,18 +1307,20 @@ export function DocumentCenterPage() {
               </button>
               <button
                 type="button"
-                disabled={downloadingKey !== null}
+                disabled={downloadingKey !== null || activeDoc.status !== "APPROVED"}
+                title={activeDoc.status !== "APPROVED" ? "Approve & Store first before downloading" : "Download official PDF"}
                 onClick={() => downloadFile("pdf")}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#172B4D] hover:bg-[#1e3a66] px-3.5 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#172B4D] hover:bg-[#1e3a66] px-3.5 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>{downloadingKey === "main-pdf" ? "Downloading..." : "PDF"}</span>
               </button>
               <button
                 type="button"
-                disabled={downloadingKey !== null}
+                disabled={downloadingKey !== null || activeDoc.status !== "APPROVED"}
+                title={activeDoc.status !== "APPROVED" ? "Approve & Store first before downloading" : "Download official DOCX"}
                 onClick={() => downloadFile("docx")}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#172B4D] text-[#172B4D] hover:bg-slate-50 px-3.5 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#172B4D] text-[#172B4D] hover:bg-slate-50 px-3.5 py-2 text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>{downloadingKey === "main-docx" ? "Downloading..." : "DOCX"}</span>
@@ -820,7 +1489,9 @@ export function DocumentCenterPage() {
                     ID: {activeDoc.snapshot.student.permanentId} &nbsp;|&nbsp; Ref: {activeDoc.documentNumber}
                   </span>
                   <span>
-                    Status: {activeDoc.status} (v{activeDoc.version})
+                    {activeDoc.status === "APPROVED"
+                      ? `Date: ${new Date(activeDoc.approvedAt || activeDoc.updatedAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}`
+                      : "DRAFT PREVIEW"}
                   </span>
                 </div>
               </div>
@@ -839,6 +1510,14 @@ export function DocumentCenterPage() {
                       : "N/A"}
                   </span>
                 </div>
+                <div className="border-b sm:border-r border-slate-700 px-2.5 py-1.5">
+                  <span className="font-bold text-slate-900">Mother&apos;s name: </span>
+                  <span className="text-slate-800">{activeDoc.editableFields.motherName || activeDoc.snapshot.student.motherName || "N/A"}</span>
+                </div>
+                <div className="border-b border-slate-700 px-2.5 py-1.5">
+                  <span className="font-bold text-slate-900">Father&apos;s name: </span>
+                  <span className="text-slate-800">{activeDoc.editableFields.fatherName || activeDoc.snapshot.student.fatherName || "N/A"}</span>
+                </div>
                 <div className="sm:border-r border-b sm:border-b-0 border-slate-700 px-2.5 py-1.5">
                   <span className="font-bold text-slate-900">Student ID: </span>
                   <span className="text-slate-800">{activeDoc.snapshot.student.permanentId}</span>
@@ -850,13 +1529,45 @@ export function DocumentCenterPage() {
               </div>
 
               {/* Body */}
-              <div className="space-y-3 text-xs leading-relaxed text-slate-800 mb-5">
+              <div
+                className={`space-y-3 leading-relaxed text-slate-800 mb-5 ${
+                  activeDoc.editableFields.fontSize === "lg"
+                    ? "text-[13.5px]"
+                    : activeDoc.editableFields.fontSize === "sm"
+                      ? "text-[11px]"
+                      : "text-xs"
+                } ${
+                  activeDoc.editableFields.textAlign === "center"
+                    ? "text-center"
+                    : activeDoc.editableFields.textAlign === "right"
+                      ? "text-right"
+                      : activeDoc.editableFields.textAlign === "left"
+                        ? "text-left"
+                        : "text-justify"
+                }`}
+              >
                 {activeDoc.editableFields.salutation && (
-                  <p className="font-bold text-slate-900">{activeDoc.editableFields.salutation}</p>
+                  <p className="font-bold text-slate-900 text-left">{activeDoc.editableFields.salutation}</p>
                 )}
-                <p>{activeDoc.editableFields.openingParagraph}</p>
-                <p>{activeDoc.editableFields.bodyParagraph}</p>
-                <p>{activeDoc.editableFields.closingParagraph}</p>
+                {[
+                  activeDoc.editableFields.openingParagraph,
+                  activeDoc.editableFields.bodyParagraph,
+                  activeDoc.editableFields.closingParagraph,
+                ]
+                  .filter(Boolean)
+                  .map((para, pIdx) => (
+                    <p key={pIdx}>
+                      {renderFormattedRuns(para).map((run, rIdx) => (
+                        <span
+                          key={rIdx}
+                          className={`${run.bold ? "font-bold" : ""} ${run.italic ? "italic" : ""}`}
+                          style={run.color ? { color: run.color } : undefined}
+                        >
+                          {run.text}
+                        </span>
+                      ))}
+                    </p>
+                  ))}
               </div>
 
               {/* Published Academic History Table (when applicable) */}
@@ -1008,9 +1719,7 @@ export function DocumentCenterPage() {
                   <div className="text-xs font-bold text-slate-900">{activeDoc.editableFields.signatoryName}</div>
                   <div className="text-[11px] text-slate-500">{activeDoc.editableFields.signatoryTitle}</div>
                 </div>
-                <div className="h-16 w-32 rounded-lg border border-dashed border-slate-300 grid place-items-center text-[10px] font-bold text-slate-400 text-center px-2">
-                  OFFICIAL SCHOOL STAMP
-                </div>
+                <div className="h-16 w-36" />
               </div>
               <div className="mt-6 pt-2 border-t border-slate-200 text-center text-[10px] text-slate-500">
                 Ilays Educational Academy

@@ -994,9 +994,7 @@ export function SchoolParentsPage() {
                   New Registration
                 </div>
                 <h3 className="mt-2 text-xl font-bold text-slate-900">Add New Parent / Guardian</h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  Enter parent profile credentials. A portal invite can be dispatched immediately or after creation.
-                </p>
+
               </div>
               <button
                 type="button"
@@ -1067,7 +1065,7 @@ export function SchoolParentsPage() {
               </label>
               {isSuperAdmin && branches.length > 0 && (
                 <label className="text-xs font-semibold text-slate-700 md:col-span-2">
-                  Primary School / Campus (optional)
+                  Primary School (optional)
                   <select
                     className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
                     value={form.schoolId}

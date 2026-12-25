@@ -524,40 +524,42 @@ export function PromotionPage() {
   }
 
   return (
-    <div className="space-y-6 pb-16">
+    <div className="space-y-5 pb-16">
       {/* 1. EXECUTIVE HEADER */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-sm lg:p-7">
-        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-          <div className="space-y-1.5">
+      <section className="relative overflow-hidden rounded-3xl border border-[#163B5C]/20 bg-gradient-to-br from-[#0F2942] via-[#163B5C] to-[#0F766E] p-5 sm:p-7 text-white shadow-md">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-emerald-400/15 blur-2xl" />
+        <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-700 border border-blue-200">
-                <GraduationCap className="h-3.5 w-3.5 text-blue-600" /> Academic Transition Hub
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300 border border-white/20 backdrop-blur-xs">
+                <GraduationCap className="h-3.5 w-3.5 text-amber-300" /> Academic Transition Hub
               </span>
               {/* School Type Indicator Badge */}
-              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 border border-slate-200">
+              <span className="rounded-full bg-emerald-400/20 px-3 py-1 text-[11px] font-semibold text-emerald-100 border border-emerald-300/30">
                 {schoolType === "PRIMARY_ONLY" ? "Primary School · Classes 1–8" :
                   schoolType === "SECONDARY_ONLY" ? "Secondary School · Forms 1–4" :
                     "Combined Primary & Secondary School"}
               </span>
             </div>
-            <h1 className="text-2xl font-black text-slate-900 sm:text-3xl">
+            <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
               Student Academic Promotion
             </h1>
-            <p className="text-sm text-slate-500 max-w-2xl">
+            <p className="text-xs sm:text-sm text-slate-200 max-w-2xl leading-relaxed">
               Advance passing students to the next level, assign repeat sections for students needing retention, and graduate completion classes to Alumni based on Term 2 examination performance.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Link
               to="/school/promotion/history"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 backdrop-blur-xs transition"
             >
-              <Clock className="h-4 w-4 text-slate-500" /> Promotion History
+              <Clock className="h-4 w-4 text-slate-200" /> Promotion History
             </Link>
             <Link
               to="/school/alumni"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-purple-50 px-4 py-2.5 text-xs font-bold text-purple-700 border border-purple-200 hover:bg-purple-100 shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#0F2942] hover:bg-slate-100 shadow-sm transition"
             >
               <Award className="h-4 w-4 text-purple-600" /> Alumni Directory
             </Link>
@@ -616,13 +618,15 @@ export function PromotionPage() {
         </div>
       )}
 
-      {/* 3. PROMOTION SETUP CONTROLS */}
-      <div className="grid gap-3.5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
-        <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-          1. Source Academic Year (From)
-          <span className="relative mt-1.5 block">
+      {/* 3. PROMOTION SETUP CONTROLS (Responsive Soft UI Cards) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <label className="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/70 via-white to-white p-3.5 shadow-2xs block">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 block">
+            1. Source Academic Year (From)
+          </span>
+          <span className="relative mt-2 block">
             <select
-              className={`${inputCls} w-full font-semibold pr-20`}
+              className={`${inputCls} w-full font-semibold pr-20 bg-white`}
               value={fromYearId}
               onChange={(e) => chooseYear(e.target.value)}
             >
@@ -640,10 +644,12 @@ export function PromotionPage() {
           </span>
         </label>
 
-        <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-          2. Class / Form
+        <label className="rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/70 via-white to-white p-3.5 shadow-2xs block">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 block">
+            2. Class / Form
+          </span>
           <select
-            className={`${inputCls} mt-1.5 w-full font-semibold`}
+            className={`${inputCls} mt-2 w-full font-semibold bg-white`}
             value={classId}
             onChange={(e) => {
               setClassId(e.target.value);
@@ -674,10 +680,12 @@ export function PromotionPage() {
           </select>
         </label>
 
-        <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-          3. Section
+        <label className="rounded-2xl border border-teal-200/80 bg-gradient-to-br from-teal-50/70 via-white to-white p-3.5 shadow-2xs block">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700 block">
+            3. Section
+          </span>
           <select
-            className={`${inputCls} mt-1.5 w-full font-semibold`}
+            className={`${inputCls} mt-2 w-full font-semibold bg-white`}
             value={sectionId}
             onChange={(e) => {
               setSectionId(e.target.value);
@@ -691,10 +699,12 @@ export function PromotionPage() {
           </select>
         </label>
 
-        <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-          4. Destination Academic Year (To)
+        <label className="rounded-2xl border border-purple-200/80 bg-gradient-to-br from-purple-50/70 via-white to-white p-3.5 shadow-2xs block">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 block">
+            4. Destination Academic Year (To)
+          </span>
           <select
-            className={`${inputCls} mt-1.5 w-full font-semibold`}
+            className={`${inputCls} mt-2 w-full font-semibold bg-white`}
             value={toYearId}
             onChange={(e) => setToYearId(e.target.value)}
           >
@@ -712,19 +722,27 @@ export function PromotionPage() {
 
       {/* VALIDATION & BLOCKER ADVICE */}
       {destinationMissing && !terminalClass && (
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <p className="font-bold">Upcoming Academic Year Required</p>
-            <p className="text-xs text-amber-800 leading-relaxed">
-              {laterYears.length === 0
-                ? `"${fromYear?.name}" is currently the latest year in the system. To advance students to the next class, please create the upcoming academic year first.`
-                : "Please select the destination academic year in dropdown #4 above to load available sections."}
-            </p>
-            <Link to="/school/academic-years" className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline pt-1">
-              Configure Academic Years <ArrowRight className="h-3 w-3" />
-            </Link>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-amber-200/90 bg-gradient-to-r from-amber-50 via-orange-50/50 to-white p-4 sm:p-5 shadow-2xs">
+          <div className="flex items-start gap-3.5">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-700 border border-amber-200">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-amber-950">Upcoming Academic Year Required</p>
+              <p className="text-xs text-amber-800 leading-relaxed max-w-2xl">
+                {laterYears.length === 0
+                  ? `"${fromYear?.name}" is currently the latest year in the system. To advance students to the next class, please create the upcoming academic year first.`
+                  : "Please select the destination academic year in dropdown #4 above to load available sections."}
+              </p>
+            </div>
           </div>
+          <Link
+            to="/school/academic-years"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm shrink-0 transition"
+          >
+            <span>Configure Academic Years</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       )}
 
@@ -1484,10 +1502,17 @@ type AlumniProfile = {
   firstName: string;
   fatherName: string;
   grandfatherName: string;
+  motherName?: string | null;
   phone: string | null;
   email?: string | null;
   hasLogin?: boolean;
   nationalId: string | null;
+  nationality?: string | null;
+  placeOfBirth?: string | null;
+  address?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
+  staffNotes?: string | null;
   dateOfBirth: string;
   photoUrl: string | null;
   startedAt: string | null;
@@ -1826,13 +1851,21 @@ export function AlumniProfilePage() {
   const location = useLocation();
   const isSuperAdminRoute = location.pathname.startsWith("/superadmin");
   const [editing, setEditing] = useState(false);
+  const [editError, setEditError] = useState("");
   const [editForm, setEditForm] = useState({
     firstName: "",
     fatherName: "",
     grandfatherName: "",
+    motherName: "",
     phone: "",
     email: "",
     nationalId: "",
+    nationality: "",
+    placeOfBirth: "",
+    address: "",
+    emergencyContactName: "",
+    emergencyContactPhone: "",
+    notes: "",
     gender: "MALE",
     dateOfBirth: "",
   });
@@ -1877,9 +1910,16 @@ export function AlumniProfilePage() {
         firstName: data.firstName,
         fatherName: data.fatherName,
         grandfatherName: data.grandfatherName,
+        motherName: data.motherName ?? "",
         phone: data.phone ?? "",
         email: data.email ?? "",
         nationalId: data.nationalId ?? "",
+        nationality: data.nationality ?? "",
+        placeOfBirth: data.placeOfBirth ?? "",
+        address: data.address ?? "",
+        emergencyContactName: data.emergencyContactName ?? "",
+        emergencyContactPhone: data.emergencyContactPhone ?? "",
+        notes: data.staffNotes ?? "",
         gender: data.gender === "Female" ? "FEMALE" : "MALE",
         dateOfBirth: data.dateOfBirth ? data.dateOfBirth.slice(0, 10) : "",
       });
@@ -1951,6 +1991,7 @@ export function AlumniProfilePage() {
     e.preventDefault();
     if (!profile) return;
     setError("");
+    setEditError("");
     try {
       await api(`/api/v1/students/${profile.studentId}`, {
         method: "PATCH",
@@ -1960,7 +2001,9 @@ export function AlumniProfilePage() {
       setMessage("Student information updated successfully.");
       await loadAlumniProfile();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update student details.");
+      const msg = caught instanceof Error ? caught.message : "Could not update student details.";
+      setEditError(msg);
+      setError(msg);
     }
   }
 
@@ -2337,6 +2380,49 @@ export function AlumniProfilePage() {
             </dl>
           </div>
 
+          {/* Personal & Family Details */}
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs space-y-4">
+            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+              Personal &amp; Family Information
+            </h3>
+            <dl className="grid gap-3 text-xs sm:text-sm sm:grid-cols-2 lg:grid-cols-3">
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <dt className="text-slate-400 font-medium">Father&apos;s Full Name</dt>
+                <dd className="font-bold text-slate-900 mt-0.5">{profile.fatherName} {profile.grandfatherName}</dd>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <dt className="text-slate-400 font-medium">Mother&apos;s Full Name</dt>
+                <dd className="font-bold text-slate-900 mt-0.5">{profile.motherName || "Not recorded"}</dd>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <dt className="text-slate-400 font-medium">Other Responsible / Emergency Contact</dt>
+                <dd className="font-bold text-slate-900 mt-0.5">
+                  {profile.emergencyContactName
+                    ? `${profile.emergencyContactName}${profile.emergencyContactPhone ? ` (${profile.emergencyContactPhone})` : ""}`
+                    : "None recorded"}
+                </dd>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <dt className="text-slate-400 font-medium">Nationality</dt>
+                <dd className="font-bold text-slate-900 mt-0.5">{profile.nationality || "—"}</dd>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <dt className="text-slate-400 font-medium">Place of Birth</dt>
+                <dd className="font-bold text-slate-900 mt-0.5">{profile.placeOfBirth || "—"}</dd>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <dt className="text-slate-400 font-medium">Residential Address</dt>
+                <dd className="font-bold text-slate-900 mt-0.5">{profile.address || "—"}</dd>
+              </div>
+            </dl>
+            {profile.staffNotes ? (
+              <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5 text-xs text-slate-700">
+                <span className="font-bold text-slate-900">Staff Notes: </span>
+                <span>{profile.staffNotes}</span>
+              </div>
+            ) : null}
+          </div>
+
           {/* Linked Parents Summary */}
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -2638,7 +2724,13 @@ export function AlumniProfilePage() {
               </button>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            {editError ? (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {editError}
+              </div>
+            ) : null}
+
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">First Name *</label>
                 <input
@@ -2666,6 +2758,16 @@ export function AlumniProfilePage() {
                   required
                   value={editForm.grandfatherName}
                   onChange={(e) => setEditForm({ ...editForm, grandfatherName: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Mother&apos;s Name <span className="font-normal text-slate-400">(Optional)</span></label>
+                <input
+                  type="text"
+                  value={editForm.motherName}
+                  onChange={(e) => setEditForm({ ...editForm, motherName: e.target.value })}
+                  placeholder="Enter mother's full name"
                   className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
                 />
               </div>
@@ -2726,6 +2828,73 @@ export function AlumniProfilePage() {
                   className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
                 />
               </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Nationality</label>
+                <input
+                  type="text"
+                  value={editForm.nationality}
+                  onChange={(e) => setEditForm({ ...editForm, nationality: e.target.value })}
+                  placeholder="e.g. Somali"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Place of Birth</label>
+                <input
+                  type="text"
+                  value={editForm.placeOfBirth}
+                  onChange={(e) => setEditForm({ ...editForm, placeOfBirth: e.target.value })}
+                  placeholder="City / Region"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Residential Address</label>
+                <input
+                  type="text"
+                  value={editForm.address}
+                  onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                  placeholder="District / Street"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Emergency Contact Name</label>
+                <input
+                  type="text"
+                  value={editForm.emergencyContactName}
+                  onChange={(e) => setEditForm({ ...editForm, emergencyContactName: e.target.value })}
+                  placeholder="Contact person"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Emergency Contact Phone</label>
+                <input
+                  type="text"
+                  value={editForm.emergencyContactPhone}
+                  onChange={(e) => setEditForm({ ...editForm, emergencyContactPhone: e.target.value })}
+                  placeholder="+252..."
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Staff Notes</label>
+              <textarea
+                rows={2}
+                value={editForm.notes}
+                onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                placeholder="Optional administrative notes..."
+                className="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-2.5 text-xs font-semibold focus:bg-white focus:border-indigo-600 outline-none transition"
+              />
             </div>
 
             <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">

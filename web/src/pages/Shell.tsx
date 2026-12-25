@@ -1855,7 +1855,7 @@ export function SuperAdminHome({ user }: { user?: SessionUser } = {}) {
                 onClick={() => setCreateSchoolOpen(true)}
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>Add New Campus</span>
+                <span>Add New branche</span>
               </button>
             </div>
 

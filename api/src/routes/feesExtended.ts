@@ -2371,6 +2371,7 @@ async function buildFeesFinancialSummary(params: {
         amountCents: true,
         discountCents: true,
         paidCents: true,
+        feeConfigSnapshot: true,
       },
     }),
     prisma.paymentAllocation.findMany({
@@ -2412,14 +2413,21 @@ async function buildFeesFinancialSummary(params: {
     totalPaidCents += paid;
     totalOutstandingCents += out;
 
-    const cur = byCategory.get(f.type) ?? { type: f.type, grossCents: 0, discountCents: 0, waivedCents: 0, paidCents: 0, outstandingCents: 0, count: 0 };
+    const categoryKey =
+      f.type === "OTHER" &&
+      f.feeConfigSnapshot &&
+      typeof f.feeConfigSnapshot === "object" &&
+      (f.feeConfigSnapshot as { kind?: string }).kind === "DOCUMENT_ISSUANCE_FEE"
+        ? "DOCUMENT_ISSUANCE"
+        : f.type;
+    const cur = byCategory.get(categoryKey) ?? { type: categoryKey, grossCents: 0, discountCents: 0, waivedCents: 0, paidCents: 0, outstandingCents: 0, count: 0 };
     cur.grossCents += gross;
     cur.discountCents += disc;
     cur.waivedCents += waived;
     cur.paidCents += paid;
     cur.outstandingCents += out;
     cur.count += 1;
-    byCategory.set(f.type, cur);
+    byCategory.set(categoryKey, cur);
   }
 
   const byMethodMap = new Map<string, { paymentMethod: string; amountCents: number; count: number }>();

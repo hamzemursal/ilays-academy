@@ -157,15 +157,15 @@ employeeManagementRouter.get(
           ...(status === "ACTIVE" ? { status: "ACTIVE" } : status === "DISABLED" ? { status: "DISABLED" } : {}),
           ...(q
             ? {
-                OR: [
-                  { employeeCode: { contains: q, mode: "insensitive" } },
-                  { firstName: { contains: q, mode: "insensitive" } },
-                  { lastName: { contains: q, mode: "insensitive" } },
-                  { phone: { contains: q, mode: "insensitive" } },
-                  { email: { contains: q, mode: "insensitive" } },
-                  { nationalId: { contains: q, mode: "insensitive" } },
-                ],
-              }
+              OR: [
+                { employeeCode: { contains: q, mode: "insensitive" } },
+                { firstName: { contains: q, mode: "insensitive" } },
+                { lastName: { contains: q, mode: "insensitive" } },
+                { phone: { contains: q, mode: "insensitive" } },
+                { email: { contains: q, mode: "insensitive" } },
+                { nationalId: { contains: q, mode: "insensitive" } },
+              ],
+            }
             : {}),
         },
         include: {
@@ -1158,13 +1158,13 @@ employeeManagementRouter.get(
           closedReason: a.closedReason,
           currentBranch: activeBranchRecord
             ? {
-                schoolId: activeBranchRecord.school.id,
-                schoolPublicId: activeBranchRecord.school.publicId,
-                schoolName: activeBranchRecord.school.name,
-                code: activeBranchRecord.school.code,
-                assignedAt: activeBranchRecord.assignedAt,
-                status: activeBranchRecord.status,
-              }
+              schoolId: activeBranchRecord.school.id,
+              schoolPublicId: activeBranchRecord.school.publicId,
+              schoolName: activeBranchRecord.school.name,
+              code: activeBranchRecord.school.code,
+              assignedAt: activeBranchRecord.assignedAt,
+              status: activeBranchRecord.status,
+            }
             : null,
           branches: a.branches
             .filter((b) => b.status === "ACTIVE")
@@ -1387,8 +1387,8 @@ employeeManagementRouter.post(
       const body = schema.safeParse(req.body);
       const targetSchoolIds = body.success
         ? (body.data.schoolIds && body.data.schoolIds.length > 0
-            ? body.data.schoolIds
-            : body.data.schoolId
+          ? body.data.schoolIds
+          : body.data.schoolId
             ? [body.data.schoolId]
             : [])
         : [];
@@ -1689,13 +1689,13 @@ employeeManagementRouter.get(
           lifecycleStatus,
           currentBranch: activeBranch
             ? {
-                schoolId: activeBranch.school.id,
-                schoolPublicId: activeBranch.school.publicId,
-                schoolName: activeBranch.school.name,
-                code: activeBranch.school.code,
-                assignedAt: activeBranch.assignedAt,
-                status: activeBranch.status,
-              }
+              schoolId: activeBranch.school.id,
+              schoolPublicId: activeBranch.school.publicId,
+              schoolName: activeBranch.school.name,
+              code: activeBranch.school.code,
+              assignedAt: activeBranch.assignedAt,
+              status: activeBranch.status,
+            }
             : null,
         },
         audits,
@@ -2176,14 +2176,14 @@ employeeManagementRouter.get(
           ...(status ? { status: status as any } : {}),
           ...(q
             ? {
-                OR: [
-                  { publicId: { contains: q, mode: "insensitive" } },
-                  { user: { firstName: { contains: q, mode: "insensitive" } } },
-                  { user: { lastName: { contains: q, mode: "insensitive" } } },
-                  { user: { email: { contains: q, mode: "insensitive" } } },
-                  { phone: { contains: q, mode: "insensitive" } },
-                ],
-              }
+              OR: [
+                { publicId: { contains: q, mode: "insensitive" } },
+                { user: { firstName: { contains: q, mode: "insensitive" } } },
+                { user: { lastName: { contains: q, mode: "insensitive" } } },
+                { user: { email: { contains: q, mode: "insensitive" } } },
+                { phone: { contains: q, mode: "insensitive" } },
+              ],
+            }
             : {}),
         },
         include: {
@@ -2540,8 +2540,8 @@ employeeManagementRouter.post(
       const body = schema.safeParse(req.body);
       const targetSchoolIds = body.success
         ? (body.data.schoolIds && body.data.schoolIds.length > 0
-            ? body.data.schoolIds
-            : body.data.schoolId
+          ? body.data.schoolIds
+          : body.data.schoolId
             ? [body.data.schoolId]
             : [])
         : [];
@@ -3419,11 +3419,11 @@ employeeManagementRouter.post(
         }),
         ...(acc.employeeId
           ? [
-              prisma.employee.update({
-                where: { id: acc.employeeId },
-                data: { photoUrl: stored.photoUrl, photoStorageKey: stored.photoStorageKey },
-              }),
-            ]
+            prisma.employee.update({
+              where: { id: acc.employeeId },
+              data: { photoUrl: stored.photoUrl, photoStorageKey: stored.photoStorageKey },
+            }),
+          ]
           : []),
       ]);
 
@@ -3464,7 +3464,7 @@ employeeManagementRouter.delete(
 
       const otherBranches = branchLink.accountant.branches.filter((b) => b.schoolId !== adminSchool.id);
       if (req.authUser!.role === "SCHOOL_ADMIN" && otherBranches.length === 0) {
-        throw new HttpError(403, "Only Super Admin can remove an accountant's last branch or manage Central Accountants.");
+        throw new HttpError(403, "Only Super Admin can remove an accountant. s last branch or manage Central Accountants.");
       }
 
       await prisma.$transaction(async (tx) => {

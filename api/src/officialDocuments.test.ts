@@ -5,6 +5,10 @@ import test from "node:test";
 import { getBrandingAvailability, getBrandingAssetBuffer } from "./lib/branding.js";
 import { validateDuplicateFeeInput } from "./routes/officialDocuments.js";
 import {
+  getBranchDocumentIssuanceFeeConfig,
+  saveBranchDocumentIssuanceFeeConfig,
+} from "./lib/documentIssuanceFeeConfig.js";
+import {
   getBranchExitFeeConfig,
   resolveStandardExitFeeCents,
   saveBranchExitFeeConfig,
@@ -228,4 +232,29 @@ test("Duplicate CUSTOM_FEE requires mandatory feeReason (min 5 chars)", () => {
   });
   assert.equal(valid.baseAmountCents, 1500);
   assert.equal(valid.feeReason, "Approved custom replacement fee");
+});
+
+test("Branch-specific Official Document Issuance Fee config saves atomically and defaults to 0", async () => {
+  const schoolA = `test-docfee-a-${Date.now()}`;
+  const schoolB = `test-docfee-b-${Date.now()}`;
+  const dirA = path.join(process.cwd(), "storage", "school-config", schoolA);
+  try {
+    const defB = await getBranchDocumentIssuanceFeeConfig(schoolB);
+    assert.equal(defB.amountCents, 0);
+
+    await saveBranchDocumentIssuanceFeeConfig({
+      schoolId: schoolA,
+      amountCents: 1000,
+      currency: "USD",
+      updatedAt: new Date().toISOString(),
+      updatedByUserId: "u1",
+      updatedByName: "Admin A",
+    });
+
+    const loadedA = await getBranchDocumentIssuanceFeeConfig(schoolA);
+    assert.equal(loadedA.amountCents, 1000);
+    assert.equal(loadedA.currency, "USD");
+  } finally {
+    await rm(dirA, { recursive: true, force: true });
+  }
 });

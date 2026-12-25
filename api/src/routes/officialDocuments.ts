@@ -1,11 +1,19 @@
 import { Router } from "express";
+import { LevelCode, StudentStatus } from "@prisma/client";
 import { z } from "zod";
+import { levelLabel } from "../lib/levels.js";
+import {
+  createNewBillableDocumentRequest,
+  ensureInitialDocumentIssuanceFee,
+  getStudentDocumentFinancialSummary,
+} from "../lib/documentIssuanceFees.js";
 import { writeAudit } from "../lib/audit.js";
 import { getBrandingAvailability } from "../lib/branding.js";
 import { postJournalEntry } from "../lib/ledger.js";
 import {
   buildDefaultEditableFields,
   createDocumentId,
+  deleteDraftOfficialDocument,
   DOCUMENT_TYPE_LABELS,
   getOfficialDocumentManifest,
   listStudentOfficialDocuments,
@@ -82,40 +90,87 @@ officialDocumentsRouter.get("/official-documents/students", async (req, res, nex
   try {
     const { school } = await schoolOfAdmin(req.authUser!.id);
     const q = String(req.query.q || "").trim();
-    const students = await prisma.student.findMany({
-      where: {
-        organizationId: school.organizationId,
-        enrollments: { some: { schoolId: school.id } },
-        ...(q
-          ? {
-              OR: [
-                { firstName: { contains: q, mode: "insensitive" } },
-                { fatherName: { contains: q, mode: "insensitive" } },
-                { permanentId: { contains: q, mode: "insensitive" } },
-              ],
-            }
-          : {}),
-      },
-      take: 30,
-      orderBy: { createdAt: "desc" },
-      include: {
-        enrollments: {
-          where: { schoolId: school.id },
-          orderBy: { academicYear: { startDate: "desc" } },
-          take: 1,
-          include: { academicYear: { select: { name: true } }, classGroup: { select: { level: true } }, section: { select: { name: true } } },
+    const academicYearId = String(req.query.academicYearId || "").trim();
+    const level = String(req.query.level || "").trim();
+    const sectionName = String(req.query.sectionName || "").trim();
+    const status = String(req.query.status || "").trim();
+
+    const enrollmentFilter: Record<string, unknown> = { schoolId: school.id };
+    if (academicYearId) enrollmentFilter.academicYearId = academicYearId;
+    if (level && Object.values(LevelCode).includes(level as LevelCode)) {
+      enrollmentFilter.classGroup = { level: level as LevelCode };
+    }
+    if (sectionName) enrollmentFilter.section = { name: sectionName };
+
+    const [students, branchYears, branchClassGroups] = await Promise.all([
+      prisma.student.findMany({
+        where: {
+          organizationId: school.organizationId,
+          ...(status && Object.values(StudentStatus).includes(status as StudentStatus)
+            ? { status: status as StudentStatus }
+            : {}),
+          enrollments: { some: enrollmentFilter },
+          ...(q
+            ? {
+                OR: [
+                  { firstName: { contains: q, mode: "insensitive" } },
+                  { fatherName: { contains: q, mode: "insensitive" } },
+                  { grandfatherName: { contains: q, mode: "insensitive" } },
+                  { permanentId: { contains: q, mode: "insensitive" } },
+                ],
+              }
+            : {}),
         },
-      },
-    });
+        take: 60,
+        orderBy: [{ firstName: "asc" }, { fatherName: "asc" }],
+        include: {
+          enrollments: {
+            where: enrollmentFilter,
+            orderBy: { academicYear: { startDate: "desc" } },
+            take: 1,
+            include: {
+              academicYear: { select: { id: true, name: true } },
+              classGroup: { select: { level: true } },
+              section: { select: { name: true } },
+            },
+          },
+        },
+      }),
+      prisma.academicYear.findMany({
+        where: { schoolId: school.id },
+        orderBy: { startDate: "desc" },
+        select: { id: true, name: true, isCurrent: true },
+      }),
+      prisma.classGroup.findMany({
+        where: { schoolId: school.id, ...(academicYearId ? { academicYearId } : {}) },
+        select: { level: true, sections: { select: { name: true }, orderBy: { name: "asc" } } },
+      }),
+    ]);
+
+    const uniqueLevels = Array.from(new Set(branchClassGroups.map((cg) => cg.level))).map((lvl) => ({
+      value: lvl,
+      label: levelLabel(lvl),
+    }));
+    const uniqueSections = Array.from(
+      new Set(branchClassGroups.flatMap((cg) => cg.sections.map((sec) => sec.name))),
+    ).sort();
+
     res.json({
       students: students.map((s) => ({
         id: s.id,
         permanentId: s.permanentId,
         fullName: `${s.firstName} ${s.fatherName} ${s.grandfatherName}`.replace(/\s+/g, " ").trim(),
         status: s.status,
-        latestClass: s.enrollments[0] ? `${s.enrollments[0].classGroup.level}${s.enrollments[0].section ? ` (${s.enrollments[0].section.name})` : ""}` : "—",
+        latestClass: s.enrollments[0]
+          ? `${levelLabel(s.enrollments[0].classGroup.level)}${s.enrollments[0].section ? ` (Sec ${s.enrollments[0].section.name})` : ""}`
+          : "—",
         latestYear: s.enrollments[0]?.academicYear.name ?? "—",
       })),
+      filters: {
+        years: branchYears,
+        levels: uniqueLevels,
+        sections: uniqueSections,
+      },
     });
   } catch (err) {
     next(err);
@@ -126,13 +181,39 @@ officialDocumentsRouter.get("/official-documents/student/:studentId", async (req
   try {
     const { school } = await schoolOfAdmin(req.authUser!.id);
     const studentId = String(req.params.studentId);
-    const [context, documents, branding] = await Promise.all([
+    const [context, documents, branding, financialSummary] = await Promise.all([
       loadVerifiedStudentDocumentContext(school.id, studentId),
       listStudentOfficialDocuments(school.id, studentId),
       getBrandingAvailability(),
+      getStudentDocumentFinancialSummary(school.id, studentId),
     ]);
     if (!context) throw new HttpError(404, "Student was not found in this branch.");
-    res.json({ context, documents, branding });
+    res.json({ context, documents, branding, financialSummary });
+  } catch (err) {
+    next(err);
+  }
+});
+
+officialDocumentsRouter.get("/official-documents/student/:studentId/financial-summary", async (req, res, next) => {
+  try {
+    const { school } = await schoolOfAdmin(req.authUser!.id);
+    const context = await loadVerifiedStudentDocumentContext(school.id, String(req.params.studentId));
+    if (!context) throw new HttpError(404, "Student was not found in this branch.");
+    const summary = await getStudentDocumentFinancialSummary(school.id, context.student.id);
+    res.json(summary);
+  } catch (err) {
+    next(err);
+  }
+});
+
+officialDocumentsRouter.post("/official-documents/student/:studentId/new-billable-request", async (req, res, next) => {
+  try {
+    const { school } = await schoolOfAdmin(req.authUser!.id);
+    const context = await loadVerifiedStudentDocumentContext(school.id, String(req.params.studentId));
+    if (!context) throw new HttpError(404, "Student was not found in this branch.");
+    const fee = await createNewBillableDocumentRequest(school.id, context.student.id, req.authUser!.id);
+    const summary = await getStudentDocumentFinancialSummary(school.id, context.student.id);
+    res.status(201).json({ fee, financialSummary: summary });
   } catch (err) {
     next(err);
   }
@@ -151,6 +232,15 @@ officialDocumentsRouter.post("/official-documents/draft", async (req, res, next)
 
     const context = await loadVerifiedStudentDocumentContext(school.id, body.data.studentId);
     if (!context) throw new HttpError(404, "Student was not found in this branch.");
+
+    // Reuse an existing DRAFT of the same documentType for this student to prevent accidental duplicate drafts
+    const existingDocs = await listStudentOfficialDocuments(school.id, context.student.id);
+    const existingDraft = existingDocs.find(
+      (d) => d.documentType === body.data.documentType && d.status === "DRAFT",
+    );
+    if (existingDraft) {
+      return res.status(200).json(existingDraft);
+    }
 
     const meta = DOCUMENT_TYPE_LABELS[body.data.documentType];
     const seq = await nextDocSeq(school.id, meta.prefix);
@@ -187,6 +277,7 @@ officialDocumentsRouter.post("/official-documents/draft", async (req, res, next)
     };
 
     await saveOfficialDocumentManifest(manifest);
+    await ensureInitialDocumentIssuanceFee(school.id, context.student.id, req.authUser!.id);
     await writeAudit({
       schoolId: school.id,
       actorUserId: req.authUser!.id,
@@ -202,24 +293,58 @@ officialDocumentsRouter.post("/official-documents/draft", async (req, res, next)
   }
 });
 
+officialDocumentsRouter.delete("/official-documents/:docId", async (req, res, next) => {
+  try {
+    const { school } = await schoolOfAdmin(req.authUser!.id);
+    const studentId = String(req.query.studentId || "");
+    if (!studentId) throw new HttpError(400, "studentId query parameter is required.");
+
+    const manifest = await getOfficialDocumentManifest(school.id, studentId, String(req.params.docId));
+    if (!manifest) throw new HttpError(404, "Official document was not found.");
+    if (manifest.status !== "DRAFT") {
+      throw new HttpError(409, "Approved official documents are immutable and cannot be deleted.");
+    }
+
+    await deleteDraftOfficialDocument(manifest);
+    await writeAudit({
+      schoolId: school.id,
+      actorUserId: req.authUser!.id,
+      action: "OFFICIAL_DOCUMENT_DRAFT_DELETED",
+      entityType: "OfficialDocument",
+      entityId: manifest.id,
+      summary: `Deleted unused draft ${manifest.documentNumber} for ${manifest.snapshot.student.fullName}.`,
+    });
+
+    res.json({ deleted: true, id: manifest.id, documentNumber: manifest.documentNumber });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const editableFieldsSchema = z.object({
+  recipientName: z.string().max(200),
+  salutation: z.string().max(200),
+  openingParagraph: z.string().max(3000),
+  bodyParagraph: z.string().max(4000),
+  closingParagraph: z.string().max(3000),
+  conductRemarks: z.string().max(1000),
+  destinationSchool: z.string().max(300),
+  transferReason: z.string().max(1000),
+  signatoryName: z.string().max(200),
+  signatoryTitle: z.string().max(200),
+  motherName: z.string().max(160).optional(),
+  fatherName: z.string().max(160).optional(),
+  textAlign: z.enum(["left", "center", "right", "justify"]).optional(),
+  fontSize: z.enum(["sm", "md", "lg"]).optional(),
+});
+
 officialDocumentsRouter.patch("/official-documents/:docId", async (req, res, next) => {
   try {
     const { school, actorName } = await schoolOfAdmin(req.authUser!.id);
     const body = z
       .object({
         studentId: z.string().min(1),
-        editableFields: z.object({
-          recipientName: z.string().max(200),
-          salutation: z.string().max(200),
-          openingParagraph: z.string().max(3000),
-          bodyParagraph: z.string().max(4000),
-          closingParagraph: z.string().max(3000),
-          conductRemarks: z.string().max(1000),
-          destinationSchool: z.string().max(300),
-          transferReason: z.string().max(1000),
-          signatoryName: z.string().max(200),
-          signatoryTitle: z.string().max(200),
-        }),
+        editableFields: editableFieldsSchema,
       })
       .safeParse(req.body);
     if (!body.success) throw new HttpError(400, "Invalid document edit payload.");
@@ -251,6 +376,15 @@ officialDocumentsRouter.patch("/official-documents/:docId", async (req, res, nex
       });
     }
 
+    const nextMotherName = body.data.editableFields.motherName?.trim();
+    if (nextMotherName) {
+      manifest.snapshot.student.motherName = nextMotherName;
+      await prisma.$executeRaw`UPDATE "Student" SET "motherName" = ${nextMotherName} WHERE "id" = ${manifest.studentId} AND ("motherName" IS NULL OR "motherName" = '')`;
+    }
+    if (body.data.editableFields.fatherName?.trim()) {
+      manifest.snapshot.student.fatherName = body.data.editableFields.fatherName.trim();
+    }
+
     await saveOfficialDocumentManifest(manifest);
     await writeAudit({
       schoolId: school.id,
@@ -270,13 +404,44 @@ officialDocumentsRouter.patch("/official-documents/:docId", async (req, res, nex
 officialDocumentsRouter.post("/official-documents/:docId/approve", async (req, res, next) => {
   try {
     const { school, actorName } = await schoolOfAdmin(req.authUser!.id);
-    const body = z.object({ studentId: z.string().min(1) }).safeParse(req.body);
+    const body = z
+      .object({
+        studentId: z.string().min(1),
+        editableFields: editableFieldsSchema.optional(),
+      })
+      .safeParse(req.body);
     if (!body.success) throw new HttpError(400, "studentId is required.");
 
     const manifest = await getOfficialDocumentManifest(school.id, body.data.studentId, String(req.params.docId));
     if (!manifest) throw new HttpError(404, "Official document was not found.");
 
     const now = new Date().toISOString();
+    if (body.data.editableFields) {
+      const nextVersion = manifest.status === "APPROVED" ? manifest.version + 1 : manifest.version;
+      manifest.editableFields = body.data.editableFields;
+      manifest.version = nextVersion;
+      const existingV = manifest.versions.find((v) => v.version === nextVersion);
+      if (existingV) {
+        existingV.updatedAt = now;
+        existingV.updatedByName = actorName;
+      } else {
+        manifest.versions.push({
+          version: nextVersion,
+          status: "APPROVED",
+          updatedAt: now,
+          updatedByName: actorName,
+        });
+      }
+      const nextMotherName = body.data.editableFields.motherName?.trim();
+      if (nextMotherName) {
+        manifest.snapshot.student.motherName = nextMotherName;
+        await prisma.$executeRaw`UPDATE "Student" SET "motherName" = ${nextMotherName} WHERE "id" = ${manifest.studentId} AND ("motherName" IS NULL OR "motherName" = '')`;
+      }
+      if (body.data.editableFields.fatherName?.trim()) {
+        manifest.snapshot.student.fatherName = body.data.editableFields.fatherName.trim();
+      }
+    }
+
     manifest.status = "APPROVED";
     manifest.approvedByUserId = req.authUser!.id;
     manifest.approvedByName = actorName;

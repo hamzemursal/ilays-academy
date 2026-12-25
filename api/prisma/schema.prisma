@@ -308,6 +308,7 @@ model Student {
   firstName        String
   fatherName       String
   grandfatherName  String
+  motherName       String?
   gender           Gender
   dateOfBirth      DateTime
   admissionDate    DateTime?

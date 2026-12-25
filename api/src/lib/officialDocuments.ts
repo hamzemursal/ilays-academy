@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import PDFDocument from "pdfkit";
 import {
@@ -119,6 +119,8 @@ export type VerifiedStudentDocumentContext = {
     permanentId: string;
     secondaryPermanentId: string | null;
     fullName: string;
+    fatherName?: string;
+    motherName?: string | null;
     gender: string | null;
     dateOfBirth: string | null;
     status: string;
@@ -147,7 +149,49 @@ export type EditableDocumentFields = {
   transferReason: string;
   signatoryName: string;
   signatoryTitle: string;
+  motherName?: string;
+  fatherName?: string;
+  textAlign?: "left" | "center" | "right" | "justify";
+  fontSize?: "sm" | "md" | "lg";
 };
+
+export type RichTextRun = {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  color?: string;
+};
+
+/** Parse lightweight inline formatting (**bold**, *italic*, [color=#HEX]...[/color]) safely. */
+export function parseRichTextRuns(input: string): RichTextRun[] {
+  if (!input) return [];
+  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*]+\*|\[color=(#[0-9a-fA-F]{6})\][\s\S]*?\[\/color\])/g;
+  const runs: RichTextRun[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = tokenRegex.exec(input)) !== null) {
+    if (match.index > lastIndex) {
+      runs.push({ text: input.slice(lastIndex, match.index) });
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**")) {
+      runs.push({ text: token.slice(2, -2), bold: true });
+    } else if (token.startsWith("*") && token.endsWith("*")) {
+      runs.push({ text: token.slice(1, -1), italic: true });
+    } else if (token.startsWith("[color=")) {
+      const hex = match[2];
+      const inner = token.replace(/^\[color=#[0-9a-fA-F]{6}\]/, "").replace(/\[\/color\]$/, "");
+      const innerRuns = parseRichTextRuns(inner).map((r) => ({ ...r, color: r.color || hex }));
+      runs.push(...innerRuns);
+    }
+    lastIndex = match.index + token.length;
+  }
+  if (lastIndex < input.length) {
+    runs.push({ text: input.slice(lastIndex) });
+  }
+  return runs;
+}
 
 export type OfficialDocumentVersionEntry = {
   version: number;
@@ -419,6 +463,8 @@ export async function loadVerifiedStudentDocumentContext(
       permanentId: student.permanentId,
       secondaryPermanentId: student.secondaryPermanentId,
       fullName,
+      fatherName: `${student.fatherName} ${student.grandfatherName}`.replace(/\s+/g, " ").trim(),
+      motherName: (student as { motherName?: string | null }).motherName ?? null,
       gender: student.gender,
       dateOfBirth: student.dateOfBirth ? student.dateOfBirth.toISOString() : null,
       status: student.status,
@@ -463,6 +509,8 @@ export function buildDefaultEditableFields(
       transferReason: "",
       signatoryName: "Office of the Principal",
       signatoryTitle: `${INSTITUTION_NAME} Headteacher`,
+      motherName: ctx.student.motherName || "",
+      fatherName: ctx.student.fatherName || "",
     };
   }
 
@@ -478,6 +526,8 @@ export function buildDefaultEditableFields(
       transferReason: "",
       signatoryName: "Office of the Principal",
       signatoryTitle: `${INSTITUTION_NAME} Headteacher`,
+      motherName: ctx.student.motherName || "",
+      fatherName: ctx.student.fatherName || "",
     };
   }
 
@@ -496,6 +546,8 @@ export function buildDefaultEditableFields(
       transferReason: "",
       signatoryName: "School Bursar & Principal",
       signatoryTitle: "Authorized Signatory",
+      motherName: ctx.student.motherName || "",
+      fatherName: ctx.student.fatherName || "",
     };
   }
 
@@ -510,6 +562,8 @@ export function buildDefaultEditableFields(
     transferReason: "",
     signatoryName: "Office of the Principal",
     signatoryTitle: `${INSTITUTION_NAME} Headteacher`,
+    motherName: ctx.student.motherName || "",
+    fatherName: ctx.student.fatherName || "",
   };
 }
 
@@ -577,6 +631,13 @@ export async function readGeneratedDocumentFile(
   } catch {
     return null;
   }
+}
+
+export async function deleteDraftOfficialDocument(manifest: OfficialDocumentManifest): Promise<void> {
+  if (manifest.status !== "DRAFT") {
+    throw new Error("Approved official documents are immutable and cannot be deleted.");
+  }
+  await rm(docStorageDir(manifest.schoolId, manifest.studentId, manifest.id), { recursive: true, force: true });
 }
 
 export function createDocumentId() {
@@ -675,7 +736,9 @@ export async function renderOfficialDocumentPdf(
     doc.text(
       duplicateCopy
         ? `DUPLICATE COPY (${duplicateCopy.duplicateNumber})  •  ${formatHumanDate(manifest.approvedAt || manifest.updatedAt)}`
-        : `Date: ${formatHumanDate(manifest.approvedAt || manifest.updatedAt)}   (${manifest.status} v${manifest.version})`,
+        : manifest.status === "APPROVED"
+          ? `Date: ${formatHumanDate(manifest.approvedAt || manifest.updatedAt)}`
+          : `Date: ${formatHumanDate(manifest.updatedAt)}   (DRAFT)`,
       margin,
       y,
       { width: contentWidth, align: "right" },
@@ -693,13 +756,16 @@ export async function renderOfficialDocumentPdf(
       y += 24;
     }
 
-    // Student Identity Grid (matching Ilays Transcript header table)
+    // Student Identity Grid (matching Ilays Transcript header table: Student, Father, Mother, School)
     const curEnr = ctx.currentEnrollment;
     const halfW = contentWidth / 2;
+    const fatherDisplay = (fields.fatherName || ctx.student.fatherName || "").trim() || "N/A";
+    const motherDisplay = (fields.motherName || ctx.student.motherName || "").trim() || "N/A";
     doc.lineWidth(0.7).strokeColor(BRAND.gridBorder);
-    doc.rect(margin, y, contentWidth, 44).fillAndStroke(BRAND.lightGrey, BRAND.gridBorder);
-    doc.moveTo(margin + halfW, y).lineTo(margin + halfW, y + 44).stroke();
-    doc.moveTo(margin, y + 22).lineTo(margin + contentWidth, y + 22).stroke();
+    doc.rect(margin, y, contentWidth, 64).fillAndStroke(BRAND.lightGrey, BRAND.gridBorder);
+    doc.moveTo(margin + halfW, y).lineTo(margin + halfW, y + 64).stroke();
+    doc.moveTo(margin, y + 21).lineTo(margin + contentWidth, y + 21).stroke();
+    doc.moveTo(margin, y + 42).lineTo(margin + contentWidth, y + 42).stroke();
 
     doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(8.5).text(`Student name: `, margin + 6, y + 6, { continued: true });
     doc.font("Helvetica").text(ctx.student.fullName);
@@ -708,41 +774,75 @@ export async function renderOfficialDocumentPdf(
       `${curEnr ? `${curEnr.classLabel}${curEnr.sectionName ? ` (${curEnr.sectionName})` : ""}` : "N/A"} — ${curEnr?.academicYearName || "N/A"}`,
     );
 
-    doc.font("Helvetica-Bold").text(`Student ID: `, margin + 6, y + 28, { continued: true });
+    doc.font("Helvetica-Bold").text(`Mother's name: `, margin + 6, y + 27, { continued: true });
+    doc.font("Helvetica").text(motherDisplay);
+    doc.font("Helvetica-Bold").text(`Father's name: `, margin + halfW + 6, y + 27, { continued: true });
+    doc.font("Helvetica").text(fatherDisplay);
+
+    doc.font("Helvetica-Bold").text(`Student ID: `, margin + 6, y + 48, { continued: true });
     doc.font("Helvetica").text(
       `${ctx.student.permanentId}${ctx.student.secondaryPermanentId ? ` / ${ctx.student.secondaryPermanentId}` : ""}  |  Gender: ${ctx.student.gender || "N/A"}`,
     );
-    doc.font("Helvetica-Bold").text(`School name: `, margin + halfW + 6, y + 28, { continued: true });
+    doc.font("Helvetica-Bold").text(`School name: `, margin + halfW + 6, y + 48, { continued: true });
     doc.font("Helvetica").text(INSTITUTION_NAME);
-    y += 54;
+    y += 74;
 
-    // Document-specific body
+    // Document-specific body (supports bold, italic, colors, alignment, and font size across all 7 documents)
     const isLetter = manifest.documentType === "RECOMMENDATION_LETTER" || manifest.documentType === "CHARACTER_CERTIFICATE";
+    const bodyAlign = fields.textAlign || (isLetter ? "justify" : "left");
+    const bodyFontSize = fields.fontSize === "lg" ? 11 : fields.fontSize === "sm" ? 9 : isLetter ? 10 : 9.5;
+
+    const renderPdfRichParagraph = (rawText: string, startY: number, align: "left" | "center" | "right" | "justify", size: number) => {
+      const runs = parseRichTextRuns(rawText);
+      if (runs.length === 0) return startY;
+      doc.fontSize(size);
+      runs.forEach((run, idx) => {
+        const isLast = idx === runs.length - 1;
+        const fontName =
+          run.bold && run.italic
+            ? "Helvetica-BoldOblique"
+            : run.bold
+              ? "Helvetica-Bold"
+              : run.italic
+                ? "Helvetica-Oblique"
+                : "Helvetica";
+        doc.fillColor(run.color || BRAND.ink).font(fontName);
+        if (idx === 0) {
+          doc.text(run.text, margin, startY, {
+            width: contentWidth,
+            align,
+            lineGap: 3,
+            continued: !isLast,
+          });
+        } else {
+          doc.text(run.text, {
+            width: contentWidth,
+            align,
+            lineGap: 3,
+            continued: !isLast,
+          });
+        }
+      });
+      return doc.y + 9;
+    };
+
     if (isLetter) {
       if (fields.recipientName) {
         doc.fillColor(BRAND.slate500).font("Helvetica-Bold").fontSize(9.5).text(`To: ${fields.recipientName}`, margin, y);
         y += 15;
       }
-      doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(10.5).text(fields.salutation, margin, y);
-      y += 18;
+      if (fields.salutation) {
+        doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(bodyFontSize + 0.5).text(fields.salutation, margin, y);
+        y += 17;
+      }
       for (const para of [fields.openingParagraph, fields.bodyParagraph, fields.closingParagraph]) {
         if (!para) continue;
-        doc.fillColor(BRAND.ink).font("Helvetica").fontSize(10).text(para, margin, y, {
-          width: contentWidth,
-          align: "justify",
-          lineGap: 3,
-        });
-        y = doc.y + 10;
+        y = renderPdfRichParagraph(para, y, bodyAlign, bodyFontSize);
       }
     } else {
-      doc.fillColor(BRAND.slate700).font("Helvetica").fontSize(9).text(fields.openingParagraph, margin, y, {
-        width: contentWidth,
-        lineGap: 2.5,
-      });
-      y = doc.y + 8;
-      if (fields.bodyParagraph) {
-        doc.text(fields.bodyParagraph, margin, y, { width: contentWidth, lineGap: 2.5 });
-        y = doc.y + 10;
+      for (const para of [fields.openingParagraph, fields.bodyParagraph, fields.closingParagraph]) {
+        if (!para) continue;
+        y = renderPdfRichParagraph(para, y, bodyAlign, bodyFontSize);
       }
     }
 
@@ -1006,20 +1106,13 @@ export async function renderOfficialDocumentPdf(
     doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(9.5).text(fields.signatoryName || "School Headteacher", margin, sigY + 6);
     doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(8).text(fields.signatoryTitle || "School Headteacher / Principal", margin, sigY + 18);
 
-    // Official Stamp Area
-    doc.roundedRect(contentWidth - 82, sigY - 48, 120, 62, 6).strokeColor(BRAND.border).dash(3, { space: 2 }).stroke();
-    doc.undash();
+    // Official Stamp Area (clean blank space for physical school stamp unless digital stamp is configured)
     if (stampBuf) {
       try {
         doc.image(stampBuf, contentWidth - 62, sigY - 44, { width: 80 });
       } catch {
-        // fallback blank
+        // leave clean blank space
       }
-    } else {
-      doc.fillColor(BRAND.slate500).font("Helvetica").fontSize(7.5).text("OFFICIAL SCHOOL STAMP", contentWidth - 76, sigY - 20, {
-        width: 108,
-        align: "center",
-      });
     }
 
     doc.strokeColor(BRAND.border).lineWidth(0.5).moveTo(margin, 782).lineTo(margin + contentWidth, 782).stroke();
@@ -1086,7 +1179,7 @@ export async function renderOfficialDocumentDocx(
                       new Paragraph({
                         alignment: AlignmentType.CENTER,
                         children: [
-                          new TextRun({ text: ctx.school.name.toUpperCase(), bold: true, size: 32, color: "2B4C9B" }),
+                          new TextRun({ text: INSTITUTION_NAME.toUpperCase(), bold: true, size: 32, color: "2B4C9B" }),
                         ],
                       }),
                     ]),
@@ -1139,12 +1232,14 @@ export async function renderOfficialDocumentDocx(
         new TextRun({
           text: duplicateCopy
             ? `DUPLICATE COPY (${duplicateCopy.duplicateNumber})   |   `
-            : `Status: ${manifest.status} (v${manifest.version})   |   `,
+            : manifest.status === "APPROVED"
+              ? ""
+              : "DRAFT   |   ",
           size: 19,
           color: duplicateCopy ? "B91C1C" : "0F766E",
           bold: true,
         }),
-        new TextRun({ text: `Original Issued: ${formatHumanDate(manifest.approvedAt || manifest.updatedAt)}`, size: 19, color: "64748B" }),
+        new TextRun({ text: `Date: ${formatHumanDate(manifest.approvedAt || manifest.updatedAt)}`, size: 19, color: "64748B" }),
       ],
     }),
     ...(duplicateCopy
@@ -1184,6 +1279,15 @@ export async function renderOfficialDocumentDocx(
                 new Paragraph({
                   children: [
                     new TextRun({
+                      text: `Mother's Name: ${(fields.motherName || ctx.student.motherName || "N/A").trim()}  •  Father's Name: ${(fields.fatherName || ctx.student.fatherName || "N/A").trim()}`,
+                      size: 19,
+                      color: "334155",
+                    }),
+                  ],
+                }),
+                new Paragraph({
+                  children: [
+                    new TextRun({
                       text: `Class: ${ctx.currentEnrollment ? `${ctx.currentEnrollment.classLabel}${ctx.currentEnrollment.sectionName ? ` - Section ${ctx.currentEnrollment.sectionName}` : ""}` : "N/A"}  •  Academic Year: ${ctx.currentEnrollment?.academicYearName || "N/A"}  •  DOB: ${formatHumanDate(ctx.student.dateOfBirth)}`,
                       size: 19,
                       color: "334155",
@@ -1204,9 +1308,28 @@ export async function renderOfficialDocumentDocx(
     children.push(new Paragraph({ children: [new TextRun({ text: fields.salutation, bold: true, size: 21, color: "172B4D" })], spacing: { after: 100 } }));
   }
 
+  const docxAlignMap = {
+    left: AlignmentType.LEFT,
+    center: AlignmentType.CENTER,
+    right: AlignmentType.RIGHT,
+    justify: AlignmentType.JUSTIFIED,
+  } as const;
+  const docxAlign = docxAlignMap[fields.textAlign || "justify"];
+  const docxFontSize = fields.fontSize === "lg" ? 23 : fields.fontSize === "sm" ? 19 : 21;
+
   for (const para of [fields.openingParagraph, fields.bodyParagraph, fields.closingParagraph]) {
     if (!para) continue;
-    children.push(new Paragraph({ children: [new TextRun({ text: para, size: 21, color: "334155" })], spacing: { after: 120 } }));
+    const runs = parseRichTextRuns(para).map(
+      (r) =>
+        new TextRun({
+          text: r.text,
+          bold: r.bold,
+          italics: r.italic,
+          color: (r.color || "#0F172A").replace("#", ""),
+          size: docxFontSize,
+        }),
+    );
+    children.push(new Paragraph({ alignment: docxAlign, children: runs, spacing: { after: 120 } }));
   }
 
   if (
@@ -1313,17 +1436,12 @@ export async function renderOfficialDocumentDocx(
             }),
             new TableCell({
               width: { size: 45, type: WidthType.PERCENTAGE },
-              borders: {
-                top: { style: BorderStyle.DASHED, size: 6, color: "CBD5E1" },
-                bottom: { style: BorderStyle.DASHED, size: 6, color: "CBD5E1" },
-                left: { style: BorderStyle.DASHED, size: 6, color: "CBD5E1" },
-                right: { style: BorderStyle.DASHED, size: 6, color: "CBD5E1" },
-              },
+              borders: noBorders,
               margins: { top: 100, bottom: 100, left: 100, right: 100 },
               children: [
                 ...(stampBuf
                   ? [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: stampBuf, type: "png", transformation: { width: 80, height: 80 } })] })]
-                  : [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "OFFICIAL SCHOOL STAMP", size: 17, color: "64748B" })] })]),
+                  : [new Paragraph({ children: [] })]),
               ],
             }),
           ],
