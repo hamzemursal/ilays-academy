@@ -89,6 +89,8 @@ type DocumentManifest = {
     signatoryTitle: string;
     motherName?: string;
     fatherName?: string;
+    placeOfBirth?: string;
+    dateOfBirth?: string;
     textAlign?: "left" | "center" | "right" | "justify";
     fontSize?: "sm" | "md" | "lg";
   };
@@ -101,6 +103,7 @@ type DocumentManifest = {
       fullName: string;
       fatherName?: string;
       motherName?: string | null;
+      placeOfBirth?: string | null;
       gender: string | null;
       dateOfBirth: string | null;
       guardianName: string | null;
@@ -1132,10 +1135,10 @@ export function DocumentCenterPage() {
                 ))}
               </div>
 
-              {/* Parent Identity Card */}
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-2">
+              {/* Parent Identity & Birth Info Card */}
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-2.5">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Student Parent Identity (Printed on Document)
+                  Student Identity Details (Printed on Document)
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <label className="block font-semibold text-slate-700">
@@ -1162,6 +1165,34 @@ export function DocumentCenterPage() {
                         setActiveDoc({
                           ...activeDoc,
                           editableFields: { ...activeDoc.editableFields, fatherName: e.target.value },
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="block font-semibold text-slate-700">
+                    Place of Birth
+                    <input
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#2B4C9B] focus:outline-none"
+                      placeholder="City / Region"
+                      value={activeDoc.editableFields.placeOfBirth ?? activeDoc.snapshot.student.placeOfBirth ?? ""}
+                      onChange={(e) =>
+                        setActiveDoc({
+                          ...activeDoc,
+                          editableFields: { ...activeDoc.editableFields, placeOfBirth: e.target.value },
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="block font-semibold text-slate-700">
+                    Date of Birth
+                    <input
+                      type="date"
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#2B4C9B] focus:outline-none"
+                      value={(activeDoc.editableFields.dateOfBirth ?? activeDoc.snapshot.student.dateOfBirth ?? "").slice(0, 10)}
+                      onChange={(e) =>
+                        setActiveDoc({
+                          ...activeDoc,
+                          editableFields: { ...activeDoc.editableFields, dateOfBirth: e.target.value },
                         })
                       }
                     />
@@ -1481,7 +1512,11 @@ export function DocumentCenterPage() {
               {/* Document Title & Reference Row */}
               <div className="mb-3">
                 <h2 className="text-base font-black tracking-wide text-[#2B4C9B] uppercase">
-                  {DOCUMENT_TYPES.find((x) => x.type === activeDoc.documentType)?.label}
+                  {activeDoc.documentType === "ACADEMIC_TRANSCRIPT"
+                    ? "STUDENT SUMMATIVE REPORT — ACADEMIC TRANSCRIPT"
+                    : activeDoc.documentType === "FULL_ACADEMIC_HISTORY"
+                      ? "STUDENT SUMMATIVE REPORT — FULL ACADEMIC HISTORY"
+                      : DOCUMENT_TYPES.find((x) => x.type === activeDoc.documentType)?.label}
                 </h2>
                 <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-900">
                   <span>
@@ -1496,34 +1531,58 @@ export function DocumentCenterPage() {
               </div>
 
               {/* Student Identity Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 border border-slate-700 bg-slate-50 text-xs mb-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 border border-slate-700 bg-slate-50 text-xs mb-4">
                 <div className="border-b sm:border-r border-slate-700 px-2.5 py-1.5">
                   <span className="font-bold text-slate-900">Student name: </span>
                   <span className="text-slate-800">{activeDoc.snapshot.student.fullName}</span>
                 </div>
+                <div className="border-b sm:border-r border-slate-700 px-2.5 py-1.5">
+                  <span className="font-bold text-slate-900">Student ID: </span>
+                  <span className="text-slate-800">{activeDoc.snapshot.student.permanentId}</span>
+                </div>
                 <div className="border-b border-slate-700 px-2.5 py-1.5">
-                  <span className="font-bold text-slate-900">Class / Year: </span>
+                  <span className="font-bold text-slate-900">Date: </span>
                   <span className="text-slate-800">
-                    {activeDoc.snapshot.currentEnrollment
-                      ? `${activeDoc.snapshot.currentEnrollment.classLabel}${activeDoc.snapshot.currentEnrollment.sectionName ? ` (${activeDoc.snapshot.currentEnrollment.sectionName})` : ""} — ${activeDoc.snapshot.currentEnrollment.academicYearName}`
-                      : "N/A"}
+                    {new Date(activeDoc.approvedAt || activeDoc.updatedAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
                   </span>
                 </div>
                 <div className="border-b sm:border-r border-slate-700 px-2.5 py-1.5">
                   <span className="font-bold text-slate-900">Mother&apos;s name: </span>
                   <span className="text-slate-800">{activeDoc.editableFields.motherName || activeDoc.snapshot.student.motherName || "N/A"}</span>
                 </div>
+                <div className="border-b sm:border-r border-slate-700 px-2.5 py-1.5">
+                  <span className="font-bold text-slate-900">Place of birth: </span>
+                  <span className="text-slate-800">{activeDoc.editableFields.placeOfBirth || activeDoc.snapshot.student.placeOfBirth || "N/A"}</span>
+                </div>
                 <div className="border-b border-slate-700 px-2.5 py-1.5">
+                  <span className="font-bold text-slate-900">Date of birth: </span>
+                  <span className="text-slate-800">
+                    {(activeDoc.editableFields.dateOfBirth || activeDoc.snapshot.student.dateOfBirth)
+                      ? new Date(activeDoc.editableFields.dateOfBirth || activeDoc.snapshot.student.dateOfBirth || "").toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+                      : "N/A"}
+                  </span>
+                </div>
+                <div className="border-b sm:border-r border-slate-700 px-2.5 py-1.5">
                   <span className="font-bold text-slate-900">Father&apos;s name: </span>
                   <span className="text-slate-800">{activeDoc.editableFields.fatherName || activeDoc.snapshot.student.fatherName || "N/A"}</span>
                 </div>
-                <div className="sm:border-r border-b sm:border-b-0 border-slate-700 px-2.5 py-1.5">
-                  <span className="font-bold text-slate-900">Student ID: </span>
-                  <span className="text-slate-800">{activeDoc.snapshot.student.permanentId}</span>
+                <div className="border-b sm:border-r border-slate-700 px-2.5 py-1.5">
+                  <span className="font-bold text-slate-900">School year: </span>
+                  <span className="text-slate-800">{activeDoc.snapshot.currentEnrollment?.academicYearName || "N/A"}</span>
                 </div>
-                <div className="px-2.5 py-1.5">
+                <div className="border-b border-slate-700 px-2.5 py-1.5">
+                  <span className="font-bold text-slate-900">Class: </span>
+                  <span className="text-slate-800">
+                    {activeDoc.snapshot.currentEnrollment
+                      ? `${activeDoc.snapshot.currentEnrollment.classLabel}${activeDoc.snapshot.currentEnrollment.sectionName ? ` (${activeDoc.snapshot.currentEnrollment.sectionName})` : ""}`
+                      : "N/A"}
+                  </span>
+                </div>
+                <div className="sm:col-span-3 px-2.5 py-1.5">
                   <span className="font-bold text-slate-900">School name: </span>
-                  <span className="text-slate-800">Ilays Educational Academy</span>
+                  <span className="text-slate-800">
+                    Ilays Educational Academy{activeDoc.snapshot.school.address ? ` — ${activeDoc.snapshot.school.address}` : ""}
+                  </span>
                 </div>
               </div>
 

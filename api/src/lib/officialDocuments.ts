@@ -41,12 +41,12 @@ export const DOCUMENT_TYPE_LABELS: Record<OfficialDocumentType, { title: string;
     subtitle: "Issued under the Authority of the Office of the School Registrar",
   },
   ACADEMIC_TRANSCRIPT: {
-    title: "OFFICIAL ACADEMIC TRANSCRIPT",
+    title: "STUDENT SUMMATIVE REPORT — ACADEMIC TRANSCRIPT",
     prefix: "TRN",
     subtitle: "Certified Record of Published Term & Annual Examinations",
   },
   FULL_ACADEMIC_HISTORY: {
-    title: "FULL ACADEMIC HISTORY & STUDY RECORD",
+    title: "STUDENT SUMMATIVE REPORT — FULL ACADEMIC HISTORY",
     prefix: "HIS",
     subtitle: "Multi-Year Institutional Academic Progression & Published Results",
   },
@@ -121,6 +121,7 @@ export type VerifiedStudentDocumentContext = {
     fullName: string;
     fatherName?: string;
     motherName?: string | null;
+    placeOfBirth?: string | null;
     gender: string | null;
     dateOfBirth: string | null;
     status: string;
@@ -151,6 +152,8 @@ export type EditableDocumentFields = {
   signatoryTitle: string;
   motherName?: string;
   fatherName?: string;
+  placeOfBirth?: string;
+  dateOfBirth?: string;
   textAlign?: "left" | "center" | "right" | "justify";
   fontSize?: "sm" | "md" | "lg";
 };
@@ -465,6 +468,7 @@ export async function loadVerifiedStudentDocumentContext(
       fullName,
       fatherName: `${student.fatherName} ${student.grandfatherName}`.replace(/\s+/g, " ").trim(),
       motherName: (student as { motherName?: string | null }).motherName ?? null,
+      placeOfBirth: student.placeOfBirth ?? null,
       gender: student.gender,
       dateOfBirth: student.dateOfBirth ? student.dateOfBirth.toISOString() : null,
       status: student.status,
@@ -511,6 +515,8 @@ export function buildDefaultEditableFields(
       signatoryTitle: `${INSTITUTION_NAME} Headteacher`,
       motherName: ctx.student.motherName || "",
       fatherName: ctx.student.fatherName || "",
+      placeOfBirth: ctx.student.placeOfBirth || "",
+      dateOfBirth: ctx.student.dateOfBirth ? ctx.student.dateOfBirth.slice(0, 10) : "",
     };
   }
 
@@ -528,6 +534,8 @@ export function buildDefaultEditableFields(
       signatoryTitle: `${INSTITUTION_NAME} Headteacher`,
       motherName: ctx.student.motherName || "",
       fatherName: ctx.student.fatherName || "",
+      placeOfBirth: ctx.student.placeOfBirth || "",
+      dateOfBirth: ctx.student.dateOfBirth ? ctx.student.dateOfBirth.slice(0, 10) : "",
     };
   }
 
@@ -756,36 +764,54 @@ export async function renderOfficialDocumentPdf(
       y += 24;
     }
 
-    // Student Identity Grid (matching Ilays Transcript header table: Student, Father, Mother, School)
+    // Student Identity Grid (matching Ilays Summative Report / Transcript header: Name, ID, Date, Mother, Place of Birth, DOB, Father, School Year, School Name)
     const curEnr = ctx.currentEnrollment;
-    const halfW = contentWidth / 2;
+    const colW = contentWidth / 3;
     const fatherDisplay = (fields.fatherName || ctx.student.fatherName || "").trim() || "N/A";
     const motherDisplay = (fields.motherName || ctx.student.motherName || "").trim() || "N/A";
+    const pobDisplay = (fields.placeOfBirth || ctx.student.placeOfBirth || "").trim() || "N/A";
+    const dobRaw = (fields.dateOfBirth || ctx.student.dateOfBirth || "").trim();
+    const dobDisplay = dobRaw ? formatHumanDate(dobRaw) : "N/A";
+    const issueDateDisplay = formatHumanDate(manifest.approvedAt || manifest.updatedAt);
+    const schoolFullDisplay = `${INSTITUTION_NAME}${ctx.school.address ? ` — ${ctx.school.address}` : ""}`;
+    const classDisplay = curEnr ? `${curEnr.classLabel}${curEnr.sectionName ? ` (${curEnr.sectionName})` : ""}` : "N/A";
+
     doc.lineWidth(0.7).strokeColor(BRAND.gridBorder);
-    doc.rect(margin, y, contentWidth, 64).fillAndStroke(BRAND.lightGrey, BRAND.gridBorder);
-    doc.moveTo(margin + halfW, y).lineTo(margin + halfW, y + 64).stroke();
+    doc.rect(margin, y, contentWidth, 84).fillAndStroke(BRAND.lightGrey, BRAND.gridBorder);
+    doc.moveTo(margin + colW, y).lineTo(margin + colW, y + 63).stroke();
+    doc.moveTo(margin + colW * 2, y).lineTo(margin + colW * 2, y + 63).stroke();
     doc.moveTo(margin, y + 21).lineTo(margin + contentWidth, y + 21).stroke();
     doc.moveTo(margin, y + 42).lineTo(margin + contentWidth, y + 42).stroke();
+    doc.moveTo(margin, y + 63).lineTo(margin + contentWidth, y + 63).stroke();
 
-    doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(8.5).text(`Student name: `, margin + 6, y + 6, { continued: true });
+    // Row 1: Student name | Student ID | Date
+    doc.fillColor(BRAND.ink).font("Helvetica-Bold").fontSize(8).text("Student name: ", margin + 5, y + 6, { continued: true, width: colW - 10 });
     doc.font("Helvetica").text(ctx.student.fullName);
-    doc.font("Helvetica-Bold").text(`Class / Year: `, margin + halfW + 6, y + 6, { continued: true });
-    doc.font("Helvetica").text(
-      `${curEnr ? `${curEnr.classLabel}${curEnr.sectionName ? ` (${curEnr.sectionName})` : ""}` : "N/A"} — ${curEnr?.academicYearName || "N/A"}`,
-    );
+    doc.font("Helvetica-Bold").text("Student ID: ", margin + colW + 5, y + 6, { continued: true, width: colW - 10 });
+    doc.font("Helvetica").text(ctx.student.permanentId);
+    doc.font("Helvetica-Bold").text("Date: ", margin + colW * 2 + 5, y + 6, { continued: true, width: colW - 10 });
+    doc.font("Helvetica").text(issueDateDisplay);
 
-    doc.font("Helvetica-Bold").text(`Mother's name: `, margin + 6, y + 27, { continued: true });
+    // Row 2: Mother's name | Place of birth | Date of birth
+    doc.font("Helvetica-Bold").text("Mother's name: ", margin + 5, y + 27, { continued: true, width: colW - 10 });
     doc.font("Helvetica").text(motherDisplay);
-    doc.font("Helvetica-Bold").text(`Father's name: `, margin + halfW + 6, y + 27, { continued: true });
-    doc.font("Helvetica").text(fatherDisplay);
+    doc.font("Helvetica-Bold").text("Place of birth: ", margin + colW + 5, y + 27, { continued: true, width: colW - 10 });
+    doc.font("Helvetica").text(pobDisplay);
+    doc.font("Helvetica-Bold").text("Date of birth: ", margin + colW * 2 + 5, y + 27, { continued: true, width: colW - 10 });
+    doc.font("Helvetica").text(dobDisplay);
 
-    doc.font("Helvetica-Bold").text(`Student ID: `, margin + 6, y + 48, { continued: true });
-    doc.font("Helvetica").text(
-      `${ctx.student.permanentId}${ctx.student.secondaryPermanentId ? ` / ${ctx.student.secondaryPermanentId}` : ""}  |  Gender: ${ctx.student.gender || "N/A"}`,
-    );
-    doc.font("Helvetica-Bold").text(`School name: `, margin + halfW + 6, y + 48, { continued: true });
-    doc.font("Helvetica").text(INSTITUTION_NAME);
-    y += 74;
+    // Row 3: Father's name | School year | Class
+    doc.font("Helvetica-Bold").text("Father's name: ", margin + 5, y + 48, { continued: true, width: colW - 10 });
+    doc.font("Helvetica").text(fatherDisplay);
+    doc.font("Helvetica-Bold").text("School year: ", margin + colW + 5, y + 48, { continued: true, width: colW - 10 });
+    doc.font("Helvetica").text(curEnr?.academicYearName || "N/A");
+    doc.font("Helvetica-Bold").text("Class: ", margin + colW * 2 + 5, y + 48, { continued: true, width: colW - 10 });
+    doc.font("Helvetica").text(classDisplay);
+
+    // Row 4: School name (full width)
+    doc.font("Helvetica-Bold").text("School name: ", margin + 5, y + 69, { continued: true, width: contentWidth - 10 });
+    doc.font("Helvetica").text(schoolFullDisplay);
+    y += 94;
 
     // Document-specific body (supports bold, italic, colors, alignment, and font size across all 7 documents)
     const isLetter = manifest.documentType === "RECOMMENDATION_LETTER" || manifest.documentType === "CHARACTER_CERTIFICATE";
@@ -1288,7 +1314,16 @@ export async function renderOfficialDocumentDocx(
                 new Paragraph({
                   children: [
                     new TextRun({
-                      text: `Class: ${ctx.currentEnrollment ? `${ctx.currentEnrollment.classLabel}${ctx.currentEnrollment.sectionName ? ` - Section ${ctx.currentEnrollment.sectionName}` : ""}` : "N/A"}  •  Academic Year: ${ctx.currentEnrollment?.academicYearName || "N/A"}  •  DOB: ${formatHumanDate(ctx.student.dateOfBirth)}`,
+                      text: `Place of Birth: ${(fields.placeOfBirth || ctx.student.placeOfBirth || "N/A").trim()}  •  Date of Birth: ${formatHumanDate(fields.dateOfBirth || ctx.student.dateOfBirth)}`,
+                      size: 19,
+                      color: "334155",
+                    }),
+                  ],
+                }),
+                new Paragraph({
+                  children: [
+                    new TextRun({
+                      text: `School Name: ${INSTITUTION_NAME}${ctx.school.address ? ` — ${ctx.school.address}` : ""}  •  School Year: ${ctx.currentEnrollment?.academicYearName || "N/A"}  •  Class: ${ctx.currentEnrollment ? `${ctx.currentEnrollment.classLabel}${ctx.currentEnrollment.sectionName ? ` (${ctx.currentEnrollment.sectionName})` : ""}` : "N/A"}`,
                       size: 19,
                       color: "334155",
                     }),

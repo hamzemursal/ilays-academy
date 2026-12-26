@@ -334,6 +334,8 @@ const editableFieldsSchema = z.object({
   signatoryTitle: z.string().max(200),
   motherName: z.string().max(160).optional(),
   fatherName: z.string().max(160).optional(),
+  placeOfBirth: z.string().max(160).optional(),
+  dateOfBirth: z.string().max(40).optional(),
   textAlign: z.enum(["left", "center", "right", "justify"]).optional(),
   fontSize: z.enum(["sm", "md", "lg"]).optional(),
 });
@@ -383,6 +385,14 @@ officialDocumentsRouter.patch("/official-documents/:docId", async (req, res, nex
     }
     if (body.data.editableFields.fatherName?.trim()) {
       manifest.snapshot.student.fatherName = body.data.editableFields.fatherName.trim();
+    }
+    const nextPob = body.data.editableFields.placeOfBirth?.trim();
+    if (nextPob) {
+      manifest.snapshot.student.placeOfBirth = nextPob;
+      await prisma.$executeRaw`UPDATE "Student" SET "placeOfBirth" = ${nextPob} WHERE "id" = ${manifest.studentId} AND ("placeOfBirth" IS NULL OR "placeOfBirth" = '')`;
+    }
+    if (body.data.editableFields.dateOfBirth?.trim()) {
+      manifest.snapshot.student.dateOfBirth = body.data.editableFields.dateOfBirth.trim();
     }
 
     await saveOfficialDocumentManifest(manifest);
@@ -439,6 +449,14 @@ officialDocumentsRouter.post("/official-documents/:docId/approve", async (req, r
       }
       if (body.data.editableFields.fatherName?.trim()) {
         manifest.snapshot.student.fatherName = body.data.editableFields.fatherName.trim();
+      }
+      const nextPob = body.data.editableFields.placeOfBirth?.trim();
+      if (nextPob) {
+        manifest.snapshot.student.placeOfBirth = nextPob;
+        await prisma.$executeRaw`UPDATE "Student" SET "placeOfBirth" = ${nextPob} WHERE "id" = ${manifest.studentId} AND ("placeOfBirth" IS NULL OR "placeOfBirth" = '')`;
+      }
+      if (body.data.editableFields.dateOfBirth?.trim()) {
+        manifest.snapshot.student.dateOfBirth = body.data.editableFields.dateOfBirth.trim();
       }
     }
 
