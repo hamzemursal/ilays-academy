@@ -757,9 +757,10 @@ feesSetupRouter.get(
           },
         }),
         prisma.enrollment.findMany({
-          where: classGroup.academicYear.isCurrent
-            ? { sectionId: section.id, status: "ACTIVE" }
-            : { sectionId: section.id, status: { in: ["ACTIVE", "PROMOTED", "RETAINED", "ALUMNI", "TRANSFERRED"] } },
+          where: {
+            sectionId: section.id,
+            status: { in: ["ACTIVE", "PROMOTED", "RETAINED", "ALUMNI", "TRANSFERRED"] },
+          },
           orderBy: { rollNumber: "asc" },
           include: {
             student: {
