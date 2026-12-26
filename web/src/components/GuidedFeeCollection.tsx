@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   ArrowLeft,
@@ -322,6 +323,7 @@ export function GuidedFeeCollection({
   const [submittingPlan, setSubmittingPlan] = useState(false);
   const [summaryRefreshKey, setSummaryRefreshKey] = useState(0);
 
+  const [searchParams] = useSearchParams();
   const schoolQuery = schoolId ? `schoolId=${encodeURIComponent(schoolId)}` : "";
 
   async function loadHierarchy() {
@@ -346,6 +348,13 @@ export function GuidedFeeCollection({
   useEffect(() => {
     void loadHierarchy();
   }, []);
+
+  useEffect(() => {
+    const paramStudentId = searchParams.get("studentId");
+    if (paramStudentId && paramStudentId !== selectedStudentId) {
+      void handleSelectStudent(paramStudentId, searchParams.get("academicYearId") ?? "");
+    }
+  }, [searchParams]);
 
   const selectedYear = useMemo(
     () => hierarchy?.academicYears.find((y) => y.id === selectedYearId) ?? null,
@@ -459,17 +468,22 @@ export function GuidedFeeCollection({
     ]);
   }
 
-  async function handleSelectStudent(studentId: string) {
+  async function handleSelectStudent(studentId: string, academicYearOverride?: string) {
     setSelectedStudentId(studentId);
     setLoadingProfile(true);
     setError("");
     try {
-      const pParams = new URLSearchParams({ academicYearId: selectedYearId ?? "" });
+      const targetYear = academicYearOverride !== undefined ? academicYearOverride : (selectedYearId ?? "");
+      const pParams = new URLSearchParams();
+      if (targetYear) pParams.set("academicYearId", targetYear);
       if (schoolId) pParams.set("schoolId", schoolId);
       const res = await api<StudentProfileResponse>(
         `/api/v1/fees/collection/students/${studentId}/profile?${pParams.toString()}`
       );
       setProfile(res);
+      if (res.enrollment?.academicYearId) {
+        setSelectedYearId(res.enrollment.academicYearId);
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Could not load student financial profile.");
     } finally {

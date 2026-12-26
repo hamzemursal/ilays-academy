@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   CheckCircle2,
@@ -154,6 +154,7 @@ type DocumentManifest = {
 };
 
 export function DocumentCenterPage() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [filterYearId, setFilterYearId] = useState("");
@@ -222,7 +223,7 @@ export function DocumentCenterPage() {
         setStudents(res.students || []);
         if (res.filters) setFilterOptions(res.filters);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [query, filterYearId, filterLevel, filterSection, filterStatus]);
 
   async function loadStudentDocs(studentId: string) {
@@ -564,7 +565,7 @@ export function DocumentCenterPage() {
               Institutional Documents, Transcripts &amp; Certificates
             </h1>
             <p className="mt-0.5 text-xs text-slate-200">
-              Select a student, choose required documents, edit permitted text, preview A4 layout, approve, and export PDF or DOCX.
+              Select a student and  choose required documents..
             </p>
           </div>
           <div className="flex items-center gap-2 text-[11px] font-semibold bg-white/10 rounded-xl px-3 py-2 border border-white/15">
@@ -666,9 +667,8 @@ export function DocumentCenterPage() {
                   key={s.id}
                   type="button"
                   onClick={() => setSelectedStudentId(s.id)}
-                  className={`w-full text-left px-3 py-2.5 text-xs transition flex items-center justify-between cursor-pointer ${
-                    selectedStudentId === s.id ? "bg-[#0F766E]/10 text-[#172B4D] font-bold" : "hover:bg-slate-50 text-slate-700"
-                  }`}
+                  className={`w-full text-left px-3 py-2.5 text-xs transition flex items-center justify-between cursor-pointer ${selectedStudentId === s.id ? "bg-[#0F766E]/10 text-[#172B4D] font-bold" : "hover:bg-slate-50 text-slate-700"
+                    }`}
                 >
                   <div>
                     <div className="font-bold text-slate-900">{s.fullName}</div>
@@ -677,11 +677,10 @@ export function DocumentCenterPage() {
                     </div>
                   </div>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      s.status === "ALUMNI"
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${s.status === "ALUMNI"
                         ? "bg-indigo-100 text-indigo-700"
                         : "bg-slate-100 text-slate-600"
-                    }`}
+                      }`}
                   >
                     {s.status}
                   </span>
@@ -712,9 +711,8 @@ export function DocumentCenterPage() {
               return (
                 <label
                   key={dt.type}
-                  className={`flex items-start gap-2.5 rounded-xl border p-2.5 text-xs cursor-pointer transition ${
-                    checked ? "border-[#0F766E] bg-[#0F766E]/5" : "border-slate-200 hover:bg-slate-50"
-                  }`}
+                  className={`flex items-start gap-2.5 rounded-xl border p-2.5 text-xs cursor-pointer transition ${checked ? "border-[#0F766E] bg-[#0F766E]/5" : "border-slate-200 hover:bg-slate-50"
+                    }`}
                 >
                   <input
                     type="checkbox"
@@ -748,15 +746,23 @@ export function DocumentCenterPage() {
                   : "No enrollment"}
               </p>
             </div>
-            <div
-              className={`rounded-xl border px-3 py-2 text-xs font-bold ${
-                context.financialClearance.isCleared
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : "border-amber-200 bg-amber-50 text-amber-800"
-              }`}
-            >
-              Financial Clearance: {context.financialClearance.isCleared ? "CLEARED ($0)" : `Balance $${context.financialClearance.outstandingBalance.toLocaleString()}`}
-            </div>
+            {context.financialClearance.isCleared ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">
+                Financial Clearance: CLEARED ($0)
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => navigate(`/school/fees?studentId=${encodeURIComponent(context.student.id)}`)}
+                title="Open student's fee profile to view owed years/months and collect payment"
+                className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3 py-2 text-xs font-bold text-amber-900 shadow-2xs transition cursor-pointer"
+              >
+                <span>Financial Clearance: Balance ${context.financialClearance.outstandingBalance.toLocaleString()}</span>
+                <span className="rounded-md bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-950">
+                  Collect →
+                </span>
+              </button>
+            )}
           </div>
 
           {/* Shared Document Issuance Financial Summary (Separate from Individual Document Cards) */}
@@ -901,8 +907,7 @@ export function DocumentCenterPage() {
                 <div className="rounded-xl border border-slate-200 bg-white p-2.5">
                   <span className="text-[10px] font-bold uppercase text-slate-500 block">Payment Status</span>
                   <span
-                    className={`mt-0.5 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      financialSummary.issuanceFee.status === "PAID"
+                    className={`mt-0.5 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${financialSummary.issuanceFee.status === "PAID"
                         ? "bg-emerald-100 text-emerald-700"
                         : financialSummary.issuanceFee.status === "PARTIALLY_PAID"
                           ? "bg-blue-100 text-blue-700"
@@ -911,7 +916,7 @@ export function DocumentCenterPage() {
                             : financialSummary.issuanceFee.status === "UNPAID"
                               ? "bg-rose-100 text-rose-700"
                               : "bg-slate-100 text-slate-600"
-                    }`}
+                      }`}
                   >
                     {financialSummary.issuanceFee.status}
                   </span>
@@ -973,17 +978,15 @@ export function DocumentCenterPage() {
                         key={d.id}
                         type="button"
                         onClick={() => setActiveDoc(d)}
-                        className={`group flex items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition cursor-pointer ${
-                          isActive
+                        className={`group flex items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition cursor-pointer ${isActive
                             ? "border-blue-600 bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/20"
                             : "border-emerald-200 bg-emerald-50/75 text-emerald-950 hover:border-emerald-300 hover:bg-emerald-100/70"
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span
-                            className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${
-                              isActive ? "bg-white/20 text-white" : "bg-white border border-emerald-200 text-emerald-700"
-                            }`}
+                            className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${isActive ? "bg-white/20 text-white" : "bg-white border border-emerald-200 text-emerald-700"
+                              }`}
                           >
                             <FileCheck2 className="h-4 w-4" />
                           </span>
@@ -995,15 +998,14 @@ export function DocumentCenterPage() {
                           </div>
                         </div>
                         <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            d.status === "APPROVED"
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${d.status === "APPROVED"
                               ? isActive
                                 ? "bg-white/20 text-white"
                                 : "bg-emerald-200/80 text-emerald-900"
                               : isActive
                                 ? "bg-amber-300/25 text-amber-100"
                                 : "bg-amber-100 text-amber-800"
-                          }`}
+                            }`}
                         >
                           {d.status}
                         </span>
@@ -1043,11 +1045,10 @@ export function DocumentCenterPage() {
                 </div>
               </div>
               <span
-                className={`rounded-full px-3 py-1 text-[10px] font-extrabold tracking-wide ${
-                  activeDoc.status === "APPROVED"
+                className={`rounded-full px-3 py-1 text-[10px] font-extrabold tracking-wide ${activeDoc.status === "APPROVED"
                     ? "bg-emerald-100 text-emerald-700"
                     : "bg-amber-100 text-amber-800"
-                }`}
+                  }`}
               >
                 {activeDoc.status} · v{activeDoc.version}
               </span>
@@ -1101,11 +1102,10 @@ export function DocumentCenterPage() {
                         editableFields: { ...activeDoc.editableFields, textAlign: align },
                       })
                     }
-                    className={`rounded-lg border px-2 py-1 text-[10px] font-bold uppercase cursor-pointer transition ${
-                      (activeDoc.editableFields.textAlign || "justify") === align
+                    className={`rounded-lg border px-2 py-1 text-[10px] font-bold uppercase cursor-pointer transition ${(activeDoc.editableFields.textAlign || "justify") === align
                         ? "border-[#2B4C9B] bg-[#2B4C9B] text-white shadow-2xs"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                    }`}
+                      }`}
                   >
                     {align[0]}
                   </button>
@@ -1122,11 +1122,10 @@ export function DocumentCenterPage() {
                         editableFields: { ...activeDoc.editableFields, fontSize: sz },
                       })
                     }
-                    className={`rounded-lg border px-2 py-1 text-[10px] font-bold uppercase cursor-pointer transition ${
-                      (activeDoc.editableFields.fontSize || "md") === sz
+                    className={`rounded-lg border px-2 py-1 text-[10px] font-bold uppercase cursor-pointer transition ${(activeDoc.editableFields.fontSize || "md") === sz
                         ? "border-[#0F766E] bg-[#0F766E] text-white shadow-2xs"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                    }`}
+                      }`}
                   >
                     {sz}
                   </button>
@@ -1530,21 +1529,19 @@ export function DocumentCenterPage() {
 
               {/* Body */}
               <div
-                className={`space-y-3 leading-relaxed text-slate-800 mb-5 ${
-                  activeDoc.editableFields.fontSize === "lg"
+                className={`space-y-3 leading-relaxed text-slate-800 mb-5 ${activeDoc.editableFields.fontSize === "lg"
                     ? "text-[13.5px]"
                     : activeDoc.editableFields.fontSize === "sm"
                       ? "text-[11px]"
                       : "text-xs"
-                } ${
-                  activeDoc.editableFields.textAlign === "center"
+                  } ${activeDoc.editableFields.textAlign === "center"
                     ? "text-center"
                     : activeDoc.editableFields.textAlign === "right"
                       ? "text-right"
                       : activeDoc.editableFields.textAlign === "left"
                         ? "text-left"
                         : "text-justify"
-                }`}
+                  }`}
               >
                 {activeDoc.editableFields.salutation && (
                   <p className="font-bold text-slate-900 text-left">{activeDoc.editableFields.salutation}</p>
