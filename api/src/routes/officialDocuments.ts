@@ -3,6 +3,7 @@ import { LevelCode, StudentStatus } from "@prisma/client";
 import { z } from "zod";
 import { levelLabel } from "../lib/levels.js";
 import {
+  adjustDocumentIssuanceFee,
   createNewBillableDocumentRequest,
   ensureInitialDocumentIssuanceFee,
   getStudentDocumentFinancialSummary,
@@ -214,6 +215,38 @@ officialDocumentsRouter.post("/official-documents/student/:studentId/new-billabl
     const fee = await createNewBillableDocumentRequest(school.id, context.student.id, req.authUser!.id);
     const summary = await getStudentDocumentFinancialSummary(school.id, context.student.id);
     res.status(201).json({ fee, financialSummary: summary });
+  } catch (err) {
+    next(err);
+  }
+});
+
+officialDocumentsRouter.post("/official-documents/student/:studentId/issuance-fee/adjust", async (req, res, next) => {
+  try {
+    const { school } = await schoolOfAdmin(req.authUser!.id);
+    const body = z
+      .object({
+        mode: z.enum(["FULL_FEE", "PARTIAL_WAIVER", "FULL_WAIVER", "CUSTOM_FEE"]),
+        discountCents: z.number().int().min(0).optional(),
+        customAmountCents: z.number().int().min(0).optional(),
+        reason: z.string().max(400).optional(),
+      })
+      .safeParse(req.body);
+    if (!body.success) throw new HttpError(400, "Invalid fee adjustment payload.");
+
+    const context = await loadVerifiedStudentDocumentContext(school.id, String(req.params.studentId));
+    if (!context) throw new HttpError(404, "Student was not found in this branch.");
+
+    const fee = await adjustDocumentIssuanceFee({
+      schoolId: school.id,
+      studentId: context.student.id,
+      actorUserId: req.authUser!.id,
+      mode: body.data.mode,
+      discountCents: body.data.discountCents,
+      customAmountCents: body.data.customAmountCents,
+      reason: body.data.reason,
+    });
+    const summary = await getStudentDocumentFinancialSummary(school.id, context.student.id);
+    res.json({ fee, financialSummary: summary });
   } catch (err) {
     next(err);
   }

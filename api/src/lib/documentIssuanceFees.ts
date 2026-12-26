@@ -266,3 +266,155 @@ export async function createNewBillableDocumentRequest(
 ) {
   return createIssuanceInvoiceTx({ schoolId, studentId, actorUserId, allowOnlyIfNoneExists: false });
 }
+
+export type IssuanceFeeAdjustMode = "FULL_FEE" | "PARTIAL_WAIVER" | "FULL_WAIVER" | "CUSTOM_FEE";
+
+/**
+ * Adjust or waive the student's active Official Document Issuance Fee invoice
+ * (Full Fee, Partial Waiver, Full Waiver, or Custom Fee) with balanced JournalEntry & AuditEvent.
+ */
+export async function adjustDocumentIssuanceFee(params: {
+  schoolId: string;
+  studentId: string;
+  actorUserId: string;
+  mode: IssuanceFeeAdjustMode;
+  discountCents?: number;
+  customAmountCents?: number;
+  reason?: string;
+}) {
+  const cleanReason = (params.reason || "").trim();
+  if (params.mode !== "FULL_FEE" && cleanReason.length < 5) {
+    throw new HttpError(400, "A clear reason (at least 5 characters) is required for waivers or custom fees.");
+  }
+
+  const config = await getBranchDocumentIssuanceFeeConfig(params.schoolId);
+
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`docfee:${params.schoolId}:${params.studentId}`}))`;
+
+    const candidates = await tx.studentFee.findMany({
+      where: {
+        schoolId: params.schoolId,
+        cancelledAt: null,
+        type: "OTHER",
+        enrollment: { studentId: params.studentId, schoolId: params.schoolId },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    const fee = candidates.find((f) => isDocumentIssuanceSnapshot(f.feeConfigSnapshot));
+    if (!fee) {
+      throw new HttpError(404, "No Document Issuance Fee invoice exists yet for this student.");
+    }
+
+    const oldGrossCents = fee.amountCents > 0 ? fee.amountCents : fee.amount * 100;
+    const oldDiscCents = fee.discountCents > 0 ? fee.discountCents : fee.discountAmount * 100;
+    const paidCents = fee.paidCents > 0 ? fee.paidCents : fee.paidAmount * 100;
+    const oldNetCents = fee.status === "WAIVED" ? 0 : Math.max(oldGrossCents - oldDiscCents, 0);
+
+    if (fee.status === "PAID" && paidCents > 0) {
+      throw new HttpError(409, "This Document Issuance Fee invoice is already paid and cannot be waived or altered.");
+    }
+
+    let nextGrossCents = oldGrossCents;
+    let nextDiscCents = 0;
+    let nextStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID" | "WAIVED" = "UNPAID";
+
+    if (params.mode === "FULL_WAIVER") {
+      if (paidCents > 0) {
+        throw new HttpError(400, "Cannot apply a Full Waiver after a partial payment has been recorded. Use Partial Waiver instead.");
+      }
+      nextDiscCents = nextGrossCents;
+      nextStatus = "WAIVED";
+    } else if (params.mode === "PARTIAL_WAIVER") {
+      const disc = Math.round(params.discountCents ?? 0);
+      if (!Number.isFinite(disc) || disc <= 0 || disc >= nextGrossCents) {
+        throw new HttpError(400, "Partial waiver discount must be greater than $0.00 and less than the invoice amount.");
+      }
+      if (nextGrossCents - disc < paidCents) {
+        throw new HttpError(400, "Waiver cannot reduce the net fee below the amount already paid.");
+      }
+      nextDiscCents = disc;
+      const nextNet = nextGrossCents - nextDiscCents;
+      nextStatus = paidCents >= nextNet ? "PAID" : paidCents > 0 ? "PARTIALLY_PAID" : "UNPAID";
+    } else if (params.mode === "CUSTOM_FEE") {
+      const custom = Math.round(params.customAmountCents ?? 0);
+      if (!Number.isFinite(custom) || custom <= 0) {
+        throw new HttpError(400, "Custom fee amount must be greater than $0.00.");
+      }
+      if (custom < paidCents) {
+        throw new HttpError(400, "Custom fee cannot be less than the amount already paid.");
+      }
+      nextGrossCents = custom;
+      nextDiscCents = 0;
+      nextStatus = paidCents >= custom ? "PAID" : paidCents > 0 ? "PARTIALLY_PAID" : "UNPAID";
+    } else {
+      nextGrossCents = config.amountCents > 0 ? config.amountCents : oldGrossCents;
+      nextDiscCents = 0;
+      if (nextGrossCents < paidCents) {
+        throw new HttpError(400, "Standard fee cannot be less than the amount already paid.");
+      }
+      nextStatus = paidCents >= nextGrossCents ? "PAID" : paidCents > 0 ? "PARTIALLY_PAID" : "UNPAID";
+    }
+
+    const nextNetCents = nextStatus === "WAIVED" ? 0 : Math.max(nextGrossCents - nextDiscCents, 0);
+    const prevSnapshot =
+      fee.feeConfigSnapshot && typeof fee.feeConfigSnapshot === "object"
+        ? (fee.feeConfigSnapshot as Record<string, unknown>)
+        : {};
+    const updated = await tx.studentFee.update({
+      where: { id: fee.id },
+      data: {
+        amount: Math.round(nextGrossCents / 100),
+        amountCents: nextGrossCents,
+        discountAmount: Math.round(nextDiscCents / 100),
+        discountCents: nextDiscCents,
+        status: nextStatus,
+        feeConfigSnapshot: {
+          ...prevSnapshot,
+          kind: "DOCUMENT_ISSUANCE_FEE",
+          adjustmentMode: params.mode,
+          adjustmentReason: cleanReason || null,
+          adjustedAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    const deltaCents = nextNetCents - oldNetCents;
+    if (deltaCents !== 0) {
+      const absDelta = Math.abs(deltaCents);
+      const orgId =
+        fee.organizationId ??
+        (await tx.school.findUnique({ where: { id: fee.schoolId }, select: { organizationId: true } }))?.organizationId ??
+        "";
+      await postJournalEntry(tx, {
+        organizationId: orgId,
+        schoolId: fee.schoolId,
+        sourceType: "FEE_ADJUSTMENT",
+        sourceId: fee.id,
+        description: `Document Issuance Fee ${params.mode} (${fee.invoiceNumber || fee.id})`,
+        postedByUserId: params.actorUserId,
+        lines:
+          deltaCents < 0
+            ? [
+                { accountCode: "4040", debitCents: absDelta, memo: `Document Issuance Adjustment (${params.mode})` },
+                { accountCode: "1100", creditCents: absDelta, memo: `AR Document Issuance ${fee.invoiceNumber || fee.id}` },
+              ]
+            : [
+                { accountCode: "1100", debitCents: absDelta, memo: `AR Document Issuance ${fee.invoiceNumber || fee.id}` },
+                { accountCode: "4040", creditCents: absDelta, memo: `Document Issuance Adjustment (${params.mode})` },
+              ],
+      });
+    }
+
+    await writeAudit({
+      schoolId: fee.schoolId,
+      actorUserId: params.actorUserId,
+      action: "DOCUMENT_ISSUANCE_FEE_ADJUSTED",
+      entityType: "StudentFee",
+      entityId: fee.id,
+      summary: `Adjusted Document Issuance Fee ${fee.invoiceNumber || fee.id} (${params.mode}): old net=$${(oldNetCents / 100).toFixed(2)}, new net=$${(nextNetCents / 100).toFixed(2)}${cleanReason ? ` — Reason: ${cleanReason}` : ""}.`,
+    });
+
+    return updated;
+  });
+}

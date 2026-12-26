@@ -205,6 +205,10 @@ export function DocumentCenterPage() {
   const [payMethod, setPayMethod] = useState<"CASH" | "ZAAD" | "E_DAHAB" | "SAHAL" | "BANK_TRANSFER">("CASH");
   const [payAmountUsd, setPayAmountUsd] = useState("");
   const [payRef, setPayRef] = useState("");
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [adjustMode, setAdjustMode] = useState<"FULL_FEE" | "PARTIAL_WAIVER" | "FULL_WAIVER" | "CUSTOM_FEE">("PARTIAL_WAIVER");
+  const [adjustAmountUsd, setAdjustAmountUsd] = useState("");
+  const [adjustReason, setAdjustReason] = useState("");
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -504,6 +508,45 @@ export function DocumentCenterPage() {
     }
   }
 
+  async function adjustIssuanceFee() {
+    if (!context || !financialSummary?.issuanceFee.feeId) return;
+    if (adjustMode !== "FULL_FEE" && adjustReason.trim().length < 5) {
+      setError("Please enter a reason (at least 5 characters) for waivers or custom fee adjustments.");
+      return;
+    }
+    const cents = Math.round((Number(adjustAmountUsd) || 0) * 100);
+    if ((adjustMode === "PARTIAL_WAIVER" || adjustMode === "CUSTOM_FEE") && cents <= 0) {
+      setError("Enter a valid USD amount greater than $0.00.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      const res = await api<{ financialSummary: DocumentFinancialSummary }>(
+        `/api/v1/official-documents/student/${context.student.id}/issuance-fee/adjust`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            mode: adjustMode,
+            discountCents: adjustMode === "PARTIAL_WAIVER" ? cents : undefined,
+            customAmountCents: adjustMode === "CUSTOM_FEE" ? cents : undefined,
+            reason: adjustReason.trim() || undefined,
+          }),
+        },
+      );
+      setFinancialSummary(res.financialSummary);
+      setAdjustOpen(false);
+      setAdjustReason("");
+      await loadStudentDocs(context.student.id);
+      setMessage(`Document Issuance Fee updated (${adjustMode.replaceAll("_", " ")}).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update fee adjustment.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function deferAndCloseSession() {
     const studentName = context?.student.fullName || "student";
     setSelectedStudentId("");
@@ -796,11 +839,30 @@ export function DocumentCenterPage() {
                       disabled={saving}
                       onClick={() => {
                         setPayAmountUsd((financialSummary.issuanceFee.outstandingCents / 100).toFixed(2));
+                        setAdjustOpen(false);
                         setPayOpen((v) => !v);
                       }}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs cursor-pointer disabled:opacity-50"
                     >
                       <span>Collect Payment Now</span>
+                    </button>
+                  )}
+                  {financialSummary.issuanceFee.feeId && financialSummary.issuanceFee.status !== "PAID" && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => {
+                        setPayOpen(false);
+                        setAdjustAmountUsd(
+                          adjustMode === "CUSTOM_FEE"
+                            ? (financialSummary.issuanceFee.amountCents / 100).toFixed(2)
+                            : ((Math.max(financialSummary.issuanceFee.amountCents / 2, 100)) / 100).toFixed(2),
+                        );
+                        setAdjustOpen((v) => !v);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 shadow-2xs cursor-pointer disabled:opacity-50"
+                    >
+                      <span>Waive / Adjust Fee</span>
                     </button>
                   )}
                   {financialSummary.configuredAmountCents > 0 &&
@@ -880,6 +942,64 @@ export function DocumentCenterPage() {
                     <button
                       type="button"
                       onClick={() => setPayOpen(false)}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {adjustOpen && financialSummary.issuanceFee.feeId && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 grid gap-2 sm:grid-cols-4 items-end text-xs">
+                  <label className="block font-semibold text-slate-700">
+                    Fee Decision
+                    <select
+                      value={adjustMode}
+                      onChange={(e) => setAdjustMode(e.target.value as typeof adjustMode)}
+                      className="mt-1 w-full rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                    >
+                      <option value="FULL_FEE">Full Fee (Standard)</option>
+                      <option value="PARTIAL_WAIVER">Partial Waiver (Discount)</option>
+                      <option value="FULL_WAIVER">Full Waiver ($0.00)</option>
+                      <option value="CUSTOM_FEE">Custom Fee</option>
+                    </select>
+                  </label>
+                  {(adjustMode === "PARTIAL_WAIVER" || adjustMode === "CUSTOM_FEE") && (
+                    <label className="block font-semibold text-slate-700">
+                      {adjustMode === "PARTIAL_WAIVER" ? "Waiver Discount (USD)" : "Custom Fee Amount (USD)"}
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={adjustAmountUsd}
+                        onChange={(e) => setAdjustAmountUsd(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs font-bold"
+                      />
+                    </label>
+                  )}
+                  <label className={`block font-semibold text-slate-700 ${adjustMode === "FULL_FEE" || adjustMode === "FULL_WAIVER" ? "sm:col-span-2" : ""}`}>
+                    Reason {adjustMode !== "FULL_FEE" ? "*" : "(Optional)"}
+                    <input
+                      type="text"
+                      value={adjustReason}
+                      onChange={(e) => setAdjustReason(e.target.value)}
+                      placeholder="e.g. Scholarship / Financial hardship"
+                      className="mt-1 w-full rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => void adjustIssuanceFee()}
+                      className="flex-1 rounded-lg bg-amber-600 hover:bg-amber-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                    >
+                      Apply Decision
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAdjustOpen(false)}
                       className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 cursor-pointer"
                     >
                       Cancel
