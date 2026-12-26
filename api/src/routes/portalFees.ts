@@ -43,7 +43,7 @@ function formatPaymentMethod(method?: string | null) {
 portalFeesRouter.get("/parent/fees/dashboard", requireAuth, requireRole("PARENT"), async (req, res, next) => {
   try {
     const guardian = await prisma.guardian.findFirst({
-      where: { userId: req.authUser!.id, status: "ACTIVE" },
+      where: { userId: req.authUser!.id, status: { in: ["ACTIVE", "ARCHIVED"] } },
       include: {
         students: {
           where: { status: "ACTIVE" },
@@ -643,10 +643,12 @@ portalFeesRouter.get("/student/fees", requireAuth, requireRole("STUDENT"), async
     const academicYears = [...yearMap.values()];
     const requestedYearId = typeof req.query.academicYearId === "string" ? req.query.academicYearId.trim() : "";
     const selectedYear =
-      (requestedYearId ? academicYears.find((y) => y.id === requestedYearId) : undefined) ||
-      academicYears.find((y) => y.isCurrent) ||
-      academicYears[0] ||
-      null;
+      !requestedYearId || requestedYearId === "ALL"
+        ? null
+        : academicYears.find((y) => y.id === requestedYearId) ||
+          academicYears.find((y) => y.isCurrent) ||
+          academicYears[0] ||
+          null;
 
     const relevantFees = student.enrollments
       .filter((e) => !selectedYear || e.academicYearId === selectedYear.id)

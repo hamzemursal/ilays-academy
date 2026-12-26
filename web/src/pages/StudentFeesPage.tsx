@@ -66,7 +66,7 @@ function fmtUsd(amount: number) {
 
 export function StudentFeesPage() {
   const [data, setData] = useState<StudentFeesResponse | null>(null);
-  const [academicYearId, setAcademicYearId] = useState("");
+  const [academicYearId, setAcademicYearId] = useState("ALL");
   const [viewMode, setViewMode] = useState<"YEARLY" | "MONTHLY">("YEARLY");
   const [selectedMonth, setSelectedMonth] = useState("SEPTEMBER");
   const [loading, setLoading] = useState(true);
@@ -79,9 +79,6 @@ export function StudentFeesPage() {
       const qs = yearId ? `?academicYearId=${encodeURIComponent(yearId)}` : "";
       const res = await api<StudentFeesResponse>(`/api/v1/student/fees${qs}`);
       setData(res);
-      if (!yearId && res.selectedAcademicYear?.id) {
-        setAcademicYearId(res.selectedAcademicYear.id);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load fee summary.");
     } finally {
@@ -229,7 +226,7 @@ export function StudentFeesPage() {
             </div>
             <h1 className="mt-1.5 text-xl font-extrabold tracking-tight">My Tuition &amp; Fee Status</h1>
             <p className="mt-0.5 text-xs text-blue-100">
-              {data?.selectedAcademicYear ? `Academic Year: ${data.selectedAcademicYear.name}` : "Current Academic Year"}
+              {data?.selectedAcademicYear ? `Academic Year: ${data.selectedAcademicYear.name}` : "All Academic Years (Including Previous & Alumni Years)"}
             </p>
           </div>
 
@@ -272,6 +269,7 @@ export function StudentFeesPage() {
                 onChange={(e) => setAcademicYearId(e.target.value)}
                 className="rounded-xl border border-white/25 bg-white text-slate-900 px-3 py-2 text-xs font-bold shadow-xs outline-none cursor-pointer"
               >
+                <option value="ALL">All Academic Years (Total Balance)</option>
                 {data.academicYears.map((y) => (
                   <option key={y.id} value={y.id}>
                     {y.name}
