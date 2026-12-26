@@ -468,7 +468,10 @@ feesSetupRouter.post(
       let invoicesCreated = 0;
       await prisma.$transaction(async (tx) => {
         for (const enr of enrollments) {
-          const created = await generateMonthlyInvoicesForEnrollment(tx, { enrollmentId: enr.id });
+          const created = await generateMonthlyInvoicesForEnrollment(tx, {
+            enrollmentId: enr.id,
+            includeAdmissionFee: true,
+          });
           invoicesCreated += created.length;
         }
       });
