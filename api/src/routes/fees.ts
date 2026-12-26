@@ -1571,7 +1571,7 @@ feesRouter.get(
       const studentId = String(req.params.studentId);
       const academicYearId = req.query.academicYearId ? String(req.query.academicYearId) : undefined;
 
-      const enrollment = await prisma.enrollment.findFirst({
+      const candidateEnrollments = await prisma.enrollment.findMany({
         where: {
           studentId,
           schoolId: school.id,
@@ -1594,8 +1594,24 @@ feesRouter.get(
           classGroup: { select: { id: true, level: true } },
           section: { select: { id: true, name: true } },
           feeArrangements: { where: { isActive: true }, orderBy: { createdAt: "desc" } },
+          fees: {
+            where: { status: { not: "CANCELLED" } },
+            select: { status: true, amountCents: true, discountCents: true, paidCents: true, amount: true, discountAmount: true, paidAmount: true },
+          },
         },
       });
+
+      const enrollment =
+        (!academicYearId
+          ? candidateEnrollments.find((enr) =>
+              enr.fees.some((f) => {
+                if (f.status === "WAIVED" || f.status === "PAID") return false;
+                const net = (f.amountCents || f.amount * 100) - (f.discountCents || f.discountAmount * 100);
+                const paid = f.paidCents || f.paidAmount * 100;
+                return net - paid > 0;
+              }),
+            )
+          : undefined) ?? candidateEnrollments[0];
 
       if (!enrollment) {
         throw new HttpError(404, "Student enrollment not found in your authorized branch.");

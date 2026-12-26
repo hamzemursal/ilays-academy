@@ -484,6 +484,12 @@ export function GuidedFeeCollection({
       if (res.enrollment?.academicYearId) {
         setSelectedYearId(res.enrollment.academicYearId);
       }
+      if (res.enrollment?.classGroupId) {
+        setSelectedClassId(res.enrollment.classGroupId);
+      }
+      if (res.enrollment?.sectionId) {
+        setSelectedSectionId(res.enrollment.sectionId);
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Could not load student financial profile.");
     } finally {
