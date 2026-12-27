@@ -31,6 +31,9 @@ function getSmtpTransporter(): Transporter | null {
       port,
       secure: port === 465,
       requireTLS: port === 587,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
       auth: user && pass ? { user, pass } : undefined,
     });
   }
@@ -52,6 +55,30 @@ async function sendEmail(msg: MailMessage): Promise<void> {
 
   if (customTransport) {
     await customTransport.sendMail({ ...msg, from });
+    return;
+  }
+
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (resendKey) {
+    const resendFrom = process.env.RESEND_FROM?.trim() || from || "Ilays Academy <onboarding@resend.dev>";
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: resendFrom,
+        to: [msg.to],
+        subject: msg.subject,
+        text: msg.text,
+        html: msg.html,
+      }),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new HttpError(502, `Email delivery failed (${response.status}): ${detail || "Resend API error"}`);
+    }
     return;
   }
 
