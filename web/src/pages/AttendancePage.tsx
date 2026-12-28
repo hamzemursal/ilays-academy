@@ -465,11 +465,10 @@ export function AttendancePage({
                     setReportPeriod(p.id);
                     setReportLayout(p.id === "year" ? "summary" : "matrix");
                   }}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                    reportPeriod === p.id
-                      ? "bg-white text-blue-700 shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${reportPeriod === p.id
+                    ? "bg-white text-blue-700 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   {p.label}
                 </button>
@@ -481,18 +480,16 @@ export function AttendancePage({
                 <button
                   type="button"
                   onClick={() => setReportLayout("summary")}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                    reportLayout === "summary" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
-                  }`}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${reportLayout === "summary" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
+                    }`}
                 >
                   Summary
                 </button>
                 <button
                   type="button"
                   onClick={() => setReportLayout("matrix")}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                    reportLayout === "matrix" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
-                  }`}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${reportLayout === "matrix" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
+                    }`}
                 >
                   Matrix
                 </button>
@@ -715,14 +712,12 @@ export function AttendancePage({
       {notice ? (
         <div
           role="status"
-          className={`flex items-start gap-3 rounded-2xl border p-4 shadow-sm animate-in fade-in-50 duration-200 ${
-            notice.kind === "success" ? "border-emerald-200 bg-emerald-50" : "border-red-200 bg-red-50"
-          }`}
+          className={`flex items-start gap-3 rounded-2xl border p-4 shadow-sm animate-in fade-in-50 duration-200 ${notice.kind === "success" ? "border-emerald-200 bg-emerald-50" : "border-red-200 bg-red-50"
+            }`}
         >
           <span
-            className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-white ${
-              notice.kind === "success" ? "bg-emerald-600" : "bg-red-600"
-            }`}
+            className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-white ${notice.kind === "success" ? "bg-emerald-600" : "bg-red-600"
+              }`}
           >
             {notice.kind === "success" ? <Check className="h-5 w-5 stroke-[3]" /> : <X className="h-5 w-5 stroke-[3]" />}
           </span>
@@ -824,9 +819,8 @@ export function AttendancePage({
           <Field label="Date" icon={Calendar}>
             <div className="flex items-center gap-1.5">
               <input
-                className={`w-full rounded-xl border bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer ${
-                  !date ? "border-amber-400 ring-2 ring-amber-100/70" : "border-slate-200"
-                }`}
+                className={`w-full rounded-xl border bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer ${!date ? "border-amber-400 ring-2 ring-amber-100/70" : "border-slate-200"
+                  }`}
                 type="date"
                 value={date}
                 onChange={(event) => {
@@ -1150,9 +1144,8 @@ export function AttendancePage({
                     <button
                       key={number}
                       type="button"
-                      className={`h-8 min-w-8 rounded-xl px-2 text-xs font-bold transition-all cursor-pointer ${
-                        number === currentPage ? "bg-blue-600 text-white shadow-2xs" : "text-slate-600 hover:bg-slate-100"
-                      }`}
+                      className={`h-8 min-w-8 rounded-xl px-2 text-xs font-bold transition-all cursor-pointer ${number === currentPage ? "bg-blue-600 text-white shadow-2xs" : "text-slate-600 hover:bg-slate-100"
+                        }`}
                       onClick={() => setPage(number)}
                     >
                       {number}
@@ -1273,15 +1266,13 @@ function SessionCard({
       type="button"
       disabled={disabled}
       onClick={onSelect}
-      className={`flex items-center justify-between rounded-3xl border p-4 text-left transition-all cursor-pointer shadow-xs disabled:cursor-not-allowed disabled:opacity-50 ${
-        selected ? "border-blue-600 bg-blue-600 text-white shadow-md ring-2 ring-blue-500/20" : idle
-      }`}
+      className={`flex items-center justify-between rounded-3xl border p-4 text-left transition-all cursor-pointer shadow-xs disabled:cursor-not-allowed disabled:opacity-50 ${selected ? "border-blue-600 bg-blue-600 text-white shadow-md ring-2 ring-blue-500/20" : idle
+        }`}
     >
       <span className="flex items-center gap-3">
         <span
-          className={`grid h-11 w-11 place-items-center rounded-2xl ${
-            selected ? "bg-white/20 text-white" : idleTone === "green" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
-          }`}
+          className={`grid h-11 w-11 place-items-center rounded-2xl ${selected ? "bg-white/20 text-white" : idleTone === "green" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+            }`}
         >
           {idleTone === "green" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
         </span>
@@ -1291,9 +1282,8 @@ function SessionCard({
         </div>
       </span>
       <span
-        className={`grid h-6 w-6 place-items-center rounded-full border-2 transition-all ${
-          selected ? "border-white bg-white text-blue-600" : "border-slate-300 bg-white"
-        }`}
+        className={`grid h-6 w-6 place-items-center rounded-full border-2 transition-all ${selected ? "border-white bg-white text-blue-600" : "border-slate-300 bg-white"
+          }`}
       >
         {selected ? <Check className="h-3.5 w-3.5 stroke-[3]" /> : null}
       </span>
@@ -1838,11 +1828,10 @@ function AttendanceSummaryReport({
                                       return (
                                         <span
                                           key={dt}
-                                          className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
-                                            hasAbsent
-                                              ? "border-rose-200 bg-rose-50 text-rose-800"
-                                              : "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                          }`}
+                                          className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${hasAbsent
+                                            ? "border-rose-200 bg-rose-50 text-rose-800"
+                                            : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                            }`}
                                           title={`${dt}: Morning ${sess.morning || "-"}, Afternoon ${sess.afternoon || "-"}`}
                                         >
                                           <span>{dt.slice(5)}</span>
@@ -1869,9 +1858,8 @@ function AttendanceSummaryReport({
                                   <div className="flex items-center gap-2">
                                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                                       <div
-                                        className={`h-full rounded-full ${
-                                          sum.rate >= 85 ? "bg-emerald-500" : sum.rate >= 70 ? "bg-amber-500" : "bg-rose-500"
-                                        }`}
+                                        className={`h-full rounded-full ${sum.rate >= 85 ? "bg-emerald-500" : sum.rate >= 70 ? "bg-amber-500" : "bg-rose-500"
+                                          }`}
                                         style={{ width: `${sum.rate}%` }}
                                       />
                                     </div>
@@ -1972,11 +1960,13 @@ function MonthlyAttendanceTable({
     date: string;
     session: "MORNING" | "AFTERNOON";
     status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED";
+    wasRecorded: boolean;
     note: string;
   } | null>(null);
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState("");
   const [editMode, setEditMode] = useState(false);
+  const todayStr = new Date().toISOString().slice(0, 10);
   const days = period === "week" && range ? rangeDays(range.start, range.end) : monthDays(month);
   const groups = new Map<string, MonthlyAbsences["students"]>();
 
@@ -2032,236 +2022,115 @@ function MonthlyAttendanceTable({
         });
 
         return (
-        <section key={label} className="space-y-3">
-          {/* Blue Header Banner */}
-          <div className="rounded-2xl bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 p-4 sm:p-5 text-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/15 backdrop-blur-xs">
-                  <GraduationCap className="h-6 w-6 text-white" />
+          <section key={label} className="space-y-3">
+            {/* Blue Header Banner */}
+            <div className="rounded-2xl bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 p-4 sm:p-5 text-white shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/15 backdrop-blur-xs">
+                    <GraduationCap className="h-6 w-6 text-white" />
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+                      {yearName ? `Academic Year ${yearName} · ` : ""}
+                      {label}
+                    </p>
+                    <h3 className="text-base sm:text-lg font-extrabold tracking-tight">
+                      {period === "week" ? "Last 7 Days Attendance" : `${month} – Monthly Attendance`}
+                    </h3>
+                    <p className="text-[11px] text-blue-100/90">
+                      {editMode
+                        ? "Edit Mode active — click any P, A, L, E, or – cell to update"
+                        : "Read-only view — click Edit Attendance to modify records"}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
-                    {yearName ? `Academic Year ${yearName} · ` : ""}
-                    {label}
-                  </p>
-                  <h3 className="text-base sm:text-lg font-extrabold tracking-tight">
-                    {period === "week" ? "Last 7 Days Attendance" : `${month} – Monthly Attendance`}
-                  </h3>
-                  <p className="text-[11px] text-blue-100/90">
-                    {editMode
-                      ? "Edit Mode active — click any P, A, L, E, or – cell to update"
-                      : "Read-only view — click Edit Attendance to modify records"}
-                  </p>
-                </div>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs">
-                  <span>{sectionStudents.length} Students</span>
-                  {period === "month" && onMonthChange ? (
-                    <>
-                      <span className="text-slate-300">|</span>
-                      <input
-                        type="month"
-                        value={month}
-                        onChange={(e) => onMonthChange(e.target.value)}
-                        className="bg-transparent text-xs font-bold text-blue-700 outline-none cursor-pointer"
-                      />
-                    </>
-                  ) : null}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEditMode((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer print:hidden ${
-                    editMode
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs">
+                    <span>{sectionStudents.length} Students</span>
+                    {period === "month" && onMonthChange ? (
+                      <>
+                        <span className="text-slate-300">|</span>
+                        <input
+                          type="month"
+                          value={month}
+                          onChange={(e) => onMonthChange(e.target.value)}
+                          className="bg-transparent text-xs font-bold text-blue-700 outline-none cursor-pointer"
+                        />
+                      </>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditMode((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer print:hidden ${editMode
                       ? "border-amber-300 bg-amber-400 text-slate-950 shadow-sm"
                       : "border-white/25 bg-white/15 text-white hover:bg-white/25"
-                  }`}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  <span>{editMode ? "Done Editing" : "Edit Attendance"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-1.5 text-xs font-bold text-white transition cursor-pointer print:hidden"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5" />
-                  <span>Export PDF</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {topStudents.length > 0 && (
-            <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50/80 via-teal-50/40 to-white p-3.5 shadow-2xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="grid h-7 w-7 place-items-center rounded-xl bg-emerald-600 text-white text-xs font-black">
-                    ★
-                  </span>
-                  <div>
-                    <p className="text-xs font-extrabold text-emerald-950 uppercase tracking-wide">
-                      Top Attendance in {label}
-                    </p>
-                    <p className="text-[11px] text-emerald-800">Highest attendance rate ({topRate}%)</p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {topStudents.map(({ student, sum }) => (
-                    <div
-                      key={student.enrollmentId}
-                      className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs shadow-2xs"
-                    >
-                      <span className="font-bold text-slate-900">{student.name}</span>
-                      <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-black text-emerald-800">
-                        {sum.rate}% ({sum.present}P)
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Mobile Card View */}
-          <div className="space-y-3 md:hidden">
-            {rows.map((student) => (
-              <article key={student.enrollmentId} className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-xs">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-bold text-slate-950">{student.name}</p>
-                    <p className="font-mono text-xs text-blue-700 font-semibold">{student.permanentId}</p>
-                  </div>
-                  <span className="shrink-0 rounded-xl bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">
-                    Roll #{String(student.rollNumber).padStart(2, "0")}
-                  </span>
-                </div>
-                <div className="mt-3 grid grid-cols-3 sm:grid-cols-4 gap-2">
-                  {days.map((day) => {
-                    const mRec = student.days.find((d) => d.date === day.date && d.session === "MORNING");
-                    const aRec = student.days.find((d) => d.date === day.date && d.session === "AFTERNOON");
-                    const pillLetter = (st?: string) =>
-                      st === "PRESENT"
-                        ? "P"
-                        : st === "ABSENT"
-                          ? "A"
-                          : st === "LATE"
-                            ? "L"
-                            : st === "EXCUSED"
-                              ? "E"
-                              : "–";
-                    const pillTone = (st?: string) =>
-                      st === "PRESENT"
-                        ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                        : st === "ABSENT"
-                          ? "bg-rose-100 text-rose-800 border-rose-200"
-                          : st === "LATE"
-                            ? "bg-amber-100 text-amber-800 border-amber-200"
-                            : st === "EXCUSED"
-                              ? "bg-violet-100 text-violet-800 border-violet-200"
-                              : "bg-slate-100 text-slate-400 border-slate-200";
-                    return (
-                      <div
-                        key={day.date}
-                        className={`rounded-xl border p-1.5 text-center ${day.holiday ? "border-slate-200 bg-slate-50" : "border-slate-200 bg-white"}`}
-                      >
-                        <p className="text-[10px] font-bold text-slate-700 mb-1">
-                          {day.day} {day.weekday}
-                        </p>
-                        <div className="flex flex-col gap-1">
-                          <button
-                            type="button"
-                            disabled={!editMode}
-                            onClick={() => {
-                              if (!editMode) return;
-                              setEditError("");
-                              setEditCell({
-                                enrollmentId: student.enrollmentId,
-                                studentName: student.name,
-                                permanentId: student.permanentId,
-                                date: day.date,
-                                session: "MORNING",
-                                status: (mRec?.status as "PRESENT" | "ABSENT" | "LATE" | "EXCUSED") || "PRESENT",
-                                note: mRec?.note || "",
-                              });
-                            }}
-                            className={`w-full rounded-md border py-0.5 text-[10px] font-black ${editMode ? "cursor-pointer ring-1 ring-blue-300/60" : "cursor-default"} ${pillTone(mRec?.status)}`}
-                            title="Morning (AM)"
-                          >
-                            {pillLetter(mRec?.status)}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={!editMode}
-                            onClick={() => {
-                              if (!editMode) return;
-                              setEditError("");
-                              setEditCell({
-                                enrollmentId: student.enrollmentId,
-                                studentName: student.name,
-                                permanentId: student.permanentId,
-                                date: day.date,
-                                session: "AFTERNOON",
-                                status: (aRec?.status as "PRESENT" | "ABSENT" | "LATE" | "EXCUSED") || "PRESENT",
-                                note: aRec?.note || "",
-                              });
-                            }}
-                            className={`w-full rounded-md border py-0.5 text-[10px] font-black ${editMode ? "cursor-pointer ring-1 ring-blue-300/60" : "cursor-default"} ${pillTone(aRec?.status)}`}
-                            title="Afternoon (PM)"
-                          >
-                            {pillLetter(aRec?.status)}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </article>
-            ))}
-          </div>
-
-          {/* Desktop 1-Column-Per-Day Stacked AM/PM Table */}
-          <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
-            <table className="w-full min-w-max border-collapse text-left text-xs">
-              <thead>
-                <tr className="bg-blue-800 text-white">
-                  <th className="sticky left-0 z-20 min-w-[76px] border-r border-blue-700 bg-blue-800 px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider">
-                    ID
-                  </th>
-                  <th className="sticky left-[76px] z-20 min-w-[170px] border-r border-blue-700 bg-blue-800 px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider">
-                    Student Name
-                  </th>
-                  {days.map((day) => (
-                    <th
-                      key={day.date}
-                      className={`min-w-[40px] border-l border-blue-700/70 px-1 py-2 text-center ${
-                        day.holiday ? "bg-blue-900/70" : "bg-blue-800"
                       }`}
-                    >
-                      <span className="block text-xs font-black leading-tight">{day.day}</span>
-                      <span className="block text-[9px] font-semibold uppercase text-blue-200">{day.weekday}</span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((student) => (
-                  <tr key={student.enrollmentId} className="hover:bg-blue-50/25 transition-colors">
-                    <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-2.5 py-2 font-mono text-[11px] font-bold text-blue-700">
-                      <span className="rounded-md bg-blue-50 px-1.5 py-0.5">
-                        #{String(student.rollNumber).padStart(2, "0")}
-                      </span>
-                    </td>
-                    <td className="sticky left-[76px] z-10 border-r border-slate-200 bg-white px-3 py-2">
-                      <p className="font-bold text-slate-900 text-xs leading-snug truncate max-w-[165px]" title={student.name}>
-                        {student.name}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>{editMode ? "Done Editing" : "Edit Attendance"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-1.5 text-xs font-bold text-white transition cursor-pointer print:hidden"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
+                    <span>Export PDF</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {topStudents.length > 0 && (
+              <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50/80 via-teal-50/40 to-white p-3.5 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-7 w-7 place-items-center rounded-xl bg-emerald-600 text-white text-xs font-black">
+                      ★
+                    </span>
+                    <div>
+                      <p className="text-xs font-extrabold text-emerald-950 uppercase tracking-wide">
+                        Top Attendance in {label}
                       </p>
-                      <p className="font-mono text-[10px] text-slate-400">{student.permanentId}</p>
-                    </td>
+                      <p className="text-[11px] text-emerald-800">Highest attendance rate ({topRate}%)</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {topStudents.map(({ student, sum }) => (
+                      <div
+                        key={student.enrollmentId}
+                        className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs shadow-2xs"
+                      >
+                        <span className="font-bold text-slate-900">{student.name}</span>
+                        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-black text-emerald-800">
+                          {sum.rate}% ({sum.present}P)
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Mobile Card View */}
+            <div className="space-y-3 md:hidden">
+              {rows.map((student) => (
+                <article key={student.enrollmentId} className="rounded-3xl border border-slate-200/90 bg-white p-4 shadow-xs">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-bold text-slate-950">{student.name}</p>
+                      <p className="font-mono text-xs text-blue-700 font-semibold">{student.permanentId}</p>
+                    </div>
+                    <span className="shrink-0 rounded-xl bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">
+                      Roll #{String(student.rollNumber).padStart(2, "0")}
+                    </span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 sm:grid-cols-4 gap-2">
                     {days.map((day) => {
+                      const isFuture = day.date > todayStr;
                       const mRec = student.days.find((d) => d.date === day.date && d.session === "MORNING");
                       const aRec = student.days.find((d) => d.date === day.date && d.session === "AFTERNOON");
                       const pillLetter = (st?: string) =>
@@ -2276,27 +2145,28 @@ function MonthlyAttendanceTable({
                                 : "–";
                       const pillTone = (st?: string) =>
                         st === "PRESENT"
-                          ? "bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200"
+                          ? "bg-emerald-100 text-emerald-800 border-emerald-200"
                           : st === "ABSENT"
-                            ? "bg-rose-100 text-rose-800 border-rose-200 hover:bg-rose-200"
+                            ? "bg-rose-100 text-rose-800 border-rose-200"
                             : st === "LATE"
-                              ? "bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200"
+                              ? "bg-amber-100 text-amber-800 border-amber-200"
                               : st === "EXCUSED"
-                                ? "bg-violet-100 text-violet-800 border-violet-200 hover:bg-violet-200"
-                                : "bg-slate-100/80 text-slate-400 border-slate-200/70 hover:bg-slate-200/70";
+                                ? "bg-violet-100 text-violet-800 border-violet-200"
+                                : "bg-slate-100 text-slate-400 border-slate-200";
                       return (
-                        <td
+                        <div
                           key={day.date}
-                          className={`border-l border-slate-100 px-1 py-1.5 text-center ${
-                            day.holiday ? "bg-slate-50/70" : "bg-white"
-                          }`}
+                          className={`rounded-xl border p-1.5 text-center ${day.holiday ? "border-slate-200 bg-slate-50" : "border-slate-200 bg-white"}`}
                         >
-                          <div className="flex flex-col items-center gap-1">
+                          <p className="text-[10px] font-bold text-slate-700 mb-1">
+                            {day.day} {day.weekday}
+                          </p>
+                          <div className="flex flex-col gap-1">
                             <button
                               type="button"
-                              disabled={!editMode}
+                              disabled={!editMode || isFuture}
                               onClick={() => {
-                                if (!editMode) return;
+                                if (!editMode || isFuture) return;
                                 setEditError("");
                                 setEditCell({
                                   enrollmentId: student.enrollmentId,
@@ -2305,19 +2175,20 @@ function MonthlyAttendanceTable({
                                   date: day.date,
                                   session: "MORNING",
                                   status: (mRec?.status as "PRESENT" | "ABSENT" | "LATE" | "EXCUSED") || "PRESENT",
+                                  wasRecorded: Boolean(mRec?.status),
                                   note: mRec?.note || "",
                                 });
                               }}
-                              title={`${student.name} · ${day.date} AM: ${mRec?.status || "Not Recorded"}${mRec?.note ? ` (${mRec.note})` : ""}`}
-                              className={`w-8 rounded-md border py-0.5 text-[10px] font-black transition ${editMode ? "cursor-pointer ring-1 ring-blue-300/60" : "cursor-default"} ${pillTone(mRec?.status)}`}
+                              title={isFuture ? "Future date — attendance not taken yet" : `${student.name} · ${day.date} AM: ${mRec?.status || "Not Recorded"}${mRec?.note ? ` (${mRec.note})` : ""}`}
+                              className={`w-8 rounded-md border py-0.5 text-[10px] font-black transition ${isFuture ? "opacity-45 cursor-not-allowed" : editMode ? "cursor-pointer ring-1 ring-blue-300/60" : "cursor-default"} ${pillTone(mRec?.status)}`}
                             >
                               {pillLetter(mRec?.status)}
                             </button>
                             <button
                               type="button"
-                              disabled={!editMode}
+                              disabled={!editMode || isFuture}
                               onClick={() => {
-                                if (!editMode) return;
+                                if (!editMode || isFuture) return;
                                 setEditError("");
                                 setEditCell({
                                   enrollmentId: student.enrollmentId,
@@ -2326,66 +2197,187 @@ function MonthlyAttendanceTable({
                                   date: day.date,
                                   session: "AFTERNOON",
                                   status: (aRec?.status as "PRESENT" | "ABSENT" | "LATE" | "EXCUSED") || "PRESENT",
+                                  wasRecorded: Boolean(aRec?.status),
                                   note: aRec?.note || "",
                                 });
                               }}
-                              title={`${student.name} · ${day.date} PM: ${aRec?.status || "Not Recorded"}${aRec?.note ? ` (${aRec.note})` : ""}`}
-                              className={`w-8 rounded-md border py-0.5 text-[10px] font-black transition ${editMode ? "cursor-pointer ring-1 ring-blue-300/60" : "cursor-default"} ${pillTone(aRec?.status)}`}
+                              title={isFuture ? "Future date — attendance not taken yet" : `${student.name} · ${day.date} PM: ${aRec?.status || "Not Recorded"}${aRec?.note ? ` (${aRec.note})` : ""}`}
+                              className={`w-8 rounded-md border py-0.5 text-[10px] font-black transition ${isFuture ? "opacity-45 cursor-not-allowed" : editMode ? "cursor-pointer ring-1 ring-blue-300/60" : "cursor-default"} ${pillTone(aRec?.status)}`}
                             >
                               {pillLetter(aRec?.status)}
                             </button>
                           </div>
-                        </td>
+                        </div>
                       );
                     })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  </div>
+                </article>
+              ))}
+            </div>
 
-          {/* Bottom Summary KPI Cards */}
-          {(() => {
-            const totalSlots = sectionStudents.length * days.length * 2;
-            const presentCount = sectionStudents.reduce((a, s) => a + s.days.filter((d) => d.status === "PRESENT").length, 0);
-            const lateCount = sectionStudents.reduce((a, s) => a + s.days.filter((d) => d.status === "LATE").length, 0);
-            const absentCount = sectionStudents.reduce((a, s) => a + s.days.filter((d) => d.status === "ABSENT").length, 0);
-            const excusedCount = sectionStudents.reduce((a, s) => a + s.days.filter((d) => d.status === "EXCUSED").length, 0);
-            const recordedCount = presentCount + lateCount + absentCount + excusedCount;
-            const notMarked = Math.max(0, totalSlots - recordedCount);
-            const pct = (n: number) => (recordedCount > 0 ? `${((n / recordedCount) * 100).toFixed(1)}%` : "0%");
-            return (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-                  <span className="text-[11px] font-bold text-slate-500">Total Students</span>
-                  <p className="mt-1 text-xl font-black text-slate-900">{sectionStudents.length}</p>
+            {/* Desktop 1-Column-Per-Day Stacked AM/PM Table */}
+            <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
+              <table className="w-full min-w-max border-collapse text-left text-xs">
+                <thead>
+                  <tr className="bg-blue-800 text-white">
+                    <th className="sticky left-0 z-20 min-w-[76px] border-r border-blue-700 bg-blue-800 px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider">
+                      ID
+                    </th>
+                    <th className="sticky left-[76px] z-20 min-w-[170px] border-r border-blue-700 bg-blue-800 px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider">
+                      Student Name
+                    </th>
+                    {days.map((day) => (
+                      <th
+                        key={day.date}
+                        className={`min-w-[40px] border-l border-blue-700/70 px-1 py-2 text-center ${day.holiday ? "bg-blue-900/70" : "bg-blue-800"
+                          }`}
+                      >
+                        <span className="block text-xs font-black leading-tight">{day.day}</span>
+                        <span className="block text-[9px] font-semibold uppercase text-blue-200">{day.weekday}</span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {rows.map((student) => (
+                    <tr key={student.enrollmentId} className="hover:bg-blue-50/25 transition-colors">
+                      <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-2.5 py-2 font-mono text-[11px] font-bold text-blue-700">
+                        <span className="rounded-md bg-blue-50 px-1.5 py-0.5">
+                          #{String(student.rollNumber).padStart(2, "0")}
+                        </span>
+                      </td>
+                      <td className="sticky left-[76px] z-10 border-r border-slate-200 bg-white px-3 py-2">
+                        <p className="font-bold text-slate-900 text-xs leading-snug truncate max-w-[165px]" title={student.name}>
+                          {student.name}
+                        </p>
+                        <p className="font-mono text-[10px] text-slate-400">{student.permanentId}</p>
+                      </td>
+                      {days.map((day) => {
+                        const mRec = student.days.find((d) => d.date === day.date && d.session === "MORNING");
+                        const aRec = student.days.find((d) => d.date === day.date && d.session === "AFTERNOON");
+                        const pillLetter = (st?: string) =>
+                          st === "PRESENT"
+                            ? "P"
+                            : st === "ABSENT"
+                              ? "A"
+                              : st === "LATE"
+                                ? "L"
+                                : st === "EXCUSED"
+                                  ? "E"
+                                  : "–";
+                        const pillTone = (st?: string) =>
+                          st === "PRESENT"
+                            ? "bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200"
+                            : st === "ABSENT"
+                              ? "bg-rose-100 text-rose-800 border-rose-200 hover:bg-rose-200"
+                              : st === "LATE"
+                                ? "bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200"
+                                : st === "EXCUSED"
+                                  ? "bg-violet-100 text-violet-800 border-violet-200 hover:bg-violet-200"
+                                  : "bg-slate-100/80 text-slate-400 border-slate-200/70 hover:bg-slate-200/70";
+                        return (
+                          <td
+                            key={day.date}
+                            className={`border-l border-slate-100 px-1 py-1.5 text-center ${day.holiday ? "bg-slate-50/70" : "bg-white"
+                              }`}
+                          >
+                            <div className="flex flex-col items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={!editMode || day.date > todayStr}
+                                onClick={() => {
+                                  if (!editMode || day.date > todayStr) return;
+                                  setEditError("");
+                                  setEditCell({
+                                    enrollmentId: student.enrollmentId,
+                                    studentName: student.name,
+                                    permanentId: student.permanentId,
+                                    date: day.date,
+                                    session: "MORNING",
+                                    status: (mRec?.status as "PRESENT" | "ABSENT" | "LATE" | "EXCUSED") || "PRESENT",
+                                    wasRecorded: Boolean(mRec?.status),
+                                    note: mRec?.note || "",
+                                  });
+                                }}
+                                title={day.date > todayStr ? "Future date — attendance not taken yet" : `${student.name} · ${day.date} AM: ${mRec?.status || "Not Recorded"}${mRec?.note ? ` (${mRec.note})` : ""}`}
+                                className={`w-8 rounded-md border py-0.5 text-[10px] font-black transition ${day.date > todayStr ? "opacity-45 cursor-not-allowed" : editMode ? "cursor-pointer ring-1 ring-blue-300/60" : "cursor-default"} ${pillTone(mRec?.status)}`}
+                              >
+                                {pillLetter(mRec?.status)}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!editMode || day.date > todayStr}
+                                onClick={() => {
+                                  if (!editMode || day.date > todayStr) return;
+                                  setEditError("");
+                                  setEditCell({
+                                    enrollmentId: student.enrollmentId,
+                                    studentName: student.name,
+                                    permanentId: student.permanentId,
+                                    date: day.date,
+                                    session: "AFTERNOON",
+                                    status: (aRec?.status as "PRESENT" | "ABSENT" | "LATE" | "EXCUSED") || "PRESENT",
+                                    wasRecorded: Boolean(aRec?.status),
+                                    note: aRec?.note || "",
+                                  });
+                                }}
+                                title={day.date > todayStr ? "Future date — attendance not taken yet" : `${student.name} · ${day.date} PM: ${aRec?.status || "Not Recorded"}${aRec?.note ? ` (${aRec.note})` : ""}`}
+                                className={`w-8 rounded-md border py-0.5 text-[10px] font-black transition ${day.date > todayStr ? "opacity-45 cursor-not-allowed" : editMode ? "cursor-pointer ring-1 ring-blue-300/60" : "cursor-default"} ${pillTone(aRec?.status)}`}
+                              >
+                                {pillLetter(aRec?.status)}
+                              </button>
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Bottom Summary KPI Cards */}
+            {(() => {
+              const totalSlots = sectionStudents.length * days.length * 2;
+              const presentCount = sectionStudents.reduce((a, s) => a + s.days.filter((d) => d.status === "PRESENT").length, 0);
+              const lateCount = sectionStudents.reduce((a, s) => a + s.days.filter((d) => d.status === "LATE").length, 0);
+              const absentCount = sectionStudents.reduce((a, s) => a + s.days.filter((d) => d.status === "ABSENT").length, 0);
+              const excusedCount = sectionStudents.reduce((a, s) => a + s.days.filter((d) => d.status === "EXCUSED").length, 0);
+              const recordedCount = presentCount + lateCount + absentCount + excusedCount;
+              const notMarked = Math.max(0, totalSlots - recordedCount);
+              const pct = (n: number) => (recordedCount > 0 ? `${((n / recordedCount) * 100).toFixed(1)}%` : "0%");
+              return (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+                    <span className="text-[11px] font-bold text-slate-500">Total Students</span>
+                    <p className="mt-1 text-xl font-black text-slate-900">{sectionStudents.length}</p>
+                  </div>
+                  <div className="rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-2xs">
+                    <span className="text-[11px] font-bold text-emerald-700">Present Sessions</span>
+                    <p className="mt-1 text-xl font-black text-emerald-700">
+                      {presentCount} <span className="text-xs font-bold">({pct(presentCount)})</span>
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-amber-200 bg-white p-3.5 shadow-2xs">
+                    <span className="text-[11px] font-bold text-amber-700">Late Sessions</span>
+                    <p className="mt-1 text-xl font-black text-amber-600">
+                      {lateCount} <span className="text-xs font-bold">({pct(lateCount)})</span>
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-rose-200 bg-white p-3.5 shadow-2xs">
+                    <span className="text-[11px] font-bold text-rose-700">Absent / Excused</span>
+                    <p className="mt-1 text-xl font-black text-rose-600">
+                      {absentCount + excusedCount} <span className="text-xs font-bold">({pct(absentCount + excusedCount)})</span>
+                    </p>
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+                    <span className="text-[11px] font-bold text-slate-500">Not Marked</span>
+                    <p className="mt-1 text-xl font-black text-slate-700">{notMarked}</p>
+                  </div>
                 </div>
-                <div className="rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-2xs">
-                  <span className="text-[11px] font-bold text-emerald-700">Present Sessions</span>
-                  <p className="mt-1 text-xl font-black text-emerald-700">
-                    {presentCount} <span className="text-xs font-bold">({pct(presentCount)})</span>
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-amber-200 bg-white p-3.5 shadow-2xs">
-                  <span className="text-[11px] font-bold text-amber-700">Late Sessions</span>
-                  <p className="mt-1 text-xl font-black text-amber-600">
-                    {lateCount} <span className="text-xs font-bold">({pct(lateCount)})</span>
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-rose-200 bg-white p-3.5 shadow-2xs">
-                  <span className="text-[11px] font-bold text-rose-700">Absent / Excused</span>
-                  <p className="mt-1 text-xl font-black text-rose-600">
-                    {absentCount + excusedCount} <span className="text-xs font-bold">({pct(absentCount + excusedCount)})</span>
-                  </p>
-                </div>
-                <div className="col-span-2 sm:col-span-1 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-                  <span className="text-[11px] font-bold text-slate-500">Not Marked</span>
-                  <p className="mt-1 text-xl font-black text-slate-700">{notMarked}</p>
-                </div>
-              </div>
-            );
-          })()}
-        </section>
+              );
+            })()}
+          </section>
         );
       })}
 
@@ -2439,6 +2431,12 @@ function MonthlyAttendanceTable({
               </button>
             </div>
 
+            {!editCell.wasRecorded && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                Attendance was not recorded yet for this session. Select a status below to record it.
+              </div>
+            )}
+
             {editError && (
               <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
                 {editError}
@@ -2458,11 +2456,10 @@ function MonthlyAttendanceTable({
                   key={opt.value}
                   type="button"
                   onClick={() => setEditCell((c) => (c ? { ...c, status: opt.value } : c))}
-                  className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition cursor-pointer ${
-                    editCell.status === opt.value
-                      ? `${opt.cls} ring-2 ring-blue-500`
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
+                  className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition cursor-pointer ${editCell.status === opt.value
+                    ? `${opt.cls} ring-2 ring-blue-500`
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
                 >
                   {opt.label}
                 </button>

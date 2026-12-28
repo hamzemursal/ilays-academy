@@ -495,6 +495,11 @@ attendanceRouter.patch("/attendance/record", requireAuth, requireRole("SCHOOL_AD
     const parsed = singleRecordSchema.safeParse(req.body);
     if (!parsed.success) throw new HttpError(400, "Invalid attendance update payload.");
 
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (parsed.data.date > todayStr) {
+      throw new HttpError(400, "Attendance cannot be recorded or edited for a future date.");
+    }
+
     const enrollment = await prisma.enrollment.findUnique({
       where: { id: parsed.data.enrollmentId },
       select: { id: true, sectionId: true },
