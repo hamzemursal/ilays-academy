@@ -396,7 +396,7 @@ export function StaffPage() {
               onClick={() => setViewMode("UNIFIED")}
               className="rounded-lg bg-blue-600 px-3 py-1.5 text-white cursor-pointer"
             >
-              Unified Employee Directory (EMP-XXXXX)
+              Unified Directory
             </button>
             <button
               type="button"
@@ -421,7 +421,7 @@ export function StaffPage() {
             onClick={() => setViewMode("UNIFIED")}
             className="rounded-lg px-3 py-1.5 text-slate-600 hover:text-slate-900 cursor-pointer"
           >
-            Unified Employee Directory (EMP-XXXXX)
+            Unified Directory
           </button>
           <button
             type="button"
@@ -1383,7 +1383,7 @@ export function StaffProfilePage() {
   const [descExpanded, setDescExpanded] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(false);
 
-    async function load() {
+  async function load() {
     if (!staffId) return;
     setLoading(true);
     try {
@@ -1438,7 +1438,7 @@ export function StaffProfilePage() {
           navigate(`/school/teachers/${teacherCheck.id}`, { replace: true });
           return;
         }
-      } catch {}
+      } catch { }
       setError(caught instanceof Error ? caught.message : "Could not load staff profile.");
     } finally {
       setLoading(false);
@@ -1654,26 +1654,26 @@ export function StaffProfilePage() {
         body: JSON.stringify(
           isSuperAdmin
             ? {
-                firstName: editForm.firstName.trim(),
-                lastName: editForm.lastName.trim(),
-                phone: editForm.phone.trim(),
-                email: editForm.email.trim(),
-                dateOfBirth: editForm.dateOfBirth || null,
-                gender: editForm.gender || null,
-                address: editForm.address.trim() || null,
-                joinedAt: editForm.joinedAt || null,
-                designation: editForm.designation,
-                positionId: editForm.positionId || null,
-                description: editForm.description,
-              }
+              firstName: editForm.firstName.trim(),
+              lastName: editForm.lastName.trim(),
+              phone: editForm.phone.trim(),
+              email: editForm.email.trim(),
+              dateOfBirth: editForm.dateOfBirth || null,
+              gender: editForm.gender || null,
+              address: editForm.address.trim() || null,
+              joinedAt: editForm.joinedAt || null,
+              designation: editForm.designation,
+              positionId: editForm.positionId || null,
+              description: editForm.description,
+            }
             : {
-                firstName: profile.firstName,
-                lastName: profile.lastName,
-                phone: profile.phone,
-                designation: editForm.designation,
-                positionId: editForm.positionId || null,
-                description: editForm.description,
-              },
+              firstName: profile.firstName,
+              lastName: profile.lastName,
+              phone: profile.phone,
+              designation: editForm.designation,
+              positionId: editForm.positionId || null,
+              description: editForm.description,
+            },
         ),
       });
       setMessage(
@@ -1878,11 +1878,10 @@ export function StaffProfilePage() {
                 </span>
 
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                    profile.designation && profile.designation !== "Not Assigned"
-                      ? "bg-blue-50 text-blue-700 border border-blue-200/80"
-                      : "bg-amber-50 text-amber-700 border border-amber-200/80"
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${profile.designation && profile.designation !== "Not Assigned"
+                    ? "bg-blue-50 text-blue-700 border border-blue-200/80"
+                    : "bg-amber-50 text-amber-700 border border-amber-200/80"
+                    }`}
                 >
                   <Briefcase className="h-3 w-3" />
                   {profile.designation && profile.designation !== "Not Assigned" ? profile.designation : "Position Not Assigned"}

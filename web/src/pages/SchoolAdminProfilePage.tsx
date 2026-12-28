@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { PasswordLinkDialog } from "../components/PasswordLinkDialog";
+import { RoleAvatarIcon } from "../components/AdminAvatar";
 
 export interface AdminProfileDetails {
   id: string;
@@ -252,9 +253,16 @@ export function SchoolAdminProfilePage({
           </button>
 
           <div className="flex items-center gap-3.5">
-            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-600 text-white font-bold text-lg shadow-sm">
-              {admin.user.firstName[0]}
-              {admin.user.lastName[0]}
+            <div className="h-12 w-12 overflow-hidden rounded-2xl bg-slate-100 border border-slate-200 shadow-sm shrink-0">
+              {(admin.user.photoUrl || admin.employee?.photoUrl) ? (
+                <img
+                  src={admin.user.photoUrl || admin.employee?.photoUrl || ""}
+                  alt={`${admin.user.firstName} ${admin.user.lastName}`}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <RoleAvatarIcon role="SCHOOL_ADMIN" className="h-full w-full" />
+              )}
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">

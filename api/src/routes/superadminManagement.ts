@@ -16,10 +16,20 @@ const SELF_RESEND_MAX_PER_15M = 3;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 
 const inviteSchema = z.object({
-  firstName: z.string().trim().min(1, "First name is required.").max(60),
-  lastName: z.string().trim().min(1, "Last name is required.").max(60),
+  firstName: z.string().trim().max(60).optional().nullable(),
+  lastName: z.string().trim().max(60).optional().nullable(),
   email: z.string().trim().email("A valid email address is required.").max(160),
   phone: z.string().trim().max(30).optional().nullable(),
+  role: z.enum(["SUPER_ADMIN", "RECOVERY_ADMIN"]).optional().default("SUPER_ADMIN"),
+});
+
+const updateAdminSchema = z.object({
+  firstName: z.string().trim().max(60).optional().nullable(),
+  lastName: z.string().trim().max(60).optional().nullable(),
+  email: z.string().trim().email("A valid email address is required.").max(160).optional(),
+  phone: z.string().trim().max(30).optional().nullable(),
+  role: z.enum(["SUPER_ADMIN", "RECOVERY_ADMIN"]).optional(),
+  resendLink: z.boolean().optional().default(false),
 });
 
 const statusSchema = z.object({
@@ -206,6 +216,10 @@ superadminManagementRouter.post(
         throw new HttpError(409, "This email address is already registered.");
       }
 
+      const firstName = parsed.data.firstName?.trim() || "Recovery";
+      const lastName = parsed.data.lastName?.trim() || "Admin";
+      const roleLabel = parsed.data.role === "RECOVERY_ADMIN" ? "Recovery Admin" : "Super Admin";
+
       const invite = newRefreshToken();
       const now = new Date();
       const expiresAt = new Date(now.getTime() + INVITE_TTL_MS);
@@ -217,8 +231,8 @@ superadminManagementRouter.post(
             role: "SUPER_ADMIN",
             schoolId: null,
             status: "INVITED",
-            firstName: parsed.data.firstName,
-            lastName: parsed.data.lastName,
+            firstName,
+            lastName,
             phone: parsed.data.phone?.trim() || null,
             isDemo: false,
           },
@@ -250,16 +264,17 @@ superadminManagementRouter.post(
         action: "SUPERADMIN_ACCOUNT_INVITED",
         entityType: "User",
         entityId: createdUser.id,
-        summary: `${actorName} (${req.authUser!.email}) invited ${createdUser.email} as SUPER_ADMIN (status: INVITED) from IP ${req.ip || "unknown"}.`,
+        summary: `${actorName} (${req.authUser!.email}) invited ${createdUser.email} as ${roleLabel} (status: INVITED) from IP ${req.ip || "unknown"}.`,
       });
 
+      const inviteUrl = buildInviteUrl(invite.token);
       let emailSent = false;
       try {
         await sendSuperAdminInvitationEmail({
           to: createdUser.email,
           firstName: createdUser.firstName,
           invitedByName: actorName,
-          inviteUrl: buildInviteUrl(invite.token),
+          inviteUrl,
           expiresHours: INVITE_TTL_HOURS,
         });
         emailSent = true;
@@ -283,9 +298,11 @@ superadminManagementRouter.post(
       res.status(201).json({
         ok: true,
         emailSent,
+        inviteUrl,
+        setPasswordPath: `/set-password/${invite.token}`,
         warning: emailSent
           ? undefined
-          : "Account created in INVITED status, but email delivery failed. You can resend the invitation.",
+          : "Account created in INVITED status, but email delivery failed. You can copy the link below or resend the invitation.",
         user: createdUser,
       });
     } catch (error) {
@@ -295,7 +312,7 @@ superadminManagementRouter.post(
 );
 
 /**
- * 3. Resend invitation to an eligible INVITED Super Admin
+ * 3. Resend invitation or issue fresh password reset link for INVITED or ACTIVE Super Admin
  */
 superadminManagementRouter.post(
   "/superadmin/super-admins/:id/resend-invite",
@@ -309,8 +326,8 @@ superadminManagementRouter.post(
       if (!target || target.role !== "SUPER_ADMIN") {
         throw new HttpError(404, "Super Admin account was not found.");
       }
-      if (target.status !== "INVITED") {
-        throw new HttpError(400, "Only INVITED Super Admin accounts can receive a new invitation.");
+      if (target.status === "DISABLED") {
+        throw new HttpError(400, "Disabled accounts cannot receive an invitation or reset link. Reactivate first.");
       }
 
       const now = new Date();
@@ -324,10 +341,10 @@ superadminManagementRouter.post(
 
       const latest = recentInvites[0];
       if (latest && now.getTime() - latest.createdAt.getTime() < RESEND_COOLDOWN_MS) {
-        throw new HttpError(429, "Please wait 60 seconds before resending another invitation.");
+        throw new HttpError(429, "Please wait 60 seconds before sending another link.");
       }
       if (recentInvites.length >= ADMIN_RESEND_MAX_PER_15M) {
-        throw new HttpError(429, "Invitation resend rate limit reached. Please try again later.");
+        throw new HttpError(429, "Link resend rate limit reached. Please try again later.");
       }
 
       const invite = newRefreshToken();
@@ -348,13 +365,14 @@ superadminManagementRouter.post(
       ]);
 
       const actorName = `${req.authUser!.firstName} ${req.authUser!.lastName}`.trim() || req.authUser!.email;
+      const inviteUrl = buildInviteUrl(invite.token);
       let emailSent = false;
       try {
         await sendSuperAdminInvitationEmail({
           to: target.email,
           firstName: target.firstName,
           invitedByName: actorName,
-          inviteUrl: buildInviteUrl(invite.token),
+          inviteUrl,
           expiresHours: INVITE_TTL_HOURS,
         });
         emailSent = true;
@@ -364,23 +382,163 @@ superadminManagementRouter.post(
           action: "SUPERADMIN_INVITATION_EMAIL_FAILED",
           entityType: "User",
           entityId: target.id,
-          summary: `Resend invitation email failed for ${target.email}: ${mailError instanceof Error ? mailError.message : "Mail error"}`,
+          summary: `Resend link email failed for ${target.email}: ${mailError instanceof Error ? mailError.message : "Mail error"}`,
         });
-        throw new HttpError(502, "Invitation token refreshed, but email delivery failed.");
       }
 
       await writeAudit({
         actorUserId: req.authUser!.id,
-        action: "SUPERADMIN_INVITATION_RESENT",
+        action: target.status === "ACTIVE" ? "SUPERADMIN_RESET_LINK_ISSUED" : "SUPERADMIN_INVITATION_RESENT",
         entityType: "User",
         entityId: target.id,
-        summary: `${actorName} resent Super Admin invitation to ${target.email} from IP ${req.ip || "unknown"}.`,
+        summary: `${actorName} generated a fresh ${target.status === "ACTIVE" ? "password reset" : "activation"} link for ${target.email} (email ${emailSent ? "sent" : "failed"}) from IP ${req.ip || "unknown"}.`,
       });
 
       res.json({
         ok: true,
         emailSent,
+        inviteUrl,
+        setPasswordPath: `/set-password/${invite.token}`,
         expiresAt: expiresAt.toISOString(),
+        warning: emailSent
+          ? undefined
+          : "A fresh link was generated, but email delivery failed. Copy and share the link manually.",
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * 3b. Edit Super Admin / Recovery Account details (email, name, phone, role label)
+ */
+superadminManagementRouter.patch(
+  "/superadmin/super-admins/:id",
+  requireAuth,
+  requireRole("SUPER_ADMIN"),
+  async (req, res, next) => {
+    try {
+      assertStrictSuperAdmin(req);
+      const parsed = updateAdminSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new HttpError(400, parsed.error.issues[0]?.message || "Valid account details are required.");
+      }
+
+      const targetId = String(req.params.id);
+      const target = await prisma.user.findUnique({ where: { id: targetId } });
+      if (!target || target.role !== "SUPER_ADMIN") {
+        throw new HttpError(404, "Super Admin account was not found.");
+      }
+
+      const nextEmail = parsed.data.email ? parsed.data.email.toLowerCase() : target.email;
+      if (nextEmail !== target.email) {
+        const conflict = await prisma.user.findUnique({ where: { email: nextEmail } });
+        if (conflict && conflict.id !== target.id) {
+          throw new HttpError(409, "This email address is already registered to another account.");
+        }
+      }
+
+      const nextFirstName =
+        parsed.data.firstName !== undefined
+          ? parsed.data.firstName?.trim() || "Recovery"
+          : target.firstName;
+      const nextLastName =
+        parsed.data.lastName !== undefined
+          ? parsed.data.lastName?.trim() || "Admin"
+          : target.lastName;
+      const nextPhone =
+        parsed.data.phone !== undefined ? parsed.data.phone?.trim() || null : target.phone;
+
+      const updated = await prisma.user.update({
+        where: { id: target.id },
+        data: {
+          email: nextEmail,
+          firstName: nextFirstName,
+          lastName: nextLastName,
+          phone: nextPhone,
+        },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          phone: true,
+          status: true,
+        },
+      });
+
+      const actorName = `${req.authUser!.firstName} ${req.authUser!.lastName}`.trim() || req.authUser!.email;
+      const changes: string[] = [];
+      if (nextEmail !== target.email) changes.push(`email: ${target.email} -> ${nextEmail}`);
+      if (nextFirstName !== target.firstName || nextLastName !== target.lastName) {
+        changes.push(`name: ${target.firstName} ${target.lastName} -> ${nextFirstName} ${nextLastName}`);
+      }
+      if (nextPhone !== target.phone) changes.push(`phone updated`);
+      if (parsed.data.role) {
+        changes.push(`role: ${parsed.data.role === "RECOVERY_ADMIN" ? "Recovery Admin" : "Super Admin"}`);
+      }
+
+      await writeAudit({
+        actorUserId: req.authUser!.id,
+        action: "SUPERADMIN_ACCOUNT_UPDATED",
+        entityType: "User",
+        entityId: updated.id,
+        summary: `${actorName} updated ${updated.email}${changes.length ? ` (${changes.join(", ")})` : ""} from IP ${req.ip || "unknown"}.`,
+      });
+
+      let inviteUrl: string | undefined;
+      let setPasswordPath: string | undefined;
+      let emailSent = false;
+      let warning: string | undefined;
+
+      if (parsed.data.resendLink && updated.status !== "DISABLED") {
+        const now = new Date();
+        const invite = newRefreshToken();
+        const expiresAt = new Date(now.getTime() + INVITE_TTL_MS);
+        await prisma.$transaction([
+          prisma.inviteToken.updateMany({
+            where: { userId: updated.id, usedAt: null },
+            data: { usedAt: now },
+          }),
+          prisma.inviteToken.create({
+            data: {
+              userId: updated.id,
+              tokenHash: invite.tokenHash,
+              expiresAt,
+            },
+          }),
+        ]);
+        inviteUrl = buildInviteUrl(invite.token);
+        setPasswordPath = `/set-password/${invite.token}`;
+        try {
+          await sendSuperAdminInvitationEmail({
+            to: updated.email,
+            firstName: updated.firstName,
+            invitedByName: actorName,
+            inviteUrl,
+            expiresHours: INVITE_TTL_HOURS,
+          });
+          emailSent = true;
+        } catch (mailError) {
+          warning = "Account updated and link generated, but email delivery failed. Copy the link below.";
+          await writeAudit({
+            actorUserId: req.authUser!.id,
+            action: "SUPERADMIN_INVITATION_EMAIL_FAILED",
+            entityType: "User",
+            entityId: updated.id,
+            summary: `Updated account link email failed for ${updated.email}: ${mailError instanceof Error ? mailError.message : "Mail error"}`,
+          });
+        }
+      }
+
+      res.json({
+        ok: true,
+        user: updated,
+        inviteUrl,
+        setPasswordPath,
+        emailSent,
+        warning,
       });
     } catch (error) {
       next(error);

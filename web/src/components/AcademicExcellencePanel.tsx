@@ -228,15 +228,15 @@ export function AcademicExcellencePanel({
     scope === "ORGANIZATION"
       ? "Organization Academic Excellence"
       : scope === "BRANCH"
-      ? "Branch Academic Excellence"
-      : "Section Top Achievers";
+        ? "Branch Academic Excellence"
+        : "Section Top Achievers";
 
   const headingSubtitle =
     scope === "ORGANIZATION"
-      ? "Highest-performing students and top sections across all ILAYS ACADEMY campuses."
+      ? "Highest-performing students and top classes across all ILAYS ACADEMY branches."
       : scope === "BRANCH"
-      ? "Top-performing students across all classes and sections in your branch."
-      : "Official published ranking for students enrolled in this section.";
+        ? "Top-performing students across all classes and sections in your branch."
+        : "Official published ranking for students enrolled in this section.";
 
   return (
     <section className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs space-y-5">
@@ -258,9 +258,8 @@ export function AcademicExcellencePanel({
                 key={p}
                 type="button"
                 onClick={() => setPeriod(p)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                  period === p ? "bg-[#0F766E] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${period === p ? "bg-[#0F766E] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                  }`}
               >
                 {PERIOD_LABELS[p]}
               </button>
@@ -429,9 +428,8 @@ export function AcademicExcellencePanel({
                 return (
                   <div
                     key={student.enrollmentId}
-                    className={`rounded-2xl border p-4 transition-all ${theme.card} ${
-                      student.rank === 1 ? "md:-translate-y-1" : ""
-                    }`}
+                    className={`rounded-2xl border p-4 transition-all ${theme.card} ${student.rank === 1 ? "md:-translate-y-1" : ""
+                      }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${theme.badge}`}>
@@ -445,6 +443,7 @@ export function AcademicExcellencePanel({
                       <AdminAvatar
                         photoUrl={student.photoUrl}
                         name={student.studentName}
+                        role="STUDENT"
                         size="md"
                         className="h-12 w-12 rounded-2xl shrink-0 border-2 border-white shadow-xs"
                       />
@@ -478,6 +477,7 @@ export function AcademicExcellencePanel({
                     <AdminAvatar
                       photoUrl={student.photoUrl}
                       name={student.studentName}
+                      role="STUDENT"
                       size="sm"
                       className="h-9 w-9 rounded-xl shrink-0 border border-slate-200/70"
                     />
@@ -629,7 +629,7 @@ export function AcademicExcellencePanel({
                           <td className="px-3 py-2.5 font-black text-slate-900">#{s.rank}</td>
                           <td className="px-3 py-2.5">
                             <div className="flex items-center gap-2.5">
-                              <AdminAvatar photoUrl={s.photoUrl} name={s.studentName} size="sm" className="h-8 w-8 rounded-lg" />
+                              <AdminAvatar photoUrl={s.photoUrl} name={s.studentName} role="STUDENT" size="sm" className="h-8 w-8 rounded-lg" />
                               <div>
                                 <div className="font-bold text-slate-900">{s.studentName}</div>
                                 <div className="font-mono text-[10px] text-slate-500">{s.permanentId}</div>

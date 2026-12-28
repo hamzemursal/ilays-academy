@@ -916,7 +916,7 @@ promotionRouter.get("/alumni/:studentId", async (req, res, next) => {
     const current = [...history].reverse().find((row) => row.status === "ACTIVE") ?? null;
     const enrollmentIds = history.map((row) => row.id);
     const yearIds = [...new Set([...student.alumniRecords.map((row) => row.academicYearId), ...history.map((row) => row.academicYearId)])];
-    const [years, attendanceGroups, published, documents, transferRequests] = await Promise.all([
+    const [years, attendanceGroups, published, documents, transferRequests, conductReports] = await Promise.all([
       prisma.academicYear.findMany({ where: { id: { in: yearIds } }, select: { id: true, name: true, startDate: true } }),
       enrollmentIds.length
         ? prisma.attendanceRecord.groupBy({ by: ["enrollmentId", "status"], where: { enrollmentId: { in: enrollmentIds } }, _count: { _all: true } })
@@ -937,6 +937,13 @@ promotionRouter.get("/alumni/:studentId", async (req, res, next) => {
         select: { id: true, kind: true, title: true, status: true, createdAt: true },
       }),
       prisma.transferRequest.findMany({ where: { studentId: student.id }, orderBy: { createdAt: "desc" } }),
+      prisma.conductReport.findMany({
+        where: {
+          studentId: student.id,
+          ...(isSuperAdmin ? {} : { schoolId: school.id }),
+        },
+        select: { id: true, isPositive: true, status: true },
+      }),
     ]);
     const yearName = new Map(years.map((row) => [row.id, row.name]));
     const yearStart = new Map(years.map((row) => [row.id, row.startDate.getTime()]));
@@ -1043,12 +1050,44 @@ promotionRouter.get("/alumni/:studentId", async (req, res, next) => {
         excused: sum.excused + row.excused,
         total: sum.total + row.total,
       }), { present: 0, absent: 0, late: 0, excused: 0, total: 0 }),
-      fees: {
-        count: history.reduce((sum, row) => sum + row.fees.length, 0),
-        amount: history.reduce((sum, row) => sum + row.fees.reduce((feeSum, fee) => feeSum + fee.amount, 0), 0),
-        paid: history.reduce((sum, row) => sum + row.fees.reduce((feeSum, fee) => feeSum + fee.paidAmount, 0), 0),
-        balance: history.reduce((sum, row) => sum + row.fees.reduce((feeSum, fee) => feeSum + Math.max(fee.amount - fee.paidAmount, 0), 0), 0),
-      },
+      fees: (() => {
+        const allFees = history.flatMap((row) => row.fees).filter((f) => f.status !== "CANCELLED");
+        const toUsd = (cents: number, legacy: number) => (cents > 0 ? cents / 100 : legacy);
+        let amount = 0;
+        let paid = 0;
+        let balance = 0;
+        for (const f of allFees) {
+          const net = f.status === "WAIVED" ? 0 : Math.max(toUsd(f.amountCents, f.amount) - toUsd(f.discountCents, f.discountAmount), 0);
+          const p = toUsd(f.paidCents, f.paidAmount);
+          amount += net;
+          paid += p;
+          balance += Math.max(net - p, 0);
+        }
+        return { count: allFees.length, amount, paid, balance };
+      })(),
+      conduct: (() => {
+        const fineFees = history.flatMap((row) => row.fees).filter((f) => (f.type === "DISCIPLINARY_FINE" || Boolean(f.conductReportId)) && f.status !== "CANCELLED");
+        const toUsd = (cents: number, legacy: number) => (cents > 0 ? cents / 100 : legacy);
+        let finesAmount = 0;
+        let finesPaid = 0;
+        let finesBalance = 0;
+        for (const f of fineFees) {
+          const net = f.status === "WAIVED" ? 0 : Math.max(toUsd(f.amountCents, f.amount) - toUsd(f.discountCents, f.discountAmount), 0);
+          const p = toUsd(f.paidCents, f.paidAmount);
+          finesAmount += net;
+          finesPaid += p;
+          finesBalance += Math.max(net - p, 0);
+        }
+        return {
+          total: conductReports.length,
+          positive: conductReports.filter((c) => c.isPositive).length,
+          incidents: conductReports.filter((c) => !c.isPositive).length,
+          openCount: conductReports.filter((c) => c.status !== "RESOLVED" && c.status !== "CLOSED").length,
+          finesAmount,
+          finesPaid,
+          finesBalance,
+        };
+      })(),
       transfer: transferRequests[0] ? {
         status: transferRequests[0].status,
         school: schoolName.get(transferRequests[0].toSchoolId) ?? "",

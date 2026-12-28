@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { api, SessionUser } from "../lib/api";
 import { formatBranch } from "../lib/branchUtils";
+import { RoleAvatarIcon } from "../components/AdminAvatar";
 
 export type SchoolAccountantItem = {
   id: string;
@@ -920,7 +921,7 @@ export function SchoolAccountantsPage({ user }: { user?: SessionUser }) {
                 {viewAccountant.photoUrl ? (
                   <img src={viewAccountant.photoUrl} alt={viewAccountant.name} className="h-full w-full object-cover" />
                 ) : (
-                  <span>{viewAccountant.firstName[0]?.toUpperCase()}{viewAccountant.lastName[0]?.toUpperCase()}</span>
+                  <RoleAvatarIcon role="ACCOUNTANT" className="h-full w-full" />
                 )}
               </div>
               <div className="min-w-0 flex-1">

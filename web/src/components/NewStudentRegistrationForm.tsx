@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowLeft,
   BookOpen,
+  Check,
   CheckCircle2,
   ClipboardCheck,
   Eye,
@@ -11,6 +12,9 @@ import {
   GraduationCap,
   Info,
   Loader2,
+  Mail,
+  MapPin,
+  Phone,
   Plus,
   Save,
   Search,
@@ -862,125 +866,196 @@ export function NewStudentRegistrationForm() {
           e.preventDefault();
           void executeCreateStudent();
         }}
-        className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start"
+        className="space-y-5 max-w-5xl mx-auto"
       >
-        {/* LEFT COLUMN: 6 REGISTRATION SECTIONS */}
         <div className="space-y-5 min-w-0">
           {/* SECTION 1: STUDENT INFORMATION */}
           <SectionCard
             step={1}
             icon={<UserRound className="h-5 w-5" />}
             title="Student Information"
-            subtitle="Identity, birth, demographic, and emergency contact details."
+            subtitle="Photo, full 3-part names, gender, birth details, and contact information."
           >
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="text-xs font-semibold text-slate-700">
-                First Name <span className="text-rose-500">*</span>
-                <input className={fieldInputClass} placeholder="Enter first name" value={form.firstName} onChange={(e) => setField("firstName", e.target.value)} required />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Father's Name <span className="text-rose-500">*</span>
-                <input className={fieldInputClass} placeholder="Enter father's name" value={form.fatherName} onChange={(e) => setField("fatherName", e.target.value)} required />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Grandfather's Name <span className="text-rose-500">*</span>
-                <input className={fieldInputClass} placeholder="Enter grandfather's name" value={form.grandfatherName} onChange={(e) => setField("grandfatherName", e.target.value)} required />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Mother's Name <span className="text-[11px] font-normal text-slate-400">(Optional)</span>
-                <input className={fieldInputClass} placeholder="Enter mother's full name" value={form.motherName} onChange={(e) => setField("motherName", e.target.value)} />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Gender <span className="text-rose-500">*</span>
-                <select className={fieldInputClass} value={form.gender} onChange={(e) => setField("gender", e.target.value)} required>
-                  <option value="">Select gender</option>
-                  <option value="MALE">Male</option>
-                  <option value="FEMALE">Female</option>
-                </select>
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Date of Birth <span className="text-rose-500">*</span>
-                <input className={fieldInputClass} type="date" value={form.dateOfBirth} onChange={(e) => setField("dateOfBirth", e.target.value)} required />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Admission Date <span className="text-rose-500">*</span>
-                <input
-                  className={fieldInputClass}
-                  type="date"
-                  value={form.admissionDate}
-                  onChange={(e) => {
-                    setAdmissionDateEdited(true);
-                    setField("admissionDate", e.target.value);
-                  }}
-                  required
-                />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                NIRA / National ID (optional)
-                <input className={fieldInputClass} placeholder="Enter NIRA number" value={form.nationalId} onChange={(e) => setField("nationalId", e.target.value)} />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Nationality (optional)
-                <input className={fieldInputClass} placeholder="e.g. Somali" value={form.nationality} onChange={(e) => setField("nationality", e.target.value)} />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Student Portal Email (optional)
-                <input className={fieldInputClass} type="email" placeholder="Used for student login" value={form.email} onChange={(e) => setField("email", e.target.value)} />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Phone Number (optional)
-                <span className="mt-1.5 flex overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15">
-                  <span className="inline-flex items-center border-r border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600">+252</span>
-                  <input className="w-full px-3 py-2.5 text-sm text-slate-900 outline-none" placeholder="63..." value={form.phone} onChange={(e) => setField("phone", e.target.value)} />
-                </span>
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Home Address (optional)
-                <input className={fieldInputClass} placeholder="District / neighborhood" value={form.address} onChange={(e) => setField("address", e.target.value)} />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Place of Birth (optional)
-                <input className={fieldInputClass} placeholder="City / Region" value={form.placeOfBirth} onChange={(e) => setField("placeOfBirth", e.target.value)} />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Other Responsible / Emergency Contact (optional)
-                <input className={fieldInputClass} placeholder="Full name of emergency contact" value={form.emergencyContactName} onChange={(e) => setField("emergencyContactName", e.target.value)} />
-              </label>
-              <label className="text-xs font-semibold text-slate-700">
-                Emergency Contact Phone (optional)
-                <input className={fieldInputClass} placeholder="+252..." value={form.emergencyContactPhone} onChange={(e) => setField("emergencyContactPhone", e.target.value)} />
-              </label>
-              <div className="text-xs font-semibold text-slate-700">
-                Profile Photo (optional)
-                <div className="mt-1.5 flex items-center justify-between gap-3 rounded-xl border border-dashed border-blue-200 bg-blue-50/40 px-3 py-2.5">
-                  {photoPreviewUrl ? (
-                    <img src={photoPreviewUrl} alt="Preview" className="h-10 w-10 rounded-full object-cover border border-white shadow-2xs" />
-                  ) : (
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-slate-400 border border-slate-200">
-                      <UserRound className="h-4 w-4" />
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-slate-800">{photoFile ? photoFile.name : "Upload photo"}</p>
-                    <p className="text-[11px] font-normal text-slate-400">JPG, PNG, WEBP (Max 5MB)</p>
+            <div className="space-y-5">
+              {/* Top Row: Compact Profile Photo (Optional) + Clear Gender Tick Cards */}
+              <div className="grid gap-4 lg:grid-cols-12 items-center">
+                <div className="lg:col-span-6 rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {photoPreviewUrl ? (
+                      <img src={photoPreviewUrl} alt="Preview" className="h-9 w-9 rounded-xl object-cover border border-slate-200 shadow-2xs" />
+                    ) : (
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-blue-600 border border-slate-200">
+                        <UserRound className="h-4 w-4" />
+                      </span>
+                    )}
+                    <p className="truncate text-xs font-semibold text-slate-800">
+                      {photoFile ? photoFile.name : (
+                        <>Profile Photo <span className="font-normal text-slate-400">(optional)</span></>
+                      )}
+                    </p>
                   </div>
-                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                    <Upload className="h-3.5 w-3.5" /> Choose
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0] ?? null;
-                        if (file && file.size > 5 * 1024 * 1024) {
-                          setError("Profile photo must be 5MB or smaller.");
-                          return;
-                        }
-                        if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
-                        setPhotoFile(file);
-                        setPhotoPreviewUrl(file ? URL.createObjectURL(file) : "");
-                      }}
-                    />
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {photoPreviewUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          URL.revokeObjectURL(photoPreviewUrl);
+                          setPhotoPreviewUrl("");
+                          setPhotoFile(null);
+                        }}
+                        className="rounded-lg border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-50 shadow-2xs transition">
+                      <Upload className="h-3.5 w-3.5" /> {photoPreviewUrl ? "Change" : "Upload"}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] ?? null;
+                          if (file && file.size > 5 * 1024 * 1024) {
+                            setError("Profile photo must be 5MB or smaller.");
+                            return;
+                          }
+                          if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+                          setPhotoFile(file);
+                          setPhotoPreviewUrl(file ? URL.createObjectURL(file) : "");
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {/* Gender Tick Selector */}
+                <div className="lg:col-span-6 rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-slate-800 shrink-0">
+                    Gender <span className="text-rose-500">*</span>
+                  </span>
+                  <div className="grid grid-cols-2 gap-2 flex-1 max-w-xs">
+                    {(
+                      [
+                        { value: "MALE", label: "Male" },
+                        { value: "FEMALE", label: "Female" },
+                      ] as const
+                    ).map((g) => {
+                      const active = form.gender === g.value;
+                      return (
+                        <button
+                          key={g.value}
+                          type="button"
+                          onClick={() => setField("gender", g.value)}
+                          className={`flex items-center justify-between rounded-xl border-2 px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                            active
+                              ? "border-blue-600 bg-blue-600 text-white shadow-xs"
+                              : "border-slate-300 bg-white text-slate-800 hover:border-blue-400 hover:bg-blue-50/50"
+                          }`}
+                        >
+                          <span>{g.label}</span>
+                          <span
+                            className={`grid h-4 w-4 place-items-center rounded-full border-2 ${
+                              active
+                                ? "border-white bg-white text-blue-600"
+                                : "border-slate-400 bg-white text-transparent"
+                            }`}
+                          >
+                            <Check className="h-2.5 w-2.5 stroke-[3]" />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Full Names (Student 3-Part Name in 1 row + Mother's Full Name below) */}
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/40 p-4 space-y-3.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+                  Student &amp; Mother Full Names
+                </p>
+                <div className="grid gap-3.5 sm:grid-cols-3">
+                  <label className="text-xs font-semibold text-slate-700">
+                    First Name <span className="text-rose-500">*</span>
+                    <input className={fieldInputClass} placeholder="e.g. Axmed" value={form.firstName} onChange={(e) => setField("firstName", e.target.value)} required />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Father&apos;s Name <span className="text-rose-500">*</span>
+                    <input className={fieldInputClass} placeholder="e.g. Maxamed" value={form.fatherName} onChange={(e) => setField("fatherName", e.target.value)} required />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Grandfather&apos;s Name <span className="text-rose-500">*</span>
+                    <input className={fieldInputClass} placeholder="e.g. Faarax" value={form.grandfatherName} onChange={(e) => setField("grandfatherName", e.target.value)} required />
+                  </label>
+                </div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Mother&apos;s Full Name <span className="text-[11px] font-normal text-slate-400">(Optional — 3 names)</span>
+                  <input className={fieldInputClass} placeholder="e.g. Aamina Xasan Axmed" value={form.motherName} onChange={(e) => setField("motherName", e.target.value)} />
+                </label>
+              </div>
+
+              {/* Birth, Admission, Identity & Contact Details */}
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <label className="text-xs font-semibold text-slate-700">
+                  Date of Birth <span className="text-rose-500">*</span>
+                  <input className={fieldInputClass} type="date" value={form.dateOfBirth} onChange={(e) => setField("dateOfBirth", e.target.value)} required />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Place of Birth <span className="font-normal text-slate-400">(optional)</span>
+                  <input className={fieldInputClass} placeholder="e.g. Lascanod / Hargeisa" value={form.placeOfBirth} onChange={(e) => setField("placeOfBirth", e.target.value)} />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Admission Date <span className="text-rose-500">*</span>
+                  <input
+                    className={fieldInputClass}
+                    type="date"
+                    value={form.admissionDate}
+                    onChange={(e) => {
+                      setAdmissionDateEdited(true);
+                      setField("admissionDate", e.target.value);
+                    }}
+                    required
+                  />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Phone Number <span className="font-normal text-slate-400">(optional)</span>
+                  <span className="mt-1.5 flex overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15">
+                    <span className="inline-flex items-center border-r border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600">+252</span>
+                    <input className="w-full px-3 py-2.5 text-sm text-slate-900 outline-none" placeholder="63..." value={form.phone} onChange={(e) => setField("phone", e.target.value)} />
+                  </span>
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Student Portal Email <span className="font-normal text-slate-400">(optional)</span>
+                  <input className={fieldInputClass} type="email" placeholder="student@ilays.so" value={form.email} onChange={(e) => setField("email", e.target.value)} />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  NIRA / National ID <span className="font-normal text-slate-400">(optional)</span>
+                  <input className={fieldInputClass} placeholder="Enter NIRA number" value={form.nationalId} onChange={(e) => setField("nationalId", e.target.value)} />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Nationality <span className="font-normal text-slate-400">(optional)</span>
+                  <input className={fieldInputClass} placeholder="e.g. Somali" value={form.nationality} onChange={(e) => setField("nationality", e.target.value)} />
+                </label>
+                <label className="text-xs font-semibold text-slate-700 sm:col-span-2">
+                  Home Address <span className="font-normal text-slate-400">(optional)</span>
+                  <input className={fieldInputClass} placeholder="District / neighborhood" value={form.address} onChange={(e) => setField("address", e.target.value)} />
+                </label>
+              </div>
+
+              {/* Other Responsible / Emergency Contact */}
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/40 p-4 space-y-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  Other Responsible / Emergency Contact <span className="font-normal normal-case text-slate-400">(optional)</span>
+                </p>
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Responsible Person Full Name
+                    <input className={fieldInputClass} placeholder="e.g. Xasan Cali Maxamed" value={form.emergencyContactName} onChange={(e) => setField("emergencyContactName", e.target.value)} />
+                  </label>
+                  <label className="text-xs font-semibold text-slate-700">
+                    Emergency Contact Phone
+                    <input className={fieldInputClass} placeholder="+252 63..." value={form.emergencyContactPhone} onChange={(e) => setField("emergencyContactPhone", e.target.value)} />
                   </label>
                 </div>
               </div>
@@ -1621,217 +1696,250 @@ export function NewStudentRegistrationForm() {
           </SectionCard>
         </div>
 
-        {/* RIGHT COLUMN: STICKY LIVE SUMMARY & FEE PREVIEW */}
-        <aside className="space-y-4 lg:sticky lg:top-6">
-          <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-md">
-            {/* Gradient Header */}
-            <div className="bg-gradient-to-br from-blue-600 via-blue-700 to-teal-600 px-5 py-4 text-white">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
-                  Registration Summary
+        {/* CLEAN BOTTOM ACTION BAR (No cramped right sidebar) */}
+        <div className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              {photoPreviewUrl ? (
+                <img src={photoPreviewUrl} alt="" className="h-10 w-10 rounded-xl object-cover border border-slate-200" />
+              ) : (
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-xs font-black text-blue-700">
+                  {(form.firstName[0] ?? "N").toUpperCase()}
+                  {(form.fatherName[0] ?? "S").toUpperCase()}
                 </span>
-                <span className="rounded-full bg-white/15 backdrop-blur-xs px-2.5 py-0.5 text-[10px] font-bold text-white border border-white/20">
-                  {activeDraftId ? "Draft Active" : "New Entry"}
-                </span>
+              )}
+              <div>
+                <p className="font-bold text-slate-900 text-sm">{fullNamePreview}</p>
+                <p className="text-[11px] text-slate-500">
+                  {year?.name || "—"} · {classGroup ? classGroup.label : "Class not selected"}
+                  {sectionObj ? ` (Sec ${sectionObj.name})` : ""} · {stagedGuardians.length} guardian(s)
+                  {feePreview?.configured
+                    ? ` · Expected Total: $${(admissionFeeDecision === "WAIVED" ? 0 : feePreview.admissionFee) + feePreview.initialTuitionTotal}`
+                    : ""}
+                </p>
               </div>
-              <div className="mt-3 flex items-center gap-3">
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                const err = validateBeforeReviewOrSubmit();
+                if (err) {
+                  setError(err);
+                  return;
+                }
+                setError("");
+                setReviewOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 px-4 py-2.5 text-xs font-bold text-blue-700 transition cursor-pointer"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>Preview &amp; Review</span>
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-teal-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:from-blue-500 hover:to-teal-500 disabled:opacity-50 transition cursor-pointer"
+            >
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCheck className="h-4 w-4" />}
+              <span>{submitting ? "Creating Student..." : "Create Student"}</span>
+            </button>
+          </div>
+        </div>
+      </form>
+
+      {/* CLEAN BLUE SINGLE-CARD VIEW & REVIEW MODAL */}
+      {reviewOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          onClick={() => !submitting && setReviewOpen(false)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-blue-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Clean Blue Header */}
+            <div className="bg-blue-600 px-6 py-5 text-white flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
                 {photoPreviewUrl ? (
-                  <img src={photoPreviewUrl} alt="" className="h-11 w-11 rounded-2xl object-cover ring-2 ring-white/40" />
+                  <img src={photoPreviewUrl} alt={fullNamePreview} className="h-14 w-14 rounded-2xl object-cover ring-2 ring-white/60 shadow-sm" />
                 ) : (
-                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/15 text-sm font-black text-white ring-1 ring-white/25">
+                  <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/20 text-base font-black text-white ring-1 ring-white/30">
                     {(form.firstName[0] ?? "N").toUpperCase()}
                     {(form.fatherName[0] ?? "S").toUpperCase()}
                   </div>
                 )}
-                <div className="min-w-0">
-                  <p className="truncate text-base font-bold text-white">{fullNamePreview}</p>
-                  <p className="truncate text-xs text-blue-100">
-                    {classGroup ? classGroup.label : "Class not selected"}
-                    {sectionObj ? ` · Section ${sectionObj.name}` : ""}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-5 space-y-4">
-              <div className="space-y-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50/80 px-3 py-2">
-                  <span className="text-slate-500 font-medium">Academic Year</span>
-                  <span className="font-bold text-slate-900">{year?.name || "—"}</span>
-                </div>
-                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50/80 px-3 py-2">
-                  <span className="text-slate-500 font-medium">Admission Date</span>
-                  <span className="font-bold text-slate-900">{form.admissionDate || "—"}</span>
-                </div>
-                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50/80 px-3 py-2">
-                  <span className="text-slate-500 font-medium">Guardians</span>
-                  <span className="rounded-full bg-blue-50 px-2.5 py-0.5 font-bold text-blue-700">
-                    {stagedGuardians.length} linked
+                <div>
+                  <span className="inline-flex items-center rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                    Student Registration Preview
                   </span>
-                </div>
-              </div>
-
-              {/* Live Authoritative Fee Preview */}
-              <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-br from-teal-50/70 via-white to-blue-50/40 p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-teal-800">
-                    Live Fee Preview
+                  <h3 className="mt-1 text-lg sm:text-xl font-extrabold text-white">{fullNamePreview}</h3>
+                  <p className="text-xs text-blue-100 mt-0.5">
+                    {form.gender === "FEMALE" ? "Female" : "Male"} · DOB: {form.dateOfBirth || "—"}
+                    {form.placeOfBirth ? ` · Born in ${form.placeOfBirth}` : ""}
                   </p>
-                  {feePreview?.configured && (
-                    <span className="rounded-md bg-teal-100/80 px-2 py-0.5 text-[10px] font-bold text-teal-800">
-                      ${feePreview.monthlyFee}/mo
-                    </span>
-                  )}
                 </div>
-                {!feePreview ? (
-                  <p className="text-xs text-slate-500">Select class & section to preview expected invoices.</p>
-                ) : !feePreview.configured ? (
-                  <p className="text-xs font-medium text-amber-800">No fee setup configured for this section.</p>
-                ) : (
-                  <div className="space-y-1.5 text-xs">
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">Admission ({admissionFeeDecision})</span>
-                      <span className="font-bold text-slate-900">
-                        ${admissionFeeDecision === "WAIVED" ? 0 : feePreview.admissionFee}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">First Month ({feePreview.admissionMonthLabel})</span>
-                      <span className="font-bold text-slate-900">
-                        {firstMonthSlot ? `$${firstMonthSlot.effectiveAmount}` : "Not billed"}
-                      </span>
-                    </div>
-                    {effectiveFirstMonthPaidDollars > 0 && firstMonthSlot && (
-                      <div className="flex justify-between text-teal-800 font-semibold">
-                        <span>Paying Now (Remaining)</span>
-                        <span>
-                          ${effectiveFirstMonthPaidDollars} (${Math.max(0, firstMonthSlot.effectiveAmount - effectiveFirstMonthPaidDollars)} due)
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex justify-between">
-                      <span className="text-slate-600">Future Months ({futureMonthsCount} mo)</span>
-                      <span className="font-bold text-slate-900">
-                        ${Math.max(0, feePreview.initialTuitionTotal - (firstMonthSlot?.effectiveAmount ?? 0))}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex items-center justify-between rounded-xl bg-teal-700 px-3 py-2 text-white shadow-2xs">
-                      <span className="text-xs font-semibold">Expected Total</span>
-                      <span className="text-sm font-black">
-                        ${(admissionFeeDecision === "WAIVED" ? 0 : feePreview.admissionFee) + feePreview.initialTuitionTotal}
-                      </span>
-                    </div>
-                    {feePreview.requiresApproval && (
-                      <div className="flex justify-between pt-1 text-[11px] font-semibold text-amber-800">
-                        <span>Projected After Approval</span>
-                        <span>
-                          ${(arrangementType === "FREE_EDUCATION" || admissionFeeDecision === "WAIVED" ? 0 : feePreview.admissionFee) + feePreview.approvedTuitionTotal}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
               </div>
-
-              <div className="space-y-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const err = validateBeforeReviewOrSubmit();
-                    if (err) {
-                      setError(err);
-                      return;
-                    }
-                    setError("");
-                    setReviewOpen(true);
-                  }}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-4 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
-                >
-                  <Eye className="h-4 w-4" /> View & Review
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-teal-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:from-blue-500 hover:to-teal-500 disabled:opacity-50 transition cursor-pointer"
-                >
-                  {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCheck className="h-4 w-4" />}
-                  <span>{submitting ? "Creating Student..." : "Create Student"}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </aside>
-      </form>
-
-      {/* VIEW & REVIEW MODAL */}
-      {reviewOpen && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 backdrop-blur-xs p-4 overflow-y-auto"
-          onClick={() => !submitting && setReviewOpen(false)}
-        >
-          <div
-            className="w-full max-w-3xl rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5 my-8"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-blue-600">Pre-Submission Review</p>
-                <h3 className="mt-1 text-xl font-bold text-slate-950">Review Student Registration</h3>
-                <p className="text-xs text-slate-500">Verify all details before generating permanent Student ID, enrollment, and invoices.</p>
-              </div>
-              <button type="button" onClick={() => setReviewOpen(false)} className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100">
+              <button
+                type="button"
+                onClick={() => !submitting && setReviewOpen(false)}
+                className="rounded-xl p-2 text-white/80 hover:bg-white/15 hover:text-white cursor-pointer transition"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 text-xs">
-              <div className="rounded-2xl border border-slate-200 p-4 space-y-1.5">
-                <p className="font-bold text-slate-900">Student & Demographics</p>
-                <p><span className="text-slate-500">Full Name:</span> <strong>{fullNamePreview}</strong></p>
-                <p><span className="text-slate-500">Gender / DOB:</span> {form.gender} · {form.dateOfBirth}</p>
-                <p><span className="text-slate-500">Admission Date:</span> {form.admissionDate}</p>
-                <p><span className="text-slate-500">Nationality:</span> {form.nationality || "—"}</p>
-                <p><span className="text-slate-500">Address:</span> {form.address || "—"}</p>
+            {/* Single Structured Card Body */}
+            <div className="p-6 space-y-5 text-xs">
+              <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100">
+                {/* 1. Identity & Family */}
+                <div className="p-4 space-y-2.5">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700">
+                    1. Identity &amp; Family
+                  </p>
+                  <dl className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2.5">
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Student Full Name</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">{fullNamePreview}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Mother&apos;s Full Name</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">{form.motherName.trim() || "Not provided"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Gender &amp; DOB</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">{form.gender === "FEMALE" ? "Female" : "Male"} · {form.dateOfBirth || "—"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Place of Birth</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">{form.placeOfBirth.trim() || "—"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Nationality</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">{form.nationality.trim() || "—"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">NIRA / National ID</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5 font-mono">{form.nationalId.trim() || "—"}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                {/* 2. Contact & Emergency */}
+                <div className="p-4 space-y-2.5">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700">
+                    2. Contact &amp; Responsible Person
+                  </p>
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5">
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Phone Number</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">{form.phone.trim() ? `+252 ${form.phone.trim()}` : "Not provided"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Portal Email</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">{form.email.trim() || "Not provided"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Home Address</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">{form.address.trim() || "Not provided"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Other Responsible / Emergency Contact</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">
+                        {form.emergencyContactName.trim()
+                          ? `${form.emergencyContactName.trim()}${form.emergencyContactPhone.trim() ? ` (${form.emergencyContactPhone.trim()})` : ""}`
+                          : "None recorded"}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                {/* 3. Academic Placement & Guardians */}
+                <div className="p-4 space-y-2.5">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700">
+                    3. Academic Placement &amp; Guardians
+                  </p>
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5">
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Year, Class &amp; Section</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">{year?.name || "—"} · {classGroup?.label || "—"} (Section {sectionObj?.name || "—"})</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Admission Date</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">{form.admissionDate || "—"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Linked Parents / Guardians ({stagedGuardians.length})</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">
+                        {stagedGuardians.length > 0
+                          ? stagedGuardians.map((g) => `${g.firstName} ${g.lastName} (${g.relationship})`).join(", ")
+                          : "None linked"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Previous School</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">
+                        {isTransfer ? (previousSchoolName || previousSchools.find((s) => s.id === previousSchoolId)?.name || "Transfer") : "None"}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                {/* 4. Fees & Admission Decision */}
+                <div className="p-4 bg-blue-50/40 space-y-2.5 rounded-b-2xl">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700">
+                    4. Fees &amp; Admission Summary
+                  </p>
+                  <dl className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2.5">
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Admission Fee</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">
+                        ${admissionFeeDecision === "WAIVED" ? 0 : (feePreview?.admissionFee ?? 0)} ({admissionFeeDecision})
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">First Month ({feePreview?.admissionMonthLabel || "—"})</dt>
+                      <dd className="font-bold text-slate-900 mt-0.5">
+                        {firstMonthSlot ? `$${firstMonthSlot.effectiveAmount} · ${firstMonthDecision}` : "Not billed"}
+                        {effectiveFirstMonthPaidDollars > 0 ? ` (Paying $${effectiveFirstMonthPaidDollars})` : ""}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-slate-500">Fee Arrangement</dt>
+                      <dd className="font-bold text-blue-800 mt-0.5">
+                        {arrangementType}{feePreview?.requiresApproval ? " (Pending Approval)" : ""}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 p-4 space-y-1.5">
-                <p className="font-bold text-slate-900">Placement & Guardians</p>
-                <p><span className="text-slate-500">Academic Year:</span> {year?.name}</p>
-                <p><span className="text-slate-500">Class & Section:</span> {classGroup?.label} · Section {sectionObj?.name}</p>
-                <p><span className="text-slate-500">Guardians:</span> {stagedGuardians.length ? stagedGuardians.map((g) => `${g.firstName} ${g.lastName} (${g.relationship})`).join(", ") : "None (Skipped)"}</p>
-                <p><span className="text-slate-500">Previous School:</span> {isTransfer ? (previousSchoolName || previousSchools.find((s) => s.id === previousSchoolId)?.name || "Transfer") : "None"}</p>
-              </div>
-
-              <div className="rounded-2xl border border-teal-200 bg-teal-50/40 p-4 space-y-1.5 sm:col-span-2">
-                <p className="font-bold text-teal-900">Fees & Admission Decision</p>
-                <p><span className="text-slate-600">Admission Fee:</span> <strong>${feePreview?.admissionFee ?? 0}</strong> ({admissionFeeDecision})</p>
-                <p>
-                  <span className="text-slate-600">First Month ({feePreview?.admissionMonthLabel}):</span>{" "}
-                  {firstMonthSlot ? `$${firstMonthSlot.effectiveAmount} · ${firstMonthDecision}` : "Not billed"}
-                  {effectiveFirstMonthPaidDollars > 0 ? ` · Paying $${effectiveFirstMonthPaidDollars} via ${firstMonthPayMethod}` : ""}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p className="text-xs text-slate-500">
+                  Review the details above. Click <strong>Back &amp; Edit</strong> if you need to correct anything.
                 </p>
-                <p><span className="text-slate-600">Fee Arrangement:</span> {arrangementType}{feePreview?.requiresApproval ? " (Pending Approval)" : ""}</p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => setReviewOpen(false)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" /> Back &amp; Edit
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void executeCreateStudent()}
+                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
+                  >
+                    {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                    <span>{submitting ? "Creating Student..." : "Confirm & Create Student"}</span>
+                  </button>
+                </div>
               </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => setReviewOpen(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                Back to Edit
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void executeCreateStudent()}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
-              >
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                <span>{submitting ? "Creating Student..." : "Confirm & Create Student"}</span>
-              </button>
             </div>
           </div>
         </div>

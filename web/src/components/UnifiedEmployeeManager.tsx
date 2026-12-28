@@ -327,7 +327,7 @@ export function UnifiedEmployeeManager({
               Employee Management Directory
             </h2>
             <p className="mt-0.5 text-xs text-blue-100/90 max-w-2xl">
-              Single permanent EMP-XXXXX identity for all non-teaching staff across departments, multi-branch roles, and job positions.
+              Single permanent EMP-..... identity for all non-teaching staff across departments, multi-branch roles, and job positions.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -527,11 +527,10 @@ export function UnifiedEmployeeManager({
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${
-                            emp.status === "ACTIVE"
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${emp.status === "ACTIVE"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : "bg-slate-100 text-slate-500 border-slate-200"
-                          }`}
+                            }`}
                         >
                           {emp.status === "ACTIVE" ? "Active" : "Inactive"}
                         </span>
@@ -567,11 +566,10 @@ export function UnifiedEmployeeManager({
                               setStatusTarget(emp);
                               setStatusReason("");
                             }}
-                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
-                              emp.status === "ACTIVE"
+                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${emp.status === "ACTIVE"
                                 ? "border-rose-200 text-rose-600 hover:bg-rose-50"
                                 : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                            }`}
+                              }`}
                           >
                             {emp.status === "ACTIVE" ? "Deactivate" : "Reactivate"}
                           </button>
@@ -600,11 +598,10 @@ export function UnifiedEmployeeManager({
                     </div>
                   </div>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
-                      emp.status === "ACTIVE"
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${emp.status === "ACTIVE"
                         ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                         : "bg-slate-100 text-slate-500 border-slate-200"
-                    }`}
+                      }`}
                   >
                     {emp.status === "ACTIVE" ? "Active" : "Inactive"}
                   </span>
@@ -771,11 +768,10 @@ export function UnifiedEmployeeManager({
                                   : [...prev.positionIds, pos.id],
                               }))
                             }
-                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer ${
-                              checked
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold cursor-pointer ${checked
                                 ? "border-blue-600 bg-blue-600 text-white"
                                 : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                            }`}
+                              }`}
                           >
                             {checked && <Check className="h-3 w-3" />}
                             <span>{pos.name}</span>
@@ -868,11 +864,10 @@ export function UnifiedEmployeeManager({
                           selected ? prev.filter((id) => id !== pos.id) : [...prev, pos.id],
                         )
                       }
-                      className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer ${
-                        selected
+                      className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer ${selected
                           ? "border-blue-600 bg-blue-600 text-white"
                           : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      }`}
+                        }`}
                     >
                       {selected && <Check className="h-3.5 w-3.5" />}
                       <span>{pos.name}</span>
@@ -938,9 +933,8 @@ export function UnifiedEmployeeManager({
                 type="button"
                 disabled={togglingStatus}
                 onClick={() => void handleToggleEmployeeStatus()}
-                className={`rounded-xl px-4 py-2 text-xs font-bold text-white cursor-pointer ${
-                  statusTarget.status === "ACTIVE" ? "bg-rose-600 hover:bg-rose-700" : "bg-emerald-600 hover:bg-emerald-700"
-                }`}
+                className={`rounded-xl px-4 py-2 text-xs font-bold text-white cursor-pointer ${statusTarget.status === "ACTIVE" ? "bg-rose-600 hover:bg-rose-700" : "bg-emerald-600 hover:bg-emerald-700"
+                  }`}
               >
                 {togglingStatus ? "Updating..." : statusTarget.status === "ACTIVE" ? "Yes, Deactivate" : "Yes, Reactivate"}
               </button>

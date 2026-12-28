@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useLocation } from "react-router-dom";
+import { RoleAvatarIcon } from "../components/AdminAvatar";
 import {
   AlertCircle,
   AlertTriangle,
@@ -1040,43 +1041,43 @@ export function PromotionPage() {
                             </span>
                           ) : (
                             <>
-                            <select
-                              disabled={row.blocked}
-                              value={row.action}
-                              onChange={(e) => {
-                                const action = e.target.value as PromotionRow["action"];
-                                updateRow(row.enrollmentId, {
-                                  action,
-                                  targetSectionId: defaultSection(row, action),
-                                  selected: Boolean(action),
-                                });
-                              }}
-                              className={`w-full rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${row.action === "PROMOTE" ? "border-emerald-300 bg-emerald-50 text-emerald-800" :
-                                row.action === "RETAIN" ? "border-amber-300 bg-amber-50 text-amber-800" :
-                                  row.action === "ALUMNI" ? "border-purple-300 bg-purple-50 text-purple-800" :
-                                    "border-slate-200 bg-white text-slate-700"
-                                }`}
-                            >
-                              <option value="">Choose Outcome</option>
-                              {canPromote(row) && (
-                                <option value="PROMOTE">Promote to {row.promoteLabel}</option>
-                              )}
-                              {!row.blocked && (
-                                <option value="RETAIN">Repeat {row.repeatLabel || row.levelLabel}</option>
-                              )}
-                              {canAlumni(row) && (
-                                <option value="ALUMNI">Graduate to Alumni</option>
-                              )}
-                            </select>
-                            {row.evaluationBasis === "TERM_2_ONLY" && (row.action === "PROMOTE" || row.action === "ALUMNI") ? (
-                              <input
-                                type="text"
-                                placeholder="Special Approval reason (required)..."
-                                value={row.decisionReason ?? ""}
-                                onChange={(e) => updateRow(row.enrollmentId, { decisionReason: e.target.value })}
-                                className="mt-1.5 w-full rounded-lg border border-indigo-200 bg-indigo-50/40 px-2.5 py-1 text-[11px] text-slate-800 placeholder:text-indigo-400 focus:border-indigo-500 focus:outline-none"
-                              />
-                            ) : null}
+                              <select
+                                disabled={row.blocked}
+                                value={row.action}
+                                onChange={(e) => {
+                                  const action = e.target.value as PromotionRow["action"];
+                                  updateRow(row.enrollmentId, {
+                                    action,
+                                    targetSectionId: defaultSection(row, action),
+                                    selected: Boolean(action),
+                                  });
+                                }}
+                                className={`w-full rounded-xl border px-3 py-1.5 text-xs font-bold transition-all ${row.action === "PROMOTE" ? "border-emerald-300 bg-emerald-50 text-emerald-800" :
+                                  row.action === "RETAIN" ? "border-amber-300 bg-amber-50 text-amber-800" :
+                                    row.action === "ALUMNI" ? "border-purple-300 bg-purple-50 text-purple-800" :
+                                      "border-slate-200 bg-white text-slate-700"
+                                  }`}
+                              >
+                                <option value="">Choose Outcome</option>
+                                {canPromote(row) && (
+                                  <option value="PROMOTE">Promote to {row.promoteLabel}</option>
+                                )}
+                                {!row.blocked && (
+                                  <option value="RETAIN">Repeat {row.repeatLabel || row.levelLabel}</option>
+                                )}
+                                {canAlumni(row) && (
+                                  <option value="ALUMNI">Graduate to Alumni</option>
+                                )}
+                              </select>
+                              {row.evaluationBasis === "TERM_2_ONLY" && (row.action === "PROMOTE" || row.action === "ALUMNI") ? (
+                                <input
+                                  type="text"
+                                  placeholder="Special Approval reason (required)..."
+                                  value={row.decisionReason ?? ""}
+                                  onChange={(e) => updateRow(row.enrollmentId, { decisionReason: e.target.value })}
+                                  className="mt-1.5 w-full rounded-lg border border-indigo-200 bg-indigo-50/40 px-2.5 py-1 text-[11px] text-slate-800 placeholder:text-indigo-400 focus:border-indigo-500 focus:outline-none"
+                                />
+                              ) : null}
                             </>
                           )}
                         </td>
@@ -1522,6 +1523,15 @@ type AlumniProfile = {
   guardians: Array<{ relationship: string; id: string; publicId: string; name: string; phone: string; email: string | null }>;
   attendance: { present: number; absent: number; late: number; excused: number; total: number };
   fees: { count: number; amount: number; paid: number; balance: number };
+  conduct?: {
+    total: number;
+    positive: number;
+    incidents: number;
+    openCount: number;
+    finesAmount: number;
+    finesPaid: number;
+    finesBalance: number;
+  };
   transfer: { status: string; school: string; date: string; reason: string | null } | null;
   currentStatus: string;
   current: { schoolName: string; stage: string; level: string; section: string; yearName: string } | null;
@@ -1530,6 +1540,14 @@ type AlumniProfile = {
   results: Array<{ yearName: string; term: string; subject: string; marks: number | null; maxMarks: number; absent: boolean }>;
   documents: Array<{ id: string; kind: string; title: string; status: string; createdAt: string }>;
 };
+
+function cleanSubjectName(name: string): string {
+  const slashIdx = name.indexOf("/");
+  if (slashIdx > 0) {
+    return name.slice(0, slashIdx).trim();
+  }
+  return name.trim();
+}
 
 function studentAge(dateOfBirth: string | null | undefined) {
   if (!dateOfBirth) return "—";
@@ -2132,14 +2150,14 @@ export function AlumniProfilePage() {
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-indigo-600 transition"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>{isSuperAdminRoute ? "Ku noqo Liiska Alumni (Super Admin)" : "Back to Alumni Registry"}</span>
+          <span>{isSuperAdminRoute ? "back to alumni list" : "Back to Alumni Registry"}</span>
         </Link>
         <Link
           to={isSuperAdminRoute ? `/superadmin/dashboard?tab=alumni` : `/school/students/${profile.studentId}`}
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:text-indigo-600 transition"
         >
           <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
-          <span>Open Full Student File</span>
+          <span> Full Student File</span>
         </Link>
       </div>
 
@@ -2187,8 +2205,8 @@ export function AlumniProfilePage() {
                   />
                 </button>
               ) : (
-                <div className="grid h-16 w-16 sm:h-20 sm:w-20 place-items-center rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-indigo-500 text-lg font-black text-white ring-4 ring-indigo-50 border-2 border-white shadow-md">
-                  {initials(profile.name)}
+                <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl overflow-hidden bg-slate-100 ring-4 ring-indigo-50 border-2 border-white shadow-md">
+                  <RoleAvatarIcon role="STUDENT" className="h-full w-full" />
                 </div>
               )}
 
@@ -2355,6 +2373,97 @@ export function AlumniProfilePage() {
             </article>
           </div>
 
+          {/* Fees, Attendance & Conduct Summary Cards */}
+          <div className="grid gap-4 md:grid-cols-3">
+            {/* Fees & Balances */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-600">Fees &amp; Balances</span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                    profile.fees.balance > 0
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-emerald-100 text-emerald-700"
+                  }`}
+                >
+                  {profile.fees.balance > 0 ? `Balance $${profile.fees.balance.toFixed(2)}` : "Cleared"}
+                </span>
+              </div>
+              <dl className="grid grid-cols-3 gap-2 text-xs">
+                <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100">
+                  <dt className="text-[10px] text-slate-400 font-semibold">Total</dt>
+                  <dd className="font-bold text-slate-900 mt-0.5">${profile.fees.amount.toFixed(2)}</dd>
+                </div>
+                <div className="rounded-xl bg-emerald-50/60 p-2.5 border border-emerald-100">
+                  <dt className="text-[10px] text-emerald-700 font-semibold">Paid</dt>
+                  <dd className="font-bold text-emerald-800 mt-0.5">${profile.fees.paid.toFixed(2)}</dd>
+                </div>
+                <div className="rounded-xl bg-rose-50/60 p-2.5 border border-rose-100">
+                  <dt className="text-[10px] text-rose-700 font-semibold">Owed</dt>
+                  <dd className="font-bold text-rose-800 mt-0.5">${profile.fees.balance.toFixed(2)}</dd>
+                </div>
+              </dl>
+            </div>
+
+            {/* Attendance Record */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-600">Attendance</span>
+                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold text-blue-700">
+                  {profile.attendance.total > 0
+                    ? `${Math.round(((profile.attendance.present + profile.attendance.late) / profile.attendance.total) * 100)}% Rate`
+                    : "No records"}
+                </span>
+              </div>
+              <dl className="grid grid-cols-3 gap-2 text-xs">
+                <div className="rounded-xl bg-emerald-50/60 p-2.5 border border-emerald-100">
+                  <dt className="text-[10px] text-emerald-700 font-semibold">Present</dt>
+                  <dd className="font-bold text-emerald-900 mt-0.5">{profile.attendance.present}</dd>
+                </div>
+                <div className="rounded-xl bg-rose-50/60 p-2.5 border border-rose-100">
+                  <dt className="text-[10px] text-rose-700 font-semibold">Absent</dt>
+                  <dd className="font-bold text-rose-900 mt-0.5">{profile.attendance.absent}</dd>
+                </div>
+                <div className="rounded-xl bg-amber-50/60 p-2.5 border border-amber-100">
+                  <dt className="text-[10px] text-amber-700 font-semibold">Late / Exc.</dt>
+                  <dd className="font-bold text-amber-900 mt-0.5">{profile.attendance.late + profile.attendance.excused}</dd>
+                </div>
+              </dl>
+            </div>
+
+            {/* Conduct & Disciplinary Fines */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-600">Conduct &amp; Fines</span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                    (profile.conduct?.finesBalance ?? 0) > 0
+                      ? "bg-rose-100 text-rose-700"
+                      : "bg-slate-100 text-slate-700"
+                  }`}
+                >
+                  {(profile.conduct?.finesBalance ?? 0) > 0
+                    ? `Fine Due $${profile.conduct!.finesBalance.toFixed(2)}`
+                    : "No Unpaid Fines"}
+                </span>
+              </div>
+              <dl className="grid grid-cols-3 gap-2 text-xs">
+                <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100">
+                  <dt className="text-[10px] text-slate-400 font-semibold">Incidents</dt>
+                  <dd className="font-bold text-slate-900 mt-0.5">{profile.conduct?.incidents ?? 0}</dd>
+                </div>
+                <div className="rounded-xl bg-emerald-50/60 p-2.5 border border-emerald-100">
+                  <dt className="text-[10px] text-emerald-700 font-semibold">Positive</dt>
+                  <dd className="font-bold text-emerald-800 mt-0.5">{profile.conduct?.positive ?? 0}</dd>
+                </div>
+                <div className="rounded-xl bg-amber-50/60 p-2.5 border border-amber-100">
+                  <dt className="text-[10px] text-amber-700 font-semibold">Total Fines</dt>
+                  <dd className="font-bold text-amber-900 mt-0.5">${(profile.conduct?.finesAmount ?? 0).toFixed(2)}</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+
           {/* Demographic & Completion Details */}
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
             <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">
@@ -2386,10 +2495,6 @@ export function AlumniProfilePage() {
               Personal &amp; Family Information
             </h3>
             <dl className="grid gap-3 text-xs sm:text-sm sm:grid-cols-2 lg:grid-cols-3">
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <dt className="text-slate-400 font-medium">Father&apos;s Full Name</dt>
-                <dd className="font-bold text-slate-900 mt-0.5">{profile.fatherName} {profile.grandfatherName}</dd>
-              </div>
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
                 <dt className="text-slate-400 font-medium">Mother&apos;s Full Name</dt>
                 <dd className="font-bold text-slate-900 mt-0.5">{profile.motherName || "Not recorded"}</dd>
@@ -2503,10 +2608,10 @@ export function AlumniProfilePage() {
 
           {/* Academic Term Breakdown Cards */}
           <div className="space-y-4">
-            {journey.map((row, index) => {
+            {journey.map((row) => {
               if (!row.open) return null;
               const yearResults = profile.results.filter((item) => item.yearName === row.yearName);
-              const averages = subjectAverages(yearResults);
+              const yearAvg = termAverage(yearResults, null);
 
               return (
                 <div key={row.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
@@ -2517,22 +2622,15 @@ export function AlumniProfilePage() {
                         {row.schoolName} • {row.level} (Year {row.yearName})
                       </h4>
                     </div>
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${historyClass(row.status)}`}>
-                      {row.status}
-                    </span>
-                  </div>
-
-                  {averages.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-slate-500">Subject Averages:</span>
-                      {averages.map((item) => (
-                        <span key={item.name} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs">
-                          <span className="capitalize">{item.name}</span>
-                          <span className="font-bold text-indigo-700">{item.average}%</span>
-                        </span>
-                      ))}
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-indigo-50 border border-indigo-200 px-3 py-0.5 text-xs font-extrabold text-indigo-800">
+                        Year Average: {yearAvg}
+                      </span>
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${historyClass(row.status)}`}>
+                        {row.status}
+                      </span>
                     </div>
-                  ) : null}
+                  </div>
 
                   <div className="grid gap-3 md:grid-cols-2">
                     {(["Term 1", "Term 2"] as const).map((term) => {
@@ -2556,7 +2654,7 @@ export function AlumniProfilePage() {
                               <tbody className="divide-y divide-slate-100">
                                 {subjects.map((sub) => (
                                   <tr key={sub.subject}>
-                                    <td className="py-1.5 font-semibold text-slate-800 capitalize">{sub.subject}</td>
+                                    <td className="py-1.5 font-semibold text-slate-800 capitalize">{cleanSubjectName(sub.subject)}</td>
                                     <td className="py-1.5 text-right font-mono font-bold text-slate-900">
                                       {sub.absent ? "Absent" : sub.marks == null ? "—" : `${sub.marks} / ${sub.maxMarks}`}
                                     </td>

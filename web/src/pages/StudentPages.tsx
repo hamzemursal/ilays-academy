@@ -2400,10 +2400,6 @@ export function StudentProfilePage() {
 
             <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div className="rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
-                <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Father&apos;s Full Name</span>
-                <span className="mt-0.5 block text-xs sm:text-sm font-bold text-slate-900">{profile.fatherName} {profile.grandfatherName}</span>
-              </div>
-              <div className="rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
                 <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Mother&apos;s Full Name</span>
                 <span className="mt-0.5 block text-xs sm:text-sm font-bold text-slate-900">{profile.motherName || "Not recorded"}</span>
               </div>
@@ -3306,65 +3302,65 @@ export function StudentProfilePage() {
                         </span>
                         <span className="text-xs text-slate-500">{enrollment.schoolName}{outcome.detail ? ` — ${outcome.detail}` : ""}</span>
                       </div>
-                      </div>
-                      <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                        <article className="rounded-xl border border-blue-100 bg-blue-50/80 px-3 py-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
-                              {exam?.term1.source === "EXTERNAL" ? "Term 1 (Previous School)" : "Term 1 Average"}
-                            </p>
-                            {exam?.term1.source === "EXTERNAL" ? (
-                              <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold text-indigo-800">External</span>
-                            ) : null}
-                          </div>
-                          <p className="mt-1 text-lg font-black leading-none text-slate-950">
-                            {exam?.term1.notProvided ? "Not Provided" : averageText(exam?.term1.average ?? null)}
+                    </div>
+                    <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                      <article className="rounded-xl border border-blue-100 bg-blue-50/80 px-3 py-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                            {exam?.term1.source === "EXTERNAL" ? "Term 1 (Previous School)" : "Term 1 Average"}
                           </p>
-                          <p className="mt-1 text-[11px] text-slate-500">
-                            {exam?.term1.notProvided
-                              ? "No Term 1 marks recorded"
-                              : exam && exam.term1.possible > 0
-                                ? `${exam.term1.obtained} / ${exam.term1.possible} · ${exam.term1.source === "EXTERNAL" ? (exam.term1.originSchool ?? "Previous School") : statusCaption(exam.term1.status)}`
-                                : statusCaption(exam?.term1.status)}
-                          </p>
-                        </article>
-                        <article className="rounded-xl border border-violet-100 bg-violet-50/80 px-3 py-2.5">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-violet-700">Term 2 Average</p>
-                          <p className="mt-1 text-lg font-black leading-none text-slate-950">{averageText(exam?.term2.average ?? null)}</p>
-                          <p className="mt-1 text-[11px] text-slate-500">{exam && exam.term2.possible > 0 ? `${exam.term2.obtained} / ${exam.term2.possible} · ${statusCaption(exam.term2.status)}` : statusCaption(exam?.term2.status)}</p>
-                        </article>
-                        <article className="rounded-xl border border-emerald-100 bg-emerald-50/80 px-3 py-2.5">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                            {exam?.overall.evaluationBasis === "TERM_2_ONLY" ? "Evaluation basis" : "Year Average"}
-                          </p>
-                          <p className="mt-1 text-lg font-black leading-none text-slate-950">
-                            {exam?.overall.evaluationBasis === "TERM_2_ONLY"
-                              ? "Term 2 Only"
-                              : averageText(
-                                exam?.overall.average ?? (
-                                  exam?.term1.average != null && exam?.term2.average != null && !exam?.term1.notProvided
-                                    ? Math.round(((exam.term1.average + exam.term2.average) / 2) * 100) / 100
-                                    : null
-                                )
-                              )}
-                          </p>
-                          <p className="mt-1 text-[11px] text-slate-500">
-                            {exam?.overall.evaluationBasis === "TERM_2_ONLY"
-                              ? "No Term 1 marks recorded"
-                              : exam && exam.overall.possible > 0
-                                ? `${exam.overall.obtained} / ${exam.overall.possible} · ${statusCaption(exam.overall.status)}`
-                                : statusCaption(exam?.overall.status)}
-                          </p>
-                        </article>
-                      </div>
-                      {enrollment.promotionDecision?.isSpecialDecision ? (
-                        <div className="mt-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs text-indigo-950">
-                          <p className="font-bold">Promoted — Special Approval (Term 2 Only)</p>
-                          {enrollment.promotionDecision.decisionReason ? (
-                            <p className="mt-0.5 text-[11px]">Reason: {enrollment.promotionDecision.decisionReason}{enrollment.promotionDecision.authorizedByName ? ` · Approved by ${enrollment.promotionDecision.authorizedByName}` : ""}</p>
+                          {exam?.term1.source === "EXTERNAL" ? (
+                            <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold text-indigo-800">External</span>
                           ) : null}
                         </div>
-                      ) : null}
+                        <p className="mt-1 text-lg font-black leading-none text-slate-950">
+                          {exam?.term1.notProvided ? "Not Provided" : averageText(exam?.term1.average ?? null)}
+                        </p>
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          {exam?.term1.notProvided
+                            ? "No Term 1 marks recorded"
+                            : exam && exam.term1.possible > 0
+                              ? `${exam.term1.obtained} / ${exam.term1.possible} · ${exam.term1.source === "EXTERNAL" ? (exam.term1.originSchool ?? "Previous School") : statusCaption(exam.term1.status)}`
+                              : statusCaption(exam?.term1.status)}
+                        </p>
+                      </article>
+                      <article className="rounded-xl border border-violet-100 bg-violet-50/80 px-3 py-2.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-violet-700">Term 2 Average</p>
+                        <p className="mt-1 text-lg font-black leading-none text-slate-950">{averageText(exam?.term2.average ?? null)}</p>
+                        <p className="mt-1 text-[11px] text-slate-500">{exam && exam.term2.possible > 0 ? `${exam.term2.obtained} / ${exam.term2.possible} · ${statusCaption(exam.term2.status)}` : statusCaption(exam?.term2.status)}</p>
+                      </article>
+                      <article className="rounded-xl border border-emerald-100 bg-emerald-50/80 px-3 py-2.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                          {exam?.overall.evaluationBasis === "TERM_2_ONLY" ? "Evaluation basis" : "Year Average"}
+                        </p>
+                        <p className="mt-1 text-lg font-black leading-none text-slate-950">
+                          {exam?.overall.evaluationBasis === "TERM_2_ONLY"
+                            ? "Term 2 Only"
+                            : averageText(
+                              exam?.overall.average ?? (
+                                exam?.term1.average != null && exam?.term2.average != null && !exam?.term1.notProvided
+                                  ? Math.round(((exam.term1.average + exam.term2.average) / 2) * 100) / 100
+                                  : null
+                              )
+                            )}
+                        </p>
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          {exam?.overall.evaluationBasis === "TERM_2_ONLY"
+                            ? "No Term 1 marks recorded"
+                            : exam && exam.overall.possible > 0
+                              ? `${exam.overall.obtained} / ${exam.overall.possible} · ${statusCaption(exam.overall.status)}`
+                              : statusCaption(exam?.overall.status)}
+                        </p>
+                      </article>
+                    </div>
+                    {enrollment.promotionDecision?.isSpecialDecision ? (
+                      <div className="mt-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs text-indigo-950">
+                        <p className="font-bold">Promoted — Special Approval (Term 2 Only)</p>
+                        {enrollment.promotionDecision.decisionReason ? (
+                          <p className="mt-0.5 text-[11px]">Reason: {enrollment.promotionDecision.decisionReason}{enrollment.promotionDecision.authorizedByName ? ` · Approved by ${enrollment.promotionDecision.authorizedByName}` : ""}</p>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </section>
                   <div className="grid gap-3 xl:grid-cols-2">
                     <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">

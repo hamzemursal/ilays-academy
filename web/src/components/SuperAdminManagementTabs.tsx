@@ -1005,6 +1005,13 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
                         <AdminAvatar
                           photoUrl={person.photoUrl}
                           name={person.name}
+                          role={
+                            registryType === "teachers"
+                              ? "TEACHER"
+                              : registryType === "guardians"
+                                ? "PARENT"
+                                : "STAFF"
+                          }
                           size="sm"
                           className="h-9 w-9 rounded-xl shrink-0 border border-slate-200/70 shadow-2xs"
                         />
@@ -1384,13 +1391,13 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
 
             <div className="mt-4 space-y-3.5">
               <label className="block text-xs font-semibold text-slate-700">
-                Branch <span className="font-normal text-slate-400">(Optional — assign now or later)</span>
+                Branch <span className="font-normal text-slate-400">(Optional)</span>
                 <select
                   value={teacherForm.schoolId}
                   onChange={(e) => setTeacherForm({ ...teacherForm, schoolId: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs sm:text-sm outline-none focus:border-blue-500 focus:bg-white"
                 >
-                  <option value="">No Branch Assigned Yet (Unassigned)</option>
+                  <option value="">No Branch Assigned Yet</option>
                   {schools.map((sc) => (
                     <option key={sc.id} value={sc.id}>
                       {sc.name}
@@ -1452,7 +1459,7 @@ export function SuperAdminGlobalRegistryTab({ initialType = "teachers" }: { init
               </div>
 
               <label className="block text-xs font-semibold text-slate-700">
-                Academic Qualification <span className="font-normal text-slate-400">(Optional)</span>
+                Qualification <span className="font-normal text-slate-400">(Optional)</span>
                 <input
                   type="text"
                   placeholder="e.g. B.Ed in Science & Mathematics"
