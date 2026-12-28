@@ -709,7 +709,7 @@ export function ParentAttendancePage() {
                 </h3>
               </div>
               <span className="text-[11px] text-slate-400 font-medium">
-                Maalmaha Dugsiga: Sabti – khamiis
+                Maalmaha Dugsiga: Sabti – Arbaco (Khamiis &amp; Jimce waa fasax)
               </span>
             </div>
 

@@ -1145,6 +1145,8 @@ export function StudentProfilePage() {
   const [docArchiveReason, setDocArchiveReason] = useState("Superseded");
   const [docActionBusy, setDocActionBusy] = useState(false);
   const [previousSchools, setPreviousSchools] = useState<Array<{ id: string; name: string; code: string }>>([]);
+  const [attendanceYearFilter, setAttendanceYearFilter] = useState<string>("ALL");
+  const [attendanceMonthFilter, setAttendanceMonthFilter] = useState<string>("ALL");
   const [editForm, setEditForm] = useState({
     firstName: "",
     fatherName: "",
@@ -2400,6 +2402,12 @@ export function StudentProfilePage() {
 
             <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div className="rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
+                <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Father&apos;s Full Name</span>
+                <span className="mt-0.5 block text-xs sm:text-sm font-bold text-slate-900">
+                  {`${profile.fatherName} ${profile.grandfatherName}`.trim() || "Not recorded"}
+                </span>
+              </div>
+              <div className="rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
                 <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Mother&apos;s Full Name</span>
                 <span className="mt-0.5 block text-xs sm:text-sm font-bold text-slate-900">{profile.motherName || "Not recorded"}</span>
               </div>
@@ -3462,8 +3470,68 @@ export function StudentProfilePage() {
         </div>
       ) : null}
 
-      {tab === "Attendance" ? (
+      {tab === "Attendance" ? (() => {
+        const yearOptions = Array.from(
+          new Map(profile.enrollments.map((e) => [e.academicYear.id, e.academicYear.name])).entries(),
+        );
+        const yearFilteredEnrollments = profile.enrollments.filter(
+          (e) => attendanceYearFilter === "ALL" || e.academicYear.id === attendanceYearFilter,
+        );
+        const monthOptions = Array.from(
+          new Set(
+            yearFilteredEnrollments.flatMap((e) =>
+              (e.attendance ?? []).map((a) => a.date.slice(0, 7)),
+            ),
+          ),
+        ).sort((a, b) => b.localeCompare(a));
+
+        const filteredRecords = yearFilteredEnrollments.flatMap((e) =>
+          (e.attendance ?? []).filter(
+            (a) => attendanceMonthFilter === "ALL" || a.date.slice(0, 7) === attendanceMonthFilter,
+          ),
+        );
+        const stats = {
+          present: filteredRecords.filter((r) => r.status === "PRESENT").length,
+          absent: filteredRecords.filter((r) => r.status === "ABSENT").length,
+          late: filteredRecords.filter((r) => r.status === "LATE").length,
+          excused: filteredRecords.filter((r) => r.status === "EXCUSED").length,
+        };
+
+        return (
         <div className="space-y-6">
+          {/* Year & Month Filters */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">Attendance History (All Years &amp; Months)</h3>
+              <p className="text-xs text-slate-500">Filter by academic year (including previous years) or select a specific month.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={attendanceYearFilter}
+                onChange={(e) => {
+                  setAttendanceYearFilter(e.target.value);
+                  setAttendanceMonthFilter("ALL");
+                }}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 cursor-pointer"
+              >
+                <option value="ALL">All Academic Years</option>
+                {yearOptions.map(([id, name]) => (
+                  <option key={id} value={id}>{name}</option>
+                ))}
+              </select>
+              <select
+                value={attendanceMonthFilter}
+                onChange={(e) => setAttendanceMonthFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 cursor-pointer"
+              >
+                <option value="ALL">All Months</option>
+                {monthOptions.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           {/* 4 Soft UI Metric Stat Badges */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             {/* Present */}
@@ -3473,7 +3541,7 @@ export function StudentProfilePage() {
               </div>
               <div className="min-w-0">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-800">Present</span>
-                <span className="block text-2xl font-black text-emerald-950 mt-0.5">{profile.attendanceStats.present}</span>
+                <span className="block text-2xl font-black text-emerald-950 mt-0.5">{stats.present}</span>
                 <span className="block text-[11px] font-medium text-emerald-700">Attended sessions</span>
               </div>
             </div>
@@ -3485,7 +3553,7 @@ export function StudentProfilePage() {
               </div>
               <div className="min-w-0">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-rose-800">Absent</span>
-                <span className="block text-2xl font-black text-rose-950 mt-0.5">{profile.attendanceStats.absent}</span>
+                <span className="block text-2xl font-black text-rose-950 mt-0.5">{stats.absent}</span>
                 <span className="block text-[11px] font-medium text-rose-700">Missed sessions</span>
               </div>
             </div>
@@ -3497,7 +3565,7 @@ export function StudentProfilePage() {
               </div>
               <div className="min-w-0">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-amber-800">Late</span>
-                <span className="block text-2xl font-black text-amber-950 mt-0.5">{profile.attendanceStats.late}</span>
+                <span className="block text-2xl font-black text-amber-950 mt-0.5">{stats.late}</span>
                 <span className="block text-[11px] font-medium text-amber-700">Tardy arrivals</span>
               </div>
             </div>
@@ -3509,7 +3577,7 @@ export function StudentProfilePage() {
               </div>
               <div className="min-w-0">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-sky-800">Excused</span>
-                <span className="block text-2xl font-black text-sky-950 mt-0.5">{profile.attendanceStats.excused}</span>
+                <span className="block text-2xl font-black text-sky-950 mt-0.5">{stats.excused}</span>
                 <span className="block text-[11px] font-medium text-sky-700">Approved leaves</span>
               </div>
             </div>
@@ -3517,8 +3585,11 @@ export function StudentProfilePage() {
 
           {/* Attendance History By Academic Enrollment */}
           <div className="space-y-4">
-            {profile.enrollments.map((enrollment) => {
-              const hasRecords = enrollment.attendance && enrollment.attendance.length > 0;
+            {yearFilteredEnrollments.map((enrollment) => {
+              const visibleAttendance = (enrollment.attendance ?? []).filter(
+                (a) => attendanceMonthFilter === "ALL" || a.date.slice(0, 7) === attendanceMonthFilter,
+              );
+              const hasRecords = visibleAttendance.length > 0;
               return (
                 <div key={enrollment.id} className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs overflow-hidden">
                   {/* Enrollment Banner Header */}
@@ -3537,14 +3608,14 @@ export function StudentProfilePage() {
                       </div>
                     </div>
                     <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 border border-slate-200">
-                      {enrollment.attendance.length} {enrollment.attendance.length === 1 ? "Session Record" : "Session Records"}
+                      {visibleAttendance.length} {visibleAttendance.length === 1 ? "Session Record" : "Session Records"}
                     </span>
                   </div>
 
                   {/* Attendance Log Items */}
                   {hasRecords ? (
                     <div className="mt-3.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {enrollment.attendance.map((row, idx) => {
+                      {visibleAttendance.map((row, idx) => {
                         const isPresent = row.status === "PRESENT";
                         const isAbsent = row.status === "ABSENT";
                         const isLate = row.status === "LATE";
@@ -3600,7 +3671,8 @@ export function StudentProfilePage() {
             })}
           </div>
         </div>
-      ) : null}
+        );
+      })() : null}
 
       {tab === "Fees" ? (
         <div className="space-y-4">

@@ -22,6 +22,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Info,
+  Pencil,
 } from "lucide-react";
 import { api } from "../lib/api";
 
@@ -71,8 +72,10 @@ type Sheet = {
 };
 
 type MonthlyAbsences = {
+  period?: "week" | "month" | "year" | string;
   month: string;
   year: { id: string; name: string } | null;
+  range?: { start: string; end: string } | null;
   classes: Array<{
     classId: string;
     label: string;
@@ -91,6 +94,14 @@ type MonthlyAbsences = {
     name: string;
     level: string;
     section: string;
+    summary?: {
+      present: number;
+      absent: number;
+      late: number;
+      excused: number;
+      total: number;
+      rate: number | null;
+    };
     days: Array<{ date: string; session: string; status: string; note: string }>;
   }>;
 };
@@ -148,6 +159,11 @@ export function AttendancePage({
   const [monthClassId, setMonthClassId] = useState("");
   const [monthSectionId, setMonthSectionId] = useState("");
   const [monthQuery, setMonthQuery] = useState("");
+  const [reportPeriod, setReportPeriod] = useState<"week" | "month" | "year">("month");
+  const [reportLayout, setReportLayout] = useState<"summary" | "matrix">("matrix");
+  const [reportStatusFilter, setReportStatusFilter] = useState<"ALL" | "ABSENT" | "PERFECT" | "NO_DATA">("ALL");
+  const [reportSort, setReportSort] = useState<"ROLL" | "HIGHEST" | "ABSENCES">("ROLL");
+  const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
   const controlledMonth = filterYearId !== undefined;
   const yearForMonth = controlledMonth ? filterYearId : monthYearId;
   const classForMonth = controlledMonth ? filterClassId ?? "" : monthClassId;
@@ -223,12 +239,18 @@ export function AttendancePage({
       setMonthly(null);
       return;
     }
-    const params = new URLSearchParams({ month, academicYearId: yearForMonth, classId: classForMonth, sectionId: sectionForMonth });
+    const params = new URLSearchParams({
+      period: reportPeriod,
+      month,
+      academicYearId: yearForMonth,
+      classId: classForMonth,
+      sectionId: sectionForMonth,
+    });
     if (monthQuery.trim()) params.set("q", monthQuery.trim());
     api<MonthlyAbsences>(`/api/v1/attendance/monthly-absences?${params}`)
       .then(setMonthly)
-      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not load monthly absences."));
-  }, [view, adminMode, month, yearForMonth, classForMonth, sectionForMonth, monthQuery]);
+      .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : "Could not load attendance report."));
+  }, [view, adminMode, reportPeriod, month, yearForMonth, classForMonth, sectionForMonth, monthQuery, reloadKey]);
 
   useEffect(() => {
     setNotice(null);
@@ -420,26 +442,78 @@ export function AttendancePage({
               <FileSpreadsheet className="h-6 w-6" />
             </span>
             <div>
-              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-950">Monthly attendance</h2>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-950">Attendance Reports</h2>
               <p className="text-xs sm:text-sm font-medium text-slate-500">
-                Choose the academic year, Class / Form, and one section. Each section shows only its own students.
+                Review attendance for the last 7 days, a specific month, or the full academic year.
               </p>
             </div>
           </div>
-          {lockView ? null : (
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
-              onClick={() => setView("take")}
-            >
-              <ClipboardCheck className="h-4 w-4 text-blue-600" />
-              Take attendance
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Period Switcher */}
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+              {(
+                [
+                  { id: "week", label: "Last 7 Days" },
+                  { id: "month", label: "Monthly" },
+                  { id: "year", label: "Full Year" },
+                ] as const
+              ).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setReportPeriod(p.id);
+                    setReportLayout(p.id === "year" ? "summary" : "matrix");
+                  }}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    reportPeriod === p.id
+                      ? "bg-white text-blue-700 shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            {reportPeriod !== "year" && (
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+                <button
+                  type="button"
+                  onClick={() => setReportLayout("summary")}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    reportLayout === "summary" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
+                  }`}
+                >
+                  Summary
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReportLayout("matrix")}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    reportLayout === "matrix" ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600"
+                  }`}
+                >
+                  Matrix
+                </button>
+              </div>
+            )}
+
+            {lockView ? null : (
+              <button
+                type="button"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
+                onClick={() => setView("take")}
+              >
+                <ClipboardCheck className="h-4 w-4 text-blue-600" />
+                Take attendance
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Filters Card */}
-        <div className={`grid gap-3 rounded-3xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs ${controlledMonth ? "md:grid-cols-2" : "md:grid-cols-3 lg:grid-cols-5"}`}>
+        <div className={`grid gap-3 rounded-3xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs ${controlledMonth ? (reportPeriod === "month" ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3") : reportPeriod === "month" ? "md:grid-cols-3 lg:grid-cols-6" : "md:grid-cols-2 lg:grid-cols-5"}`}>
           {controlledMonth ? null : (
             <>
               <label className="text-xs font-bold text-slate-600">
@@ -491,18 +565,20 @@ export function AttendancePage({
             </>
           )}
 
-          <label className="text-xs font-bold text-slate-600">
-            <span className="flex items-center gap-1.5 mb-1.5">
-              <Calendar className="h-3.5 w-3.5 text-blue-600" />
-              Month
-            </span>
-            <input
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
-              type="month"
-              value={month}
-              onChange={(event) => setMonth(event.target.value)}
-            />
-          </label>
+          {reportPeriod === "month" && (
+            <label className="text-xs font-bold text-slate-600">
+              <span className="flex items-center gap-1.5 mb-1.5">
+                <Calendar className="h-3.5 w-3.5 text-blue-600" />
+                Month
+              </span>
+              <input
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
+                type="month"
+                value={month}
+                onChange={(event) => setMonth(event.target.value)}
+              />
+            </label>
+          )}
 
           <label className="text-xs font-bold text-slate-600">
             <span className="flex items-center gap-1.5 mb-1.5">
@@ -520,14 +596,101 @@ export function AttendancePage({
               />
             </div>
           </label>
+
+          <label className="text-xs font-bold text-slate-600">
+            <span className="block mb-1.5">Filter by Status</span>
+            <select
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer disabled:bg-slate-50 disabled:text-slate-400"
+              value={reportStatusFilter}
+              disabled={!monthReady}
+              onChange={(event) => setReportStatusFilter(event.target.value as "ALL" | "ABSENT" | "PERFECT" | "NO_DATA")}
+            >
+              <option value="ALL">All Students</option>
+              <option value="PERFECT">100% Attendance</option>
+              <option value="ABSENT">Has Absences</option>
+              <option value="NO_DATA">No Records</option>
+            </select>
+          </label>
+
+          <label className="text-xs font-bold text-slate-600">
+            <span className="block mb-1.5">Sort Students</span>
+            <select
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer disabled:bg-slate-50 disabled:text-slate-400"
+              value={reportSort}
+              disabled={!monthReady}
+              onChange={(event) => setReportSort(event.target.value as "ROLL" | "HIGHEST" | "ABSENCES")}
+            >
+              <option value="ROLL">Roll Number</option>
+              <option value="HIGHEST">Highest Attendance</option>
+              <option value="ABSENCES">Most Absences</option>
+            </select>
+          </label>
         </div>
 
         {error ? <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p> : null}
 
         {monthReady ? (
           <>
-            <AttendanceLegend />
-            <MonthlyAttendanceTable month={month} students={monthly?.students ?? []} />
+            {monthly?.range ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-100 bg-blue-50/60 px-4 py-2.5 text-xs font-semibold text-blue-900">
+                <span>
+                  Showing{" "}
+                  <strong>
+                    {reportPeriod === "week"
+                      ? "Last 7 Days"
+                      : reportPeriod === "year"
+                        ? `Full Year (${monthly.year?.name || ""})`
+                        : month}
+                  </strong>
+                  : {monthly.range.start} to {monthly.range.end}
+                </span>
+                <span className="text-blue-700">{(monthly.students ?? []).length} students</span>
+              </div>
+            ) : null}
+
+            {monthly && (monthly.students ?? []).length > 0 && (monthly.students ?? []).every((s) => s.days.length === 0) && reportPeriod !== "year" ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
+                <div>
+                  <span className="font-bold">No attendance recorded in this {reportPeriod === "week" ? "7-day window" : `month (${month})`}.</span>{" "}
+                  <span className="text-amber-800">Try another month or view the full academic year.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportPeriod("year");
+                    setReportLayout("summary");
+                  }}
+                  className="rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 transition cursor-pointer"
+                >
+                  View Full Year
+                </button>
+              </div>
+            ) : null}
+
+            {reportLayout === "summary" || reportPeriod === "year" ? (
+              <AttendanceSummaryReport
+                students={monthly?.students ?? []}
+                statusFilter={reportStatusFilter}
+                sortBy={reportSort}
+                expandedStudentId={expandedStudentId}
+                onToggleExpand={(id) => setExpandedStudentId((cur) => (cur === id ? null : id))}
+              />
+            ) : (
+              <>
+                <AttendanceLegend />
+                <MonthlyAttendanceTable
+                  month={month}
+                  yearName={monthly?.year?.name || monthYear?.name || ""}
+                  period={reportPeriod}
+                  range={monthly?.range ?? null}
+                  students={monthly?.students ?? []}
+                  statusFilter={reportStatusFilter}
+                  sortBy={reportSort}
+                  onMonthChange={setMonth}
+                  onRecordSaved={() => setReloadKey((k) => k + 1)}
+                />
+              </>
+            )}
           </>
         ) : (
           <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center shadow-xs">
@@ -1346,36 +1509,622 @@ function AttendanceLegend() {
   );
 }
 
-function MonthlyAttendanceTable({ month, students }: { month: string; students: MonthlyAbsences["students"] }) {
-  const days = monthDays(month);
-  const groups = new Map<string, MonthlyAbsences["students"]>();
-  const ordered = [...students].sort(
-    (a, b) => a.level.localeCompare(b.level) || a.section.localeCompare(b.section) || a.rollNumber - b.rollNumber || a.name.localeCompare(b.name)
-  );
-
-  for (const student of ordered) {
-    const key = `${student.level} · Section ${student.section}`;
-    groups.set(key, [...(groups.get(key) ?? []), student]);
-  }
-
-  if (!ordered.length) {
+function AttendanceSummaryReport({
+  students,
+  statusFilter,
+  sortBy,
+  expandedStudentId,
+  onToggleExpand,
+}: {
+  students: MonthlyAbsences["students"];
+  statusFilter: "ALL" | "ABSENT" | "PERFECT" | "NO_DATA";
+  sortBy: "ROLL" | "HIGHEST" | "ABSENCES";
+  expandedStudentId: string | null;
+  onToggleExpand: (id: string) => void;
+}) {
+  if (!students.length) {
     return (
       <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs font-medium text-slate-400">
-        No students found for this month and section filter.
+        No students found for this period and section filter.
       </div>
     );
   }
 
+  const getSummary = (s: MonthlyAbsences["students"][number]) => {
+    const base = s.summary ?? {
+      present: s.days.filter((d) => d.status === "PRESENT").length,
+      absent: s.days.filter((d) => d.status === "ABSENT").length,
+      late: s.days.filter((d) => d.status === "LATE").length,
+      excused: s.days.filter((d) => d.status === "EXCUSED").length,
+      total: s.days.length,
+      rate: null,
+    };
+    const rate =
+      base.rate ??
+      (base.total > 0 ? Math.round(((base.present + base.late * 0.5 + base.excused) / base.total) * 100) : null);
+    return { ...base, rate };
+  };
+
+  const badgeTone = (status: string) => {
+    switch (status) {
+      case "PRESENT":
+        return "bg-emerald-50 text-emerald-700 border-emerald-200";
+      case "ABSENT":
+        return "bg-rose-50 text-rose-700 border-rose-200";
+      case "LATE":
+        return "bg-amber-50 text-amber-700 border-amber-200";
+      case "EXCUSED":
+        return "bg-violet-50 text-violet-700 border-violet-200";
+      default:
+        return "bg-slate-50 text-slate-600 border-slate-200";
+    }
+  };
+
+  const shortStatus = (status: string) => {
+    if (status === "PRESENT") return "P";
+    if (status === "ABSENT") return "A";
+    if (status === "LATE") return "L";
+    if (status === "EXCUSED") return "E";
+    return "-";
+  };
+
+  const groupDaysByDate = (days: MonthlyAbsences["students"][number]["days"]) => {
+    const map = new Map<string, { morning?: string; afternoon?: string }>();
+    for (const d of days) {
+      const cur = map.get(d.date) ?? {};
+      if (d.session === "MORNING") cur.morning = d.status;
+      else cur.afternoon = d.status;
+      map.set(d.date, cur);
+    }
+    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  };
+
+  // Strictly separate by Class + Section so sections are never mixed
+  const groups = new Map<string, MonthlyAbsences["students"]>();
+  for (const s of students) {
+    const key = `${s.level} · Section ${s.section}`;
+    groups.set(key, [...(groups.get(key) ?? []), s]);
+  }
+
   return (
-    <div className="space-y-5">
-      {[...groups.entries()].map(([label, rows]) => (
+    <div className="space-y-6">
+      {[...groups.entries()].map(([sectionLabel, sectionStudents]) => {
+        const totals = sectionStudents.reduce(
+          (acc, s) => {
+            const sum = getSummary(s);
+            acc.present += sum.present;
+            acc.absent += sum.absent;
+            acc.late += sum.late;
+            acc.excused += sum.excused;
+            acc.total += sum.total;
+            return acc;
+          },
+          { present: 0, absent: 0, late: 0, excused: 0, total: 0 },
+        );
+
+        const avgRate =
+          totals.total > 0
+            ? Math.round(((totals.present + totals.late * 0.5 + totals.excused) / totals.total) * 100)
+            : null;
+
+        // Top attendance students in this section (with at least 1 recorded session)
+        const rankedWithData = sectionStudents
+          .map((s) => ({ student: s, sum: getSummary(s) }))
+          .filter((item) => item.sum.total > 0 && item.sum.rate !== null)
+          .sort((a, b) => (b.sum.rate ?? 0) - (a.sum.rate ?? 0) || b.sum.present - a.sum.present);
+        const topRate = rankedWithData[0]?.sum.rate ?? null;
+        const topStudents =
+          topRate !== null
+            ? rankedWithData.filter((item) => item.sum.rate === topRate).slice(0, 3)
+            : [];
+
+        const filtered = sectionStudents.filter((s) => {
+          const sum = getSummary(s);
+          if (statusFilter === "PERFECT") return sum.total > 0 && sum.rate === 100;
+          if (statusFilter === "ABSENT") return sum.absent > 0;
+          if (statusFilter === "NO_DATA") return sum.total === 0;
+          return true;
+        });
+
+        const ordered = [...filtered].sort((a, b) => {
+          const sa = getSummary(a);
+          const sb = getSummary(b);
+          if (sortBy === "HIGHEST") {
+            return (sb.rate ?? -1) - (sa.rate ?? -1) || sb.present - sa.present || a.rollNumber - b.rollNumber;
+          }
+          if (sortBy === "ABSENCES") {
+            return sb.absent - sa.absent || (sa.rate ?? 101) - (sb.rate ?? 101) || a.rollNumber - b.rollNumber;
+          }
+          return a.rollNumber - b.rollNumber || a.name.localeCompare(b.name);
+        });
+
+        return (
+          <section key={sectionLabel} className="space-y-4">
+            {/* Section Title */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="grid h-7 w-7 place-items-center rounded-xl bg-blue-600 text-white shadow-2xs">
+                  <Layers className="h-3.5 w-3.5" />
+                </span>
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900">{sectionLabel}</h3>
+                <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
+                  {sectionStudents.length} students
+                </span>
+              </div>
+            </div>
+
+            {/* KPI Strip + Top Attendance Spotlight */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Students</span>
+                <p className="mt-1 text-xl font-black text-slate-900">{sectionStudents.length}</p>
+              </div>
+              <div className="rounded-2xl border border-blue-200/80 bg-blue-50/40 p-3.5 shadow-2xs">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">Attendance Rate</span>
+                <p className="mt-1 text-xl font-black text-blue-900">{avgRate !== null ? `${avgRate}%` : "—"}</p>
+              </div>
+              <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 shadow-2xs">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Present</span>
+                <p className="mt-1 text-xl font-black text-emerald-800">{totals.present}</p>
+              </div>
+              <div className="rounded-2xl border border-rose-200/80 bg-rose-50/40 p-3.5 shadow-2xs">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Absent</span>
+                <p className="mt-1 text-xl font-black text-rose-800">{totals.absent}</p>
+              </div>
+              <div className="col-span-2 sm:col-span-1 rounded-2xl border border-amber-200/80 bg-amber-50/40 p-3.5 shadow-2xs">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Late / Excused</span>
+                <p className="mt-1 text-xl font-black text-amber-800">
+                  {totals.late} / {totals.excused}
+                </p>
+              </div>
+            </div>
+
+            {topStudents.length > 0 && (
+              <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50/80 via-teal-50/40 to-white p-3.5 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-7 w-7 place-items-center rounded-xl bg-emerald-600 text-white text-xs font-black">
+                      ★
+                    </span>
+                    <div>
+                      <p className="text-xs font-extrabold text-emerald-950 uppercase tracking-wide">
+                        Top Attendance in {sectionLabel}
+                      </p>
+                      <p className="text-[11px] text-emerald-800">
+                        Highest attendance rate in this period ({topRate}%)
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {topStudents.map(({ student, sum }) => (
+                      <div
+                        key={student.enrollmentId}
+                        className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs shadow-2xs"
+                      >
+                        <span className="font-bold text-slate-900">{student.name}</span>
+                        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-black text-emerald-800">
+                          {sum.rate}% ({sum.present}P)
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {ordered.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-xs font-medium text-slate-400">
+                No students match the selected status filter.
+              </div>
+            ) : (
+              <>
+                {/* Mobile Cards */}
+                <div className="space-y-3 md:hidden">
+                  {ordered.map((student) => {
+                    const sum = getSummary(student);
+                    const isOpen = expandedStudentId === student.enrollmentId;
+                    const groupedDays = groupDaysByDate(student.days);
+
+                    return (
+                      <div key={student.enrollmentId} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+                        <button
+                          type="button"
+                          onClick={() => onToggleExpand(student.enrollmentId)}
+                          className="w-full text-left flex items-start justify-between gap-2 cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 truncate">{student.name}</p>
+                            <p className="font-mono text-[11px] font-semibold text-blue-700">
+                              Roll #{String(student.rollNumber).padStart(2, "0")} · {student.permanentId}
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1 text-xs font-black text-blue-800">
+                            {sum.rate !== null ? `${sum.rate}%` : "No data"}
+                          </span>
+                        </button>
+
+                        <div className="grid grid-cols-4 gap-1.5 text-center text-[11px]">
+                          <div className="rounded-lg bg-emerald-50 py-1.5 font-bold text-emerald-800">P: {sum.present}</div>
+                          <div className="rounded-lg bg-rose-50 py-1.5 font-bold text-rose-800">A: {sum.absent}</div>
+                          <div className="rounded-lg bg-amber-50 py-1.5 font-bold text-amber-800">L: {sum.late}</div>
+                          <div className="rounded-lg bg-violet-50 py-1.5 font-bold text-violet-800">E: {sum.excused}</div>
+                        </div>
+
+                        {groupedDays.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {groupedDays.slice(0, 8).map(([dt, sess]) => (
+                              <span
+                                key={dt}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                              >
+                                <span>{dt.slice(5)}</span>
+                                <span className="font-black text-slate-900">
+                                  {shortStatus(sess.morning || "")}/{shortStatus(sess.afternoon || "")}
+                                </span>
+                              </span>
+                            ))}
+                            {groupedDays.length > 8 && (
+                              <span className="text-[10px] font-bold text-blue-600 self-center">
+                                +{groupedDays.length - 8} more
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {isOpen && (
+                          <div className="border-t border-slate-100 pt-2.5 space-y-1.5">
+                            {student.days.length === 0 ? (
+                              <p className="text-xs text-slate-400">No attendance recorded in this period.</p>
+                            ) : (
+                              student.days.map((d, idx) => (
+                                <div key={idx} className="flex items-center justify-between gap-2 text-xs rounded-lg bg-slate-50 px-2.5 py-1.5">
+                                  <span className="font-semibold text-slate-700">
+                                    {d.date} · {d.session === "MORNING" ? "Morning" : "Afternoon"}
+                                  </span>
+                                  <span className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${badgeTone(d.status)}`}>
+                                    {d.status}
+                                  </span>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Responsive Table */}
+                <div className="hidden md:block overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xs">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                      <tr>
+                        <th className="px-4 py-3">Roll</th>
+                        <th className="px-4 py-3">Student</th>
+                        <th className="px-4 py-3">Recorded Days</th>
+                        <th className="px-3 py-3 text-center text-emerald-700">P</th>
+                        <th className="px-3 py-3 text-center text-rose-700">A</th>
+                        <th className="px-3 py-3 text-center text-amber-700">L</th>
+                        <th className="px-3 py-3 text-center text-violet-700">E</th>
+                        <th className="px-4 py-3">Rate</th>
+                        <th className="px-4 py-3 text-right">Details</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {ordered.map((student) => {
+                        const sum = getSummary(student);
+                        const isOpen = expandedStudentId === student.enrollmentId;
+                        const groupedDays = groupDaysByDate(student.days);
+
+                        return (
+                          <Fragment key={student.enrollmentId}>
+                            <tr className="hover:bg-blue-50/30 transition-colors">
+                              <td className="px-4 py-3 align-top">
+                                <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-xs font-bold text-slate-700">
+                                  #{String(student.rollNumber).padStart(2, "0")}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 align-top">
+                                <div className="font-bold text-slate-900">{student.name}</div>
+                                <div className="font-mono text-[10px] font-semibold text-blue-700">{student.permanentId}</div>
+                              </td>
+                              <td className="px-4 py-3 align-top max-w-[280px]">
+                                {groupedDays.length === 0 ? (
+                                  <span className="text-[11px] text-slate-400">No records</span>
+                                ) : (
+                                  <div className="flex flex-wrap gap-1">
+                                    {groupedDays.slice(0, 6).map(([dt, sess]) => {
+                                      const hasAbsent = sess.morning === "ABSENT" || sess.afternoon === "ABSENT";
+                                      return (
+                                        <span
+                                          key={dt}
+                                          className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                                            hasAbsent
+                                              ? "border-rose-200 bg-rose-50 text-rose-800"
+                                              : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                          }`}
+                                          title={`${dt}: Morning ${sess.morning || "-"}, Afternoon ${sess.afternoon || "-"}`}
+                                        >
+                                          <span>{dt.slice(5)}</span>
+                                          <span className="font-black">
+                                            {shortStatus(sess.morning || "")}/{shortStatus(sess.afternoon || "")}
+                                          </span>
+                                        </span>
+                                      );
+                                    })}
+                                    {groupedDays.length > 6 && (
+                                      <span className="text-[10px] font-bold text-blue-600 self-center">
+                                        +{groupedDays.length - 6}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-3 py-3 text-center font-extrabold text-emerald-700 align-top">{sum.present}</td>
+                              <td className="px-3 py-3 text-center font-extrabold text-rose-700 align-top">{sum.absent}</td>
+                              <td className="px-3 py-3 text-center font-extrabold text-amber-700 align-top">{sum.late}</td>
+                              <td className="px-3 py-3 text-center font-extrabold text-violet-700 align-top">{sum.excused}</td>
+                              <td className="px-4 py-3 min-w-[130px] align-top">
+                                {sum.rate !== null ? (
+                                  <div className="flex items-center gap-2">
+                                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                                      <div
+                                        className={`h-full rounded-full ${
+                                          sum.rate >= 85 ? "bg-emerald-500" : sum.rate >= 70 ? "bg-amber-500" : "bg-rose-500"
+                                        }`}
+                                        style={{ width: `${sum.rate}%` }}
+                                      />
+                                    </div>
+                                    <span className="font-black text-slate-800 w-9 text-right">{sum.rate}%</span>
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-right align-top">
+                                <button
+                                  type="button"
+                                  onClick={() => onToggleExpand(student.enrollmentId)}
+                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                >
+                                  {isOpen ? "Hide" : `View (${student.days.length})`}
+                                </button>
+                              </td>
+                            </tr>
+                            {isOpen && (
+                              <tr className="bg-slate-50/70">
+                                <td colSpan={9} className="px-4 py-3">
+                                  {student.days.length === 0 ? (
+                                    <p className="text-xs text-slate-400">No attendance recorded for this student in this period.</p>
+                                  ) : (
+                                    <div className="flex flex-wrap gap-2">
+                                      {student.days.map((d, idx) => (
+                                        <div
+                                          key={idx}
+                                          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs ${badgeTone(d.status)}`}
+                                        >
+                                          <span className="font-bold">{d.date}</span>
+                                          <span className="text-[10px] opacity-80">
+                                            {d.session === "MORNING" ? "M" : "A"}
+                                          </span>
+                                          <span className="font-black">{d.status}</span>
+                                          {d.note ? <span className="italic opacity-80">({d.note})</span> : null}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function rangeDays(startStr: string, endStr: string) {
+  const start = new Date(`${startStr}T00:00:00.000Z`);
+  const end = new Date(`${endStr}T00:00:00.000Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return [];
+  const out: Array<{ date: string; day: number; weekday: string; holiday: boolean }> = [];
+  for (let cur = new Date(start); cur <= end && out.length < 35; cur.setUTCDate(cur.getUTCDate() + 1)) {
+    const date = cur.toISOString().slice(0, 10);
+    const weekday = cur.getUTCDay();
+    out.push({ date, day: cur.getUTCDate(), weekday: WEEKDAYS[weekday] ?? "", holiday: weekday === 4 || weekday === 5 });
+  }
+  return out;
+}
+
+function MonthlyAttendanceTable({
+  month,
+  yearName = "",
+  period = "month",
+  range = null,
+  students,
+  statusFilter = "ALL",
+  sortBy = "ROLL",
+  onMonthChange,
+  onRecordSaved,
+}: {
+  month: string;
+  yearName?: string;
+  period?: "week" | "month" | "year";
+  range?: { start: string; end: string } | null;
+  students: MonthlyAbsences["students"];
+  statusFilter?: "ALL" | "ABSENT" | "PERFECT" | "NO_DATA";
+  sortBy?: "ROLL" | "HIGHEST" | "ABSENCES";
+  onMonthChange?: (nextMonth: string) => void;
+  onRecordSaved?: () => void;
+}) {
+  const [editCell, setEditCell] = useState<{
+    enrollmentId: string;
+    studentName: string;
+    permanentId: string;
+    date: string;
+    session: "MORNING" | "AFTERNOON";
+    status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED";
+    note: string;
+  } | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [editMode, setEditMode] = useState(false);
+  const days = period === "week" && range ? rangeDays(range.start, range.end) : monthDays(month);
+  const groups = new Map<string, MonthlyAbsences["students"]>();
+
+  for (const student of students) {
+    const key = `${student.level} · Section ${student.section}`;
+    groups.set(key, [...(groups.get(key) ?? []), student]);
+  }
+
+  if (!students.length) {
+    return (
+      <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs font-medium text-slate-400">
+        No students found for this period and section filter.
+      </div>
+    );
+  }
+
+  const getRate = (s: MonthlyAbsences["students"][number]) => {
+    const present = s.summary?.present ?? s.days.filter((d) => d.status === "PRESENT").length;
+    const absent = s.summary?.absent ?? s.days.filter((d) => d.status === "ABSENT").length;
+    const late = s.summary?.late ?? s.days.filter((d) => d.status === "LATE").length;
+    const excused = s.summary?.excused ?? s.days.filter((d) => d.status === "EXCUSED").length;
+    const total = s.summary?.total ?? s.days.length;
+    const rate =
+      s.summary?.rate ??
+      (total > 0 ? Math.round(((present + late * 0.5 + excused) / total) * 100) : null);
+    return { present, absent, late, excused, total, rate };
+  };
+
+  return (
+    <div className="space-y-6">
+      {[...groups.entries()].map(([label, sectionStudents]) => {
+        const ranked = sectionStudents
+          .map((s) => ({ student: s, sum: getRate(s) }))
+          .filter((item) => item.sum.total > 0 && item.sum.rate !== null)
+          .sort((a, b) => (b.sum.rate ?? 0) - (a.sum.rate ?? 0) || b.sum.present - a.sum.present);
+        const topRate = ranked[0]?.sum.rate ?? null;
+        const topStudents = topRate !== null ? ranked.filter((i) => i.sum.rate === topRate).slice(0, 3) : [];
+
+        const filtered = sectionStudents.filter((s) => {
+          const sum = getRate(s);
+          if (statusFilter === "PERFECT") return sum.total > 0 && sum.rate === 100;
+          if (statusFilter === "ABSENT") return sum.absent > 0;
+          if (statusFilter === "NO_DATA") return sum.total === 0;
+          return true;
+        });
+
+        const rows = [...filtered].sort((a, b) => {
+          const sa = getRate(a);
+          const sb = getRate(b);
+          if (sortBy === "HIGHEST") return (sb.rate ?? -1) - (sa.rate ?? -1) || sb.present - sa.present || a.rollNumber - b.rollNumber;
+          if (sortBy === "ABSENCES") return sb.absent - sa.absent || (sa.rate ?? 101) - (sb.rate ?? 101) || a.rollNumber - b.rollNumber;
+          return a.rollNumber - b.rollNumber || a.name.localeCompare(b.name);
+        });
+
+        return (
         <section key={label} className="space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="grid h-6 w-6 place-items-center rounded-lg bg-blue-50 text-blue-600 font-bold text-xs">
-              <Layers className="h-3.5 w-3.5" />
-            </span>
-            <h3 className="text-sm font-bold text-slate-900">{label}</h3>
+          {/* Blue Header Banner */}
+          <div className="rounded-2xl bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 p-4 sm:p-5 text-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/15 backdrop-blur-xs">
+                  <GraduationCap className="h-6 w-6 text-white" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
+                    {yearName ? `Academic Year ${yearName} · ` : ""}
+                    {label}
+                  </p>
+                  <h3 className="text-base sm:text-lg font-extrabold tracking-tight">
+                    {period === "week" ? "Last 7 Days Attendance" : `${month} – Monthly Attendance`}
+                  </h3>
+                  <p className="text-[11px] text-blue-100/90">
+                    {editMode
+                      ? "Edit Mode active — click any P, A, L, E, or – cell to update"
+                      : "Read-only view — click Edit Attendance to modify records"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-2 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs">
+                  <span>{sectionStudents.length} Students</span>
+                  {period === "month" && onMonthChange ? (
+                    <>
+                      <span className="text-slate-300">|</span>
+                      <input
+                        type="month"
+                        value={month}
+                        onChange={(e) => onMonthChange(e.target.value)}
+                        className="bg-transparent text-xs font-bold text-blue-700 outline-none cursor-pointer"
+                      />
+                    </>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditMode((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer print:hidden ${
+                    editMode
+                      ? "border-amber-300 bg-amber-400 text-slate-950 shadow-sm"
+                      : "border-white/25 bg-white/15 text-white hover:bg-white/25"
+                  }`}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>{editMode ? "Done Editing" : "Edit Attendance"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-1.5 text-xs font-bold text-white transition cursor-pointer print:hidden"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  <span>Export PDF</span>
+                </button>
+              </div>
+            </div>
           </div>
+
+          {topStudents.length > 0 && (
+            <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-r from-emerald-50/80 via-teal-50/40 to-white p-3.5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="grid h-7 w-7 place-items-center rounded-xl bg-emerald-600 text-white text-xs font-black">
+                    ★
+                  </span>
+                  <div>
+                    <p className="text-xs font-extrabold text-emerald-950 uppercase tracking-wide">
+                      Top Attendance in {label}
+                    </p>
+                    <p className="text-[11px] text-emerald-800">Highest attendance rate ({topRate}%)</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {topStudents.map(({ student, sum }) => (
+                    <div
+                      key={student.enrollmentId}
+                      className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs shadow-2xs"
+                    >
+                      <span className="font-bold text-slate-900">{student.name}</span>
+                      <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-black text-emerald-800">
+                        {sum.rate}% ({sum.present}P)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Mobile Card View */}
           <div className="space-y-3 md:hidden">
@@ -1390,147 +2139,367 @@ function MonthlyAttendanceTable({ month, students }: { month: string; students: 
                     Roll #{String(student.rollNumber).padStart(2, "0")}
                   </span>
                 </div>
-                <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {days.map((day) => (
-                    <div
-                      key={day.date}
-                      className={`rounded-xl border p-2 ${day.holiday ? "border-slate-200 bg-slate-100/70" : "border-slate-200 bg-white"}`}
-                    >
-                      <p className="text-[11px] font-bold text-slate-700">
-                        {day.day} {day.weekday}
-                      </p>
-                      <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500 font-semibold">
-                        <span>M</span>
-                        <MarkBadge status={recordedStatus(student.days, day.date, "MORNING", day.holiday)} />
+                <div className="mt-3 grid grid-cols-3 sm:grid-cols-4 gap-2">
+                  {days.map((day) => {
+                    const mRec = student.days.find((d) => d.date === day.date && d.session === "MORNING");
+                    const aRec = student.days.find((d) => d.date === day.date && d.session === "AFTERNOON");
+                    const pillLetter = (st?: string) =>
+                      st === "PRESENT"
+                        ? "P"
+                        : st === "ABSENT"
+                          ? "A"
+                          : st === "LATE"
+                            ? "L"
+                            : st === "EXCUSED"
+                              ? "E"
+                              : "–";
+                    const pillTone = (st?: string) =>
+                      st === "PRESENT"
+                        ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                        : st === "ABSENT"
+                          ? "bg-rose-100 text-rose-800 border-rose-200"
+                          : st === "LATE"
+                            ? "bg-amber-100 text-amber-800 border-amber-200"
+                            : st === "EXCUSED"
+                              ? "bg-violet-100 text-violet-800 border-violet-200"
+                              : "bg-slate-100 text-slate-400 border-slate-200";
+                    return (
+                      <div
+                        key={day.date}
+                        className={`rounded-xl border p-1.5 text-center ${day.holiday ? "border-slate-200 bg-slate-50" : "border-slate-200 bg-white"}`}
+                      >
+                        <p className="text-[10px] font-bold text-slate-700 mb-1">
+                          {day.day} {day.weekday}
+                        </p>
+                        <div className="flex flex-col gap-1">
+                          <button
+                            type="button"
+                            disabled={!editMode}
+                            onClick={() => {
+                              if (!editMode) return;
+                              setEditError("");
+                              setEditCell({
+                                enrollmentId: student.enrollmentId,
+                                studentName: student.name,
+                                permanentId: student.permanentId,
+                                date: day.date,
+                                session: "MORNING",
+                                status: (mRec?.status as "PRESENT" | "ABSENT" | "LATE" | "EXCUSED") || "PRESENT",
+                                note: mRec?.note || "",
+                              });
+                            }}
+                            className={`w-full rounded-md border py-0.5 text-[10px] font-black ${editMode ? "cursor-pointer ring-1 ring-blue-300/60" : "cursor-default"} ${pillTone(mRec?.status)}`}
+                            title="Morning (AM)"
+                          >
+                            {pillLetter(mRec?.status)}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!editMode}
+                            onClick={() => {
+                              if (!editMode) return;
+                              setEditError("");
+                              setEditCell({
+                                enrollmentId: student.enrollmentId,
+                                studentName: student.name,
+                                permanentId: student.permanentId,
+                                date: day.date,
+                                session: "AFTERNOON",
+                                status: (aRec?.status as "PRESENT" | "ABSENT" | "LATE" | "EXCUSED") || "PRESENT",
+                                note: aRec?.note || "",
+                              });
+                            }}
+                            className={`w-full rounded-md border py-0.5 text-[10px] font-black ${editMode ? "cursor-pointer ring-1 ring-blue-300/60" : "cursor-default"} ${pillTone(aRec?.status)}`}
+                            title="Afternoon (PM)"
+                          >
+                            {pillLetter(aRec?.status)}
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold">
-                        <span>A</span>
-                        <MarkBadge status={recordedStatus(student.days, day.date, "AFTERNOON", day.holiday)} />
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </article>
             ))}
           </div>
 
-          {/* Desktop Table View */}
-          <div className="hidden overflow-x-auto rounded-3xl border border-slate-200/90 bg-white shadow-xs md:block">
-            <table className="w-full min-w-max border-separate border-spacing-0 text-left text-xs">
+          {/* Desktop 1-Column-Per-Day Stacked AM/PM Table */}
+          <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
+            <table className="w-full min-w-max border-collapse text-left text-xs">
               <thead>
-                <tr>
-                  <th
-                    rowSpan={2}
-                    className="sticky left-0 z-20 min-w-24 border-b border-r border-slate-200 bg-white p-2 text-left"
-                  >
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/90 py-2 px-2 text-center shadow-2xs">
-                      <span className="font-extrabold text-[11px] uppercase tracking-wider text-slate-700">Roll No</span>
-                    </div>
+                <tr className="bg-blue-800 text-white">
+                  <th className="sticky left-0 z-20 min-w-[76px] border-r border-blue-700 bg-blue-800 px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider">
+                    ID
                   </th>
-                  <th
-                    rowSpan={2}
-                    className="sticky left-24 z-20 min-w-48 border-b border-r border-slate-200 bg-white p-2 text-left"
-                  >
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/90 py-2 px-3 text-left shadow-2xs">
-                      <span className="font-extrabold text-[11px] uppercase tracking-wider text-slate-700">Student Name</span>
-                    </div>
+                  <th className="sticky left-[76px] z-20 min-w-[170px] border-r border-blue-700 bg-blue-800 px-3 py-2.5 text-[11px] font-extrabold uppercase tracking-wider">
+                    Student Name
                   </th>
                   {days.map((day) => (
                     <th
                       key={day.date}
-                      colSpan={2}
-                      className="border-b border-l border-slate-200/80 p-1 text-center bg-slate-50/40"
+                      className={`min-w-[40px] border-l border-blue-700/70 px-1 py-2 text-center ${
+                        day.holiday ? "bg-blue-900/70" : "bg-blue-800"
+                      }`}
                     >
-                      <div
-                        className={`rounded-xl py-1.5 px-1 transition-all ${
-                          day.holiday
-                            ? "border border-slate-200 bg-slate-100/90 text-slate-500"
-                            : "border border-blue-200/80 bg-gradient-to-b from-blue-50/90 to-white shadow-2xs"
-                        }`}
-                      >
-                        <span className={`block font-black text-xs leading-tight ${day.holiday ? "text-slate-500" : "text-slate-900"}`}>
-                          {day.day}
-                        </span>
-                        <span
-                          className={`block text-[9px] font-bold uppercase tracking-tight ${
-                            day.holiday ? "text-slate-400" : "text-blue-600"
-                          }`}
-                        >
-                          {day.weekday}
-                        </span>
-                      </div>
+                      <span className="block text-xs font-black leading-tight">{day.day}</span>
+                      <span className="block text-[9px] font-semibold uppercase text-blue-200">{day.weekday}</span>
                     </th>
-                  ))}
-                </tr>
-                <tr>
-                  {days.map((day) => (
-                    <Fragment key={`${day.date}-sessions`}>
-                      <th
-                        className={`border-b border-l border-slate-200/80 px-1 py-1 text-center ${
-                          day.holiday ? "bg-slate-100/70" : "bg-white"
-                        }`}
-                      >
-                        <span className="inline-block px-1 rounded font-mono text-[10px] font-extrabold text-slate-500 bg-slate-100/80">
-                          M
-                        </span>
-                      </th>
-                      <th
-                        className={`border-b border-slate-200/80 px-1 py-1 text-center ${
-                          day.holiday ? "bg-slate-100/70" : "bg-white"
-                        }`}
-                      >
-                        <span className="inline-block px-1 rounded font-mono text-[10px] font-extrabold text-slate-500 bg-slate-100/80">
-                          A
-                        </span>
-                      </th>
-                    </Fragment>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((student) => (
-                  <tr key={student.enrollmentId} className="hover:bg-blue-50/20 transition-colors">
-                    <td className="sticky left-0 z-10 border-b border-r border-slate-100 bg-white px-3 py-2.5 font-bold text-slate-700">
-                      <span className="text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg">
+                  <tr key={student.enrollmentId} className="hover:bg-blue-50/25 transition-colors">
+                    <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-2.5 py-2 font-mono text-[11px] font-bold text-blue-700">
+                      <span className="rounded-md bg-blue-50 px-1.5 py-0.5">
                         #{String(student.rollNumber).padStart(2, "0")}
                       </span>
                     </td>
-                    <td className="sticky left-24 z-10 border-b border-r border-slate-100 bg-white px-3 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="grid h-7 w-7 place-items-center rounded-full bg-blue-100 text-blue-700 font-bold text-xs shrink-0">
-                          {student.name.charAt(0).toUpperCase()}
-                        </span>
-                        <div>
-                          <p className="font-bold text-slate-950 text-xs leading-snug">{student.name}</p>
-                          <p className="font-mono text-[10px] text-blue-700 font-semibold">{student.permanentId}</p>
-                        </div>
-                      </div>
+                    <td className="sticky left-[76px] z-10 border-r border-slate-200 bg-white px-3 py-2">
+                      <p className="font-bold text-slate-900 text-xs leading-snug truncate max-w-[165px]" title={student.name}>
+                        {student.name}
+                      </p>
+                      <p className="font-mono text-[10px] text-slate-400">{student.permanentId}</p>
                     </td>
-                    {days.map((day) => (
-                      <Fragment key={day.date}>
+                    {days.map((day) => {
+                      const mRec = student.days.find((d) => d.date === day.date && d.session === "MORNING");
+                      const aRec = student.days.find((d) => d.date === day.date && d.session === "AFTERNOON");
+                      const pillLetter = (st?: string) =>
+                        st === "PRESENT"
+                          ? "P"
+                          : st === "ABSENT"
+                            ? "A"
+                            : st === "LATE"
+                              ? "L"
+                              : st === "EXCUSED"
+                                ? "E"
+                                : "–";
+                      const pillTone = (st?: string) =>
+                        st === "PRESENT"
+                          ? "bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200"
+                          : st === "ABSENT"
+                            ? "bg-rose-100 text-rose-800 border-rose-200 hover:bg-rose-200"
+                            : st === "LATE"
+                              ? "bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200"
+                              : st === "EXCUSED"
+                                ? "bg-violet-100 text-violet-800 border-violet-200 hover:bg-violet-200"
+                                : "bg-slate-100/80 text-slate-400 border-slate-200/70 hover:bg-slate-200/70";
+                      return (
                         <td
-                          className={`border-b border-l border-slate-100 p-1 text-center ${
-                            day.holiday ? "bg-slate-100/50" : "bg-white"
+                          key={day.date}
+                          className={`border-l border-slate-100 px-1 py-1.5 text-center ${
+                            day.holiday ? "bg-slate-50/70" : "bg-white"
                           }`}
                         >
-                          <MarkBadge status={recordedStatus(student.days, day.date, "MORNING", day.holiday)} />
+                          <div className="flex flex-col items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={!editMode}
+                              onClick={() => {
+                                if (!editMode) return;
+                                setEditError("");
+                                setEditCell({
+                                  enrollmentId: student.enrollmentId,
+                                  studentName: student.name,
+                                  permanentId: student.permanentId,
+                                  date: day.date,
+                                  session: "MORNING",
+                                  status: (mRec?.status as "PRESENT" | "ABSENT" | "LATE" | "EXCUSED") || "PRESENT",
+                                  note: mRec?.note || "",
+                                });
+                              }}
+                              title={`${student.name} · ${day.date} AM: ${mRec?.status || "Not Recorded"}${mRec?.note ? ` (${mRec.note})` : ""}`}
+                              className={`w-8 rounded-md border py-0.5 text-[10px] font-black transition ${editMode ? "cursor-pointer ring-1 ring-blue-300/60" : "cursor-default"} ${pillTone(mRec?.status)}`}
+                            >
+                              {pillLetter(mRec?.status)}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!editMode}
+                              onClick={() => {
+                                if (!editMode) return;
+                                setEditError("");
+                                setEditCell({
+                                  enrollmentId: student.enrollmentId,
+                                  studentName: student.name,
+                                  permanentId: student.permanentId,
+                                  date: day.date,
+                                  session: "AFTERNOON",
+                                  status: (aRec?.status as "PRESENT" | "ABSENT" | "LATE" | "EXCUSED") || "PRESENT",
+                                  note: aRec?.note || "",
+                                });
+                              }}
+                              title={`${student.name} · ${day.date} PM: ${aRec?.status || "Not Recorded"}${aRec?.note ? ` (${aRec.note})` : ""}`}
+                              className={`w-8 rounded-md border py-0.5 text-[10px] font-black transition ${editMode ? "cursor-pointer ring-1 ring-blue-300/60" : "cursor-default"} ${pillTone(aRec?.status)}`}
+                            >
+                              {pillLetter(aRec?.status)}
+                            </button>
+                          </div>
                         </td>
-                        <td
-                          className={`border-b border-slate-100 p-1 text-center ${
-                            day.holiday ? "bg-slate-100/50" : "bg-white"
-                          }`}
-                        >
-                          <MarkBadge status={recordedStatus(student.days, day.date, "AFTERNOON", day.holiday)} />
-                        </td>
-                      </Fragment>
-                    ))}
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+
+          {/* Bottom Summary KPI Cards */}
+          {(() => {
+            const totalSlots = sectionStudents.length * days.length * 2;
+            const presentCount = sectionStudents.reduce((a, s) => a + s.days.filter((d) => d.status === "PRESENT").length, 0);
+            const lateCount = sectionStudents.reduce((a, s) => a + s.days.filter((d) => d.status === "LATE").length, 0);
+            const absentCount = sectionStudents.reduce((a, s) => a + s.days.filter((d) => d.status === "ABSENT").length, 0);
+            const excusedCount = sectionStudents.reduce((a, s) => a + s.days.filter((d) => d.status === "EXCUSED").length, 0);
+            const recordedCount = presentCount + lateCount + absentCount + excusedCount;
+            const notMarked = Math.max(0, totalSlots - recordedCount);
+            const pct = (n: number) => (recordedCount > 0 ? `${((n / recordedCount) * 100).toFixed(1)}%` : "0%");
+            return (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+                  <span className="text-[11px] font-bold text-slate-500">Total Students</span>
+                  <p className="mt-1 text-xl font-black text-slate-900">{sectionStudents.length}</p>
+                </div>
+                <div className="rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-2xs">
+                  <span className="text-[11px] font-bold text-emerald-700">Present Sessions</span>
+                  <p className="mt-1 text-xl font-black text-emerald-700">
+                    {presentCount} <span className="text-xs font-bold">({pct(presentCount)})</span>
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-amber-200 bg-white p-3.5 shadow-2xs">
+                  <span className="text-[11px] font-bold text-amber-700">Late Sessions</span>
+                  <p className="mt-1 text-xl font-black text-amber-600">
+                    {lateCount} <span className="text-xs font-bold">({pct(lateCount)})</span>
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-rose-200 bg-white p-3.5 shadow-2xs">
+                  <span className="text-[11px] font-bold text-rose-700">Absent / Excused</span>
+                  <p className="mt-1 text-xl font-black text-rose-600">
+                    {absentCount + excusedCount} <span className="text-xs font-bold">({pct(absentCount + excusedCount)})</span>
+                  </p>
+                </div>
+                <div className="col-span-2 sm:col-span-1 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+                  <span className="text-[11px] font-bold text-slate-500">Not Marked</span>
+                  <p className="mt-1 text-xl font-black text-slate-700">{notMarked}</p>
+                </div>
+              </div>
+            );
+          })()}
         </section>
-      ))}
+        );
+      })}
+
+      {/* Click-to-Edit Single Attendance Modal */}
+      {editCell && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
+          onClick={() => !editBusy && setEditCell(null)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setEditBusy(true);
+              setEditError("");
+              try {
+                await api("/api/v1/attendance/record", {
+                  method: "PATCH",
+                  body: JSON.stringify({
+                    enrollmentId: editCell.enrollmentId,
+                    date: editCell.date,
+                    session: editCell.session,
+                    status: editCell.status,
+                    note: editCell.note.trim() || null,
+                  }),
+                });
+                setEditCell(null);
+                onRecordSaved?.();
+              } catch (caught) {
+                setEditError(caught instanceof Error ? caught.message : "Could not update attendance.");
+              } finally {
+                setEditBusy(false);
+              }
+            }}
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Edit Student Attendance</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {editCell.studentName} ({editCell.permanentId}) · {editCell.date} ·{" "}
+                  <strong>{editCell.session === "MORNING" ? "AM (Morning)" : "PM (Afternoon)"}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditCell(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {editError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+                {editError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { value: "PRESENT", label: "Present (P)", cls: "border-emerald-300 bg-emerald-50 text-emerald-800" },
+                  { value: "ABSENT", label: "Absent (A)", cls: "border-rose-300 bg-rose-50 text-rose-800" },
+                  { value: "LATE", label: "Late (L)", cls: "border-amber-300 bg-amber-50 text-amber-800" },
+                  { value: "EXCUSED", label: "Excused (E)", cls: "border-violet-300 bg-violet-50 text-violet-800" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setEditCell((c) => (c ? { ...c, status: opt.value } : c))}
+                  className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition cursor-pointer ${
+                    editCell.status === opt.value
+                      ? `${opt.cls} ring-2 ring-blue-500`
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <label className="block text-xs font-semibold text-slate-700">
+              Note / Reason (Optional)
+              <input
+                type="text"
+                maxLength={200}
+                value={editCell.note}
+                onChange={(e) => setEditCell((c) => (c ? { ...c, note: e.target.value } : c))}
+                placeholder="Optional reason or note..."
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500"
+              />
+            </label>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setEditCell(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={editBusy}
+                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+              >
+                {editBusy ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

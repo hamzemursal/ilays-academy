@@ -784,7 +784,7 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
             school: { select: { id: true, name: true, code: true, organization: { select: { name: true } } } },
             academicYear: true,
             section: { include: { subjects: { include: { subject: true } } } },
-            attendance: { orderBy: [{ date: "desc" }, { session: "asc" }], take: 60 },
+            attendance: { orderBy: [{ date: "desc" }, { session: "asc" }] },
             fees: {
               include: { payments: { where: { voidedAt: null }, orderBy: { createdAt: "desc" } } },
               orderBy: { createdAt: "desc" },
@@ -1056,6 +1056,7 @@ studentsRouter.get("/students/:id", async (req, res, next) => {
       firstName: student.firstName,
       fatherName: student.fatherName,
       grandfatherName: student.grandfatherName,
+      motherName: student.motherName,
       gender: student.gender,
       dateOfBirth: student.dateOfBirth,
       admissionDate: student.admissionDate,

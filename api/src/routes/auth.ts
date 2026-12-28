@@ -12,6 +12,7 @@ import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
 import { issueSetPasswordLink } from "../lib/accountLink.js";
 import { writeAudit } from "../lib/audit.js";
+import { enrichRequestForensics } from "../lib/requestForensics.js";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -238,15 +239,50 @@ authRouter.post("/login", async (req, res, next) => {
       throw new HttpError(400, "Email and password are required.");
     }
     const email = body.data.email.toLowerCase();
+    const logLoginAudit = async (
+      action: "AUTH_LOGIN_SUCCESS" | "AUTH_LOGIN_FAILED",
+      targetUser: { id: string; email: string; role: string; firstName: string; lastName: string; schoolId?: string | null } | null,
+      reason?: string,
+    ) => {
+      try {
+        const forensics = await enrichRequestForensics(req);
+        let actorId = targetUser?.id;
+        if (!actorId) {
+          const fallbackAdmin = await prisma.user.findFirst({
+            where: { role: "SUPER_ADMIN", status: "ACTIVE" },
+            select: { id: true },
+          });
+          actorId = fallbackAdmin?.id;
+        }
+        if (!actorId) return;
+        const userDesc = targetUser
+          ? `${targetUser.firstName} ${targetUser.lastName}`.trim() + ` (${targetUser.email}, ${targetUser.role})`
+          : `Unknown account (${email})`;
+        await writeAudit({
+          schoolId: targetUser?.schoolId ?? null,
+          actorUserId: actorId,
+          action,
+          entityType: "AuthLogin",
+          entityId: targetUser?.id ?? null,
+          summary: `${action === "AUTH_LOGIN_SUCCESS" ? "Successful login" : "Failed login attempt"} for ${userDesc}${reason ? ` — ${reason}` : ""} | ${forensics.summaryTag}`,
+        });
+      } catch {
+        // Audit logging must not block auth response
+      }
+    };
+
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user || user.status !== "ACTIVE") {
+      void logLoginAudit("AUTH_LOGIN_FAILED", user, user ? `Account status: ${user.status}` : "Email not found");
       throw new HttpError(401, "Incorrect email or password.");
     }
     if (!user.passwordHash) {
+      void logLoginAudit("AUTH_LOGIN_FAILED", user, "Password not set yet");
       throw new HttpError(401, "Incorrect email or password.");
     }
     const valid = await verifyPassword(user.passwordHash, body.data.password);
     if (!valid) {
+      void logLoginAudit("AUTH_LOGIN_FAILED", user, "Incorrect password");
       throw new HttpError(401, "Incorrect email or password.");
     }
 
@@ -255,6 +291,7 @@ authRouter.post("/login", async (req, res, next) => {
     // If unassigned or terminated, access is denied with a generic error message.
     if (user.role === "SCHOOL_ADMIN") {
       if (!user.schoolId) {
+        void logLoginAudit("AUTH_LOGIN_FAILED", user, "School Admin has no schoolId");
         throw new HttpError(401, "Incorrect email or password.");
       }
       const schoolAdmin = await prisma.schoolAdmin.findUnique({
@@ -262,9 +299,11 @@ authRouter.post("/login", async (req, res, next) => {
         include: { branches: { where: { status: "ACTIVE" } } },
       });
       if (!schoolAdmin || schoolAdmin.status !== "ACTIVE" || schoolAdmin.branches.length === 0) {
+        void logLoginAudit("AUTH_LOGIN_FAILED", user, "School Admin not assigned to active branch");
         throw new HttpError(401, "Incorrect email or password.");
       }
     }
+    void logLoginAudit("AUTH_LOGIN_SUCCESS", user);
     const sessionUser =
       user.role === "SUPER_ADMIN" && user.schoolId
         ? await prisma.user.update({ where: { id: user.id }, data: { schoolId: null } })

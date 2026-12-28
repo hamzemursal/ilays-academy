@@ -398,6 +398,7 @@ export function SuperAdminRecoveryConsolePage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [issuedResetPath, setIssuedResetPath] = useState("");
+  const [auditFilter, setAuditFilter] = useState<"ALL" | "FAILED_LOGIN" | "SUCCESS_LOGIN" | "RECOVERY">("ALL");
 
   const [targetEmail, setTargetEmail] = useState("");
   const [reason, setReason] = useState("");
@@ -656,38 +657,114 @@ export function SuperAdminRecoveryConsolePage() {
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900">Immutable Recovery Audit Trail</h2>
-          <span className="text-[11px] text-slate-400">Protected against modification or deletion</span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">Immutable Security &amp; Recovery Audit Trail</h2>
+            <p className="text-[11px] text-slate-500">
+              Tracks login attempts (failed &amp; successful), public IP, location, ISP, device, and recovery actions.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "ALL", label: "All Events" },
+                { id: "FAILED_LOGIN", label: "Failed Logins" },
+                { id: "SUCCESS_LOGIN", label: "Successful Logins" },
+                { id: "RECOVERY", label: "Recovery" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setAuditFilter(tab.id)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                  auditFilter === tab.id
+                    ? "bg-indigo-700 text-white"
+                    : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
               <tr>
                 <th className="px-3 py-2.5">Timestamp</th>
-                <th className="px-3 py-2.5">Event Action</th>
-                <th className="px-3 py-2.5">Details</th>
+                <th className="px-3 py-2.5">Event</th>
+                <th className="px-3 py-2.5">User, IP, Location, ISP &amp; Device Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {events.map((ev) => (
-                <tr key={ev.id}>
-                  <td className="px-3 py-2.5 whitespace-nowrap text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {new Date(ev.createdAt).toLocaleString()}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5 font-mono text-[11px] font-bold text-indigo-700 whitespace-nowrap">
-                    {ev.action}
-                  </td>
-                  <td className="px-3 py-2.5 text-slate-700">{ev.summary}</td>
-                </tr>
-              ))}
+              {events
+                .filter((ev) => {
+                  if (auditFilter === "FAILED_LOGIN") return ev.action === "AUTH_LOGIN_FAILED";
+                  if (auditFilter === "SUCCESS_LOGIN") return ev.action === "AUTH_LOGIN_SUCCESS";
+                  if (auditFilter === "RECOVERY") return ev.action.startsWith("SUPERADMIN_RECOVERY_");
+                  return true;
+                })
+                .map((ev) => {
+                  const parts = ev.summary.split(" | ");
+                  const headline = parts[0] || ev.summary;
+                  const metaTags = parts.slice(1);
+                  const badgeClass =
+                    ev.action === "AUTH_LOGIN_FAILED" || ev.action.includes("FAILED") || ev.action.includes("REJECTED")
+                      ? "bg-rose-50 text-rose-700 border-rose-200"
+                      : ev.action === "AUTH_LOGIN_SUCCESS" || ev.action.includes("APPROVED") || ev.action.includes("COMPLETED")
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : ev.action.includes("THROTTLED") || ev.action.includes("RATE_LIMITED")
+                          ? "bg-amber-50 text-amber-700 border-amber-200"
+                          : "bg-indigo-50 text-indigo-700 border-indigo-200";
+                  const actionLabel =
+                    ev.action === "AUTH_LOGIN_FAILED"
+                      ? "Login Failed"
+                      : ev.action === "AUTH_LOGIN_SUCCESS"
+                        ? "Login Success"
+                        : ev.action.replace(/^SUPERADMIN_RECOVERY_/, "").replace(/_/g, " ");
+                  return (
+                    <tr key={ev.id} className="hover:bg-slate-50/70">
+                      <td className="px-3 py-2.5 whitespace-nowrap text-slate-500 align-top">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {new Date(ev.createdAt).toLocaleString()}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap align-top">
+                        <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${badgeClass}`}>
+                          {actionLabel}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-800 space-y-1.5">
+                        <div className="font-semibold text-slate-900">{headline}</div>
+                        {metaTags.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {metaTags.map((tag, idx) => {
+                              const isVpn = tag.includes("VPN/Proxy");
+                              return (
+                                <span
+                                  key={idx}
+                                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                                    isVpn
+                                      ? "border-rose-200 bg-rose-50 text-rose-700"
+                                      : "border-slate-200 bg-slate-50 text-slate-600"
+                                  }`}
+                                >
+                                  {tag}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               {!events.length && (
                 <tr>
                   <td colSpan={3} className="px-3 py-6 text-center text-slate-400">
-                    No Super Admin recovery events recorded yet.
+                    No security or recovery events recorded yet.
                   </td>
                 </tr>
               )}

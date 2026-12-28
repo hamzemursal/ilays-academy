@@ -469,7 +469,7 @@ export function StudentAttendancePage() {
                 Soo-koobidda Joogitaanka
               </h2>
               <p className="text-[10px] sm:text-[11px] text-slate-500">
-                Xog kooban oo ku saabsan joogitaankaaga bisha la doortay.
+                Xog kooban oo ku saabsan joogitaankaaga.
               </p>
             </div>
           </div>
@@ -646,7 +646,7 @@ export function StudentAttendancePage() {
                 </h3>
               </div>
               <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium">
-                Maalmaha Dugsiga: Sabti – khamiis
+                Maalmaha Dugsiga: Sabti – Arbaco (Khamiis &amp; Jimce waa fasax)
               </span>
             </div>
 
@@ -816,7 +816,7 @@ export function StudentAttendancePage() {
                           : selectedDayDetail.dayStatus === "ABSENT"
                             ? "Ma aadan imaanin dugsiga maalintan."
                             : selectedDayDetail.dayStatus === "EXCUSED"
-                              ? "Waxaad ku maqnayd cudurdaar la aqbalay."
+                              ? "Waxaad ku maqnayd cudurdaar."
                               : selectedDayDetail.isWeekend
                                 ? "Maalmaha fasaxa caadiga ah (Khamiis iyo Jimce). Haddii casharro jireenna xaadiris waa la qaadaa."
                                 : "Lama diiwaangelin xaadiris maalintan."}

@@ -14,6 +14,7 @@ import {
 } from "../lib/recoveryCrypto.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/error.js";
+import { enrichRequestForensics } from "../lib/requestForensics.js";
 
 const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const RESET_TOKEN_TTL_MS = 10 * 60 * 1000; // 10 minutes
@@ -73,7 +74,8 @@ superadminRecoveryRouter.post("/superadmin/recovery/request-otp", async (req, re
     }
 
     const email = parsed.data.email.toLowerCase();
-    const requestIp = req.ip || "unknown";
+    const forensics = await enrichRequestForensics(req);
+    const requestIp = forensics.ip;
     const user = await prisma.user.findUnique({ where: { email } });
 
     if (!user || user.role !== "SUPER_ADMIN" || user.status !== "ACTIVE") {
@@ -98,7 +100,7 @@ superadminRecoveryRouter.post("/superadmin/recovery/request-otp", async (req, re
         action: "SUPERADMIN_RECOVERY_OTP_THROTTLED",
         entityType: "User",
         entityId: user.id,
-        summary: `Email OTP resend throttled (cooldown active) from IP ${requestIp}.`,
+        summary: `Email OTP resend throttled for ${user.firstName} ${user.lastName} (${user.email}) | ${forensics.summaryTag}`,
       });
       res.json(GENERIC_OTP_RESPONSE);
       return;
@@ -110,7 +112,7 @@ superadminRecoveryRouter.post("/superadmin/recovery/request-otp", async (req, re
         action: "SUPERADMIN_RECOVERY_OTP_RATE_LIMITED",
         entityType: "User",
         entityId: user.id,
-        summary: `Email OTP request blocked after reaching ${OTP_MAX_PER_WINDOW} requests in 15m from IP ${requestIp}.`,
+        summary: `Email OTP request blocked (${OTP_MAX_PER_WINDOW} requests in 15m) for ${user.firstName} ${user.lastName} (${user.email}) | ${forensics.summaryTag}`,
       });
       res.json(GENERIC_OTP_RESPONSE);
       return;
@@ -156,7 +158,7 @@ superadminRecoveryRouter.post("/superadmin/recovery/request-otp", async (req, re
       action: "SUPERADMIN_RECOVERY_OTP_REQUESTED",
       entityType: "User",
       entityId: user.id,
-      summary: `Super Admin Email+OTP recovery requested from IP ${requestIp}.`,
+      summary: `Super Admin Email+OTP recovery requested for ${user.firstName} ${user.lastName} (${user.email}) | ${forensics.summaryTag}`,
     });
 
     res.json(GENERIC_OTP_RESPONSE);
@@ -176,7 +178,8 @@ superadminRecoveryRouter.post("/superadmin/recovery/verify-otp", async (req, res
     }
 
     const email = parsed.data.email.toLowerCase();
-    const requestIp = req.ip || "unknown";
+    const forensics = await enrichRequestForensics(req);
+    const requestIp = forensics.ip;
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user || user.role !== "SUPER_ADMIN" || user.status !== "ACTIVE") {
       throw new HttpError(400, "Invalid or expired verification code.");
@@ -558,7 +561,12 @@ superadminRecoveryRouter.get(
       assertStrictSuperAdmin(req);
       const [events, alternativeRequests, superAdmins] = await Promise.all([
         prisma.auditEvent.findMany({
-          where: { action: { startsWith: "SUPERADMIN_RECOVERY_" } },
+          where: {
+            OR: [
+              { action: { startsWith: "SUPERADMIN_RECOVERY_" } },
+              { action: { startsWith: "AUTH_LOGIN_" } },
+            ],
+          },
           orderBy: { createdAt: "desc" },
           take: 100,
         }),

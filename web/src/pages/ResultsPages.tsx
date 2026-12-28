@@ -1960,6 +1960,7 @@ type StudentDashboard = {
     dateOfBirth?: string;
     email?: string;
     phone?: string | null;
+    motherName?: string | null;
     nationalId?: string | null;
     gender?: string | null;
     status?: string;
@@ -2494,13 +2495,24 @@ export function StudentResultsPage() {
                 </div>
 
                 {/* Email */}
-                <div className="col-span-2 rounded-lg border border-violet-100/90 bg-white px-2.5 py-1.5 shadow-2xs">
+                <div className="col-span-2 sm:col-span-1 rounded-lg border border-violet-100/90 bg-white px-2.5 py-1.5 shadow-2xs">
                   <div className="flex items-center gap-1 text-[10px] font-semibold text-violet-700/80">
                     <Mail className="h-3 w-3 text-violet-600 shrink-0" />
                     Email
                   </div>
                   <p className="mt-0.5 text-xs font-bold text-slate-900 truncate" title={data.student.email ?? "—"}>
                     {data.student.email ?? "—"}
+                  </p>
+                </div>
+
+                {/* Mother's Name */}
+                <div className="col-span-2 sm:col-span-1 rounded-lg border border-rose-100/90 bg-white px-2.5 py-1.5 shadow-2xs">
+                  <div className="flex items-center gap-1 text-[10px] font-semibold text-rose-700/80">
+                    <UserRound className="h-3 w-3 text-rose-600 shrink-0" />
+                    Mother&apos;s Name
+                  </div>
+                  <p className="mt-0.5 text-xs font-bold text-slate-900 truncate" title={data.student.motherName ?? "—"}>
+                    {data.student.motherName || "—"}
                   </p>
                 </div>
 
@@ -2517,14 +2529,14 @@ export function StudentResultsPage() {
               </div>
             </section>
 
-            {/* Card 2: Parent / Guardian Information */}
+            {/* Card 2: Linked Parent / Guardian Information (Non-private details only) */}
             <section className="rounded-xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/45 via-slate-50/70 to-white p-2.5 shadow-2xs">
               <div className="flex items-center justify-between pb-2">
                 <div className="flex items-center gap-1.5">
                   <span className="grid h-5 w-5 place-items-center rounded-md bg-indigo-600 text-white shadow-2xs">
                     <Users className="h-3 w-3" />
                   </span>
-                  <h2 className="text-[11px] font-extrabold text-slate-900 uppercase tracking-wide">Parent / Guardian Information</h2>
+                  <h2 className="text-[11px] font-extrabold text-slate-900 uppercase tracking-wide">Linked Parent / Guardian</h2>
                 </div>
                 {primaryGuardian?.relationship ? (
                   <span className="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 border border-indigo-200 shadow-2xs">
@@ -2533,51 +2545,55 @@ export function StudentResultsPage() {
                 ) : null}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {/* Parent Name */}
-                <div className="rounded-lg border border-indigo-100/90 bg-white px-2.5 py-1.5 shadow-2xs">
-                  <div className="flex items-center gap-1 text-[10px] font-semibold text-indigo-700/80">
-                    <UserRound className="h-3 w-3 text-indigo-600 shrink-0" />
-                    Parent Name
-                  </div>
-                  <p className="mt-0.5 text-xs font-bold text-slate-900 truncate" title={primaryGuardian?.name ?? "—"}>
-                    {primaryGuardian?.name ?? "—"}
-                  </p>
+              {(data.student.guardians ?? []).length === 0 ? (
+                <div className="rounded-lg border border-dashed border-indigo-200/80 bg-white/80 px-3 py-4 text-center text-xs font-medium text-slate-500">
+                  No linked parent or guardian recorded yet.
                 </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {(data.student.guardians ?? []).map((guardian, idx) => (
+                    <div
+                      key={`${guardian.name}-${idx}`}
+                      className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 rounded-lg border border-indigo-100/90 bg-white px-2.5 py-2 shadow-2xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-indigo-700/80">
+                          <UserRound className="h-3 w-3 text-indigo-600 shrink-0" />
+                          <span>Parent / Guardian Name</span>
+                          {guardian.relationship && (
+                            <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700 border border-indigo-200/70">
+                              {guardian.relationship}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-xs font-bold text-slate-900 truncate" title={guardian.name ?? "—"}>
+                          {guardian.name || "—"}
+                        </p>
+                      </div>
 
-                {/* Phone */}
-                <div className="rounded-lg border border-emerald-100/90 bg-white px-2.5 py-1.5 shadow-2xs">
-                  <div className="flex items-center gap-1 text-[10px] font-semibold text-emerald-700/80">
-                    <Phone className="h-3 w-3 text-emerald-600 shrink-0" />
-                    Phone Number
-                  </div>
-                  <p className="mt-0.5 text-xs font-bold text-slate-900 truncate" title={primaryGuardian?.phone ?? "—"}>
-                    {primaryGuardian?.phone ?? "—"}
-                  </p>
-                </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1 text-[10px] font-semibold text-emerald-700/80">
+                          <Phone className="h-3 w-3 text-emerald-600 shrink-0" />
+                          <span>Contact Phone</span>
+                        </div>
+                        <p className="mt-0.5 text-xs font-bold text-slate-900 truncate" title={guardian.phone ?? "—"}>
+                          {guardian.phone || "—"}
+                        </p>
+                      </div>
 
-                {/* Parent Email */}
-                <div className="rounded-lg border border-violet-100/90 bg-white px-2.5 py-1.5 shadow-2xs">
-                  <div className="flex items-center gap-1 text-[10px] font-semibold text-violet-700/80">
-                    <Mail className="h-3 w-3 text-violet-600 shrink-0" />
-                    Parent Email
-                  </div>
-                  <p className="mt-0.5 text-xs font-bold text-slate-900 truncate" title={primaryGuardian?.email ?? "—"}>
-                    {primaryGuardian?.email ?? "—"}
-                  </p>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1 text-[10px] font-semibold text-violet-700/80">
+                          <Mail className="h-3 w-3 text-violet-600 shrink-0" />
+                          <span>Parent Email</span>
+                        </div>
+                        <p className="mt-0.5 text-xs font-bold text-slate-900 truncate" title={guardian.email ?? "—"}>
+                          {guardian.email || "—"}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-
-                {/* Parent NIRA */}
-                <div className="rounded-lg border border-sky-100/90 bg-white px-2.5 py-1.5 shadow-2xs">
-                  <div className="flex items-center gap-1 text-[10px] font-semibold text-sky-700/80">
-                    <ShieldCheck className="h-3 w-3 text-sky-600 shrink-0" />
-                    Parent NIRA
-                  </div>
-                  <p className="mt-0.5 text-xs font-bold text-slate-900 truncate" title={primaryGuardian?.nationalId ?? "—"}>
-                    {primaryGuardian?.nationalId || "—"}
-                  </p>
-                </div>
-              </div>
+              )}
             </section>
           </div>
 

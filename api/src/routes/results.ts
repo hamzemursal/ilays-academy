@@ -1863,6 +1863,7 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
           firstName: student.firstName,
           fatherName: student.fatherName,
           grandfatherName: student.grandfatherName,
+          motherName: student.motherName ?? null,
           permanentId: student.secondaryPermanentId ?? student.permanentId,
           photoUrl: student.photoUrl,
           dateOfBirth: student.dateOfBirth,
@@ -1895,7 +1896,6 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
             name: `${g.guardian.firstName} ${g.guardian.lastName}`.trim(),
             phone: g.guardian.phone,
             email: g.guardian.email,
-            nationalId: g.guardian.nationalId,
           })),
         },
         externalAcademicRecords: (student.externalExamRecords ?? []).map((rec) => ({
@@ -2089,6 +2089,7 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
         firstName: student.firstName,
         fatherName: student.fatherName,
         grandfatherName: student.grandfatherName,
+        motherName: student.motherName ?? null,
         permanentId: student.secondaryPermanentId ?? student.permanentId,
         photoUrl: student.photoUrl,
         dateOfBirth: student.dateOfBirth,
@@ -2118,7 +2119,6 @@ resultsRouter.get("/student/results", requireAuth, requireRole("STUDENT"), async
           name: `${g.guardian.firstName} ${g.guardian.lastName}`.trim(),
           phone: g.guardian.phone,
           email: g.guardian.email,
-          nationalId: g.guardian.nationalId,
         })),
       },
       years: student.enrollments.map((row) => {

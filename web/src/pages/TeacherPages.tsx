@@ -74,7 +74,7 @@ export function TeachersPage() {
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [placement, setPlacement] = useState<Placement[]>([]);
   const [selectedListYearId, setSelectedListYearId] = useState<string>("");
-  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phone: "", qualification: "" });
+  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phone: "", qualification: "", nationalId: "", address: "" });
   const [invitePath, setInvitePath] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [isCreating, setIsCreating] = useState(false);
@@ -274,6 +274,8 @@ export function TeachersPage() {
           email: form.email.trim(),
           phone: form.phone.trim(),
           qualification: form.qualification.trim() || undefined,
+          nationalId: form.nationalId.trim() || undefined,
+          address: form.address.trim() || undefined,
           assignment: assignOnCreate && sectionId && selectedSubjectIds.length
             ? { sectionId, subjectIds: selectedSubjectIds }
             : undefined,
@@ -281,7 +283,7 @@ export function TeachersPage() {
       });
       setInviteEmail(form.email);
       setInvitePath(passwordLinkUrl(created.setPasswordPath));
-      setForm({ firstName: "", lastName: "", email: "", phone: "", qualification: "" });
+      setForm({ firstName: "", lastName: "", email: "", phone: "", qualification: "", nationalId: "", address: "" });
       setSelectedSubjectIds([]);
       setAssignOnCreate(false);
       await load();
@@ -335,31 +337,45 @@ export function TeachersPage() {
         </div>
       )}
 
-      <form onSubmit={createTeacher} className={isCreating ? "space-y-5" : "hidden"}>
+      <form onSubmit={createTeacher} className={isCreating ? "mx-auto max-w-2xl space-y-5" : "hidden"}>
         <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-[#2563eb]"><UserRound className="h-5 w-5" /></span>
-            <div>
-              <h2 className="font-semibold text-slate-950">Teacher Information</h2>
-              <p className="text-sm text-slate-500">Personal and contact details.</p>
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-[#2563eb]"><UserRound className="h-5 w-5" /></span>
+              <div>
+                <h2 className="text-base font-bold text-slate-950">Register New Teacher</h2>
+                <p className="text-xs text-slate-500">Enter personal, contact, and optional identification details.</p>
+              </div>
             </div>
           </div>
-          <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-5">
-            <label className="text-sm font-medium text-slate-700">First name *
-              <input className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#f8fafc] px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20" placeholder="Enter first name" value={form.firstName} onChange={(event) => setForm({ ...form, firstName: event.target.value })} required />
+          <div className="mt-5 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-700">First Name *
+                <input className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" placeholder="e.g. Hamze" value={form.firstName} onChange={(event) => setForm({ ...form, firstName: event.target.value })} required />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">Last Name *
+                <input className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" placeholder="e.g. Mursal" value={form.lastName} onChange={(event) => setForm({ ...form, lastName: event.target.value })} required />
+              </label>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-700">Email Address *
+                <span className="relative mt-1.5 block"><Mail className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" placeholder="teacher@example.com" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required /></span>
+              </label>
+              <label className="text-xs font-semibold text-slate-700">Phone Number *
+                <span className="relative mt-1.5 block"><Phone className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" placeholder="+252 63..." value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} required /></span>
+              </label>
+            </div>
+            <label className="block text-xs font-semibold text-slate-700">Qualification <span className="font-normal text-slate-400">(Optional)</span>
+              <input className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" placeholder="e.g. B.Ed in Science & Mathematics" value={form.qualification} onChange={(event) => setForm({ ...form, qualification: event.target.value })} />
             </label>
-            <label className="text-sm font-medium text-slate-700">Last name *
-              <input className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#f8fafc] px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20" placeholder="Enter last name" value={form.lastName} onChange={(event) => setForm({ ...form, lastName: event.target.value })} required />
-            </label>
-            <label className="text-sm font-medium text-slate-700">Email *
-              <span className="relative mt-1.5 block"><Mail className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input className="w-full rounded-xl border border-slate-200 bg-[#f8fafc] py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20" placeholder="teacher@example.com" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required /></span>
-            </label>
-            <label className="text-sm font-medium text-slate-700">Phone *
-              <span className="relative mt-1.5 block"><Phone className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input className="w-full rounded-xl border border-slate-200 bg-[#f8fafc] py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20" placeholder="Enter phone number" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} required /></span>
-            </label>
-            <label className="text-sm font-medium text-slate-700">Qualification <span className="text-xs font-normal text-slate-400">(Optional)</span>
-              <input className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#f8fafc] px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20" placeholder="e.g. B.Ed, M.Sc (optional)" value={form.qualification} onChange={(event) => setForm({ ...form, qualification: event.target.value })} />
-            </label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="text-xs font-semibold text-slate-700">NIRA / National ID <span className="font-normal text-slate-400">(Optional)</span>
+                <input className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" placeholder="Optional NIRA number" value={form.nationalId} onChange={(event) => setForm({ ...form, nationalId: event.target.value })} />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">Address <span className="font-normal text-slate-400">(Optional)</span>
+                <input className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" placeholder="District / Street" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} />
+              </label>
+            </div>
           </div>
         </section>
 

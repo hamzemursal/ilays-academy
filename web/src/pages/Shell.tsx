@@ -539,7 +539,7 @@ export function Shell({
                                         : location.pathname.startsWith("/accountant")
                                           ? "Track collections, balances, and recent payments."
                                           : location.pathname.startsWith("/student")
-                                            ? "View Your attendance,  class, published results, and academic year."
+                                            ? "Fiirso joogitaankaaga, lacagaha iyo fasalkaaga."
                                             : location.pathname.startsWith("/staff/attendance")
                                               ? "Class attendance management and daily recording for authorized branch classes."
                                               : "Your staff workspace.";

@@ -197,28 +197,58 @@ attendanceRouter.get("/attendance/day-status", requireAuth, requireRole("TEACHER
   }
 });
 
-attendanceRouter.get("/attendance/monthly-absences", requireAuth, requireRole("SCHOOL_ADMIN"), async (req, res, next) => {
+attendanceRouter.get("/attendance/monthly-absences", requireAuth, requireRole("SCHOOL_ADMIN", "STAFF"), async (req, res, next) => {
   try {
-    const admin = await prisma.user.findUnique({ where: { id: req.authUser!.id }, include: { school: true } });
-    if (!admin?.school?.isActive) throw new HttpError(403, "You are not allowed to access this record.");
+    const actor = await prisma.user.findUnique({ where: { id: req.authUser!.id }, include: { school: true } });
+    let schoolId = actor?.school?.isActive ? actor.school.id : null;
+    if (!schoolId && req.authUser!.role === "STAFF") {
+      const staff = await prisma.staffMember.findFirst({
+        where: { userId: req.authUser!.id, isActive: true },
+        select: { schoolId: true },
+      });
+      schoolId = staff?.schoolId ?? null;
+    }
+    if (!schoolId) throw new HttpError(403, "You are not allowed to access this record.");
+
+    const period = String(req.query.period ?? "month");
     const month = String(req.query.month ?? "");
-    if (!/^\d{4}-\d{2}$/.test(month)) throw new HttpError(400, "Choose a month and year.");
     const academicYearId = String(req.query.academicYearId ?? "");
     const classId = String(req.query.classId ?? "");
     const sectionId = String(req.query.sectionId ?? "");
     const q = String(req.query.q ?? "").trim().toLowerCase();
-    const start = new Date(`${month}-01T00:00:00.000Z`);
-    const end = new Date(start);
-    end.setUTCMonth(end.getUTCMonth() + 1);
+
+    if (period === "month" && !/^\d{4}-\d{2}$/.test(month)) {
+      throw new HttpError(400, "Choose a month and year.");
+    }
     if (!academicYearId || !classId || !sectionId) {
-      res.json({ month, year: null, classes: [], students: [] });
+      res.json({ period, month, year: null, range: null, classes: [], students: [] });
       return;
     }
-    const year = await prisma.academicYear.findFirst({ where: { id: academicYearId, schoolId: admin.school.id } });
+    if (req.authUser!.role === "STAFF") {
+      await assertSectionAccess(req.authUser!.id, req.authUser!.role, sectionId);
+    }
+
+    const year = await prisma.academicYear.findFirst({ where: { id: academicYearId, schoolId } });
     if (!year) throw new HttpError(403, "You are not allowed to access this record.");
+
+    let start: Date;
+    let end: Date;
+    if (period === "week") {
+      const now = new Date();
+      end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+      start = new Date(end.getTime() - 7 * 24 * 60 * 60 * 1000);
+    } else if (period === "year") {
+      start = new Date(Date.UTC(year.startDate.getUTCFullYear(), year.startDate.getUTCMonth(), year.startDate.getUTCDate()));
+      end = new Date(Date.UTC(year.endDate.getUTCFullYear(), year.endDate.getUTCMonth(), year.endDate.getUTCDate() + 1));
+    } else {
+      start = new Date(`${month}-01T00:00:00.000Z`);
+      end = new Date(start);
+      end.setUTCMonth(end.getUTCMonth() + 1);
+    }
+
     const classes = await prisma.classGroup.findMany({
       where: {
-        schoolId: admin.school.id,
+        schoolId,
         academicYearId: year.id,
         id: classId,
         sections: { some: { id: sectionId } },
@@ -229,8 +259,9 @@ attendanceRouter.get("/attendance/monthly-absences", requireAuth, requireRole("S
     const sectionIds = classes.flatMap((item) => item.sections.map((section) => section.id));
     const enrollments = sectionIds.length
       ? await prisma.enrollment.findMany({
-          where: { schoolId: admin.school.id, academicYearId: year.id, sectionId: { in: sectionIds } },
+          where: { schoolId, academicYearId: year.id, sectionId: { in: sectionIds } },
           include: { student: true, classGroup: true, section: true },
+          orderBy: { rollNumber: "asc" },
         })
       : [];
     const records = enrollments.length
@@ -249,7 +280,6 @@ attendanceRouter.get("/attendance/monthly-absences", requireAuth, requireRole("S
         const mine = records.filter((item) => ids.has(item.enrollmentId));
         const dayMap = new Map<string, { date: string; session: string; absent: number; late: number; excused: number }>();
         for (const record of mine) {
-          if (isSchoolHoliday(record.date)) continue;
           const key = `${record.date.toISOString().slice(0, 10)}:${record.session}`;
           const row = dayMap.get(key) ?? {
             date: record.date.toISOString().slice(0, 10),
@@ -279,6 +309,12 @@ attendanceRouter.get("/attendance/monthly-absences", requireAuth, requireRole("S
     const people = enrollments
       .map((enrollment) => {
         const mine = records.filter((item) => item.enrollmentId === enrollment.id);
+        const present = mine.filter((item) => item.status === "PRESENT").length;
+        const absent = mine.filter((item) => item.status === "ABSENT").length;
+        const late = mine.filter((item) => item.status === "LATE").length;
+        const excused = mine.filter((item) => item.status === "EXCUSED").length;
+        const total = mine.length;
+        const rate = total > 0 ? Math.round(((present + late * 0.5 + excused) / total) * 100) : null;
         return {
           enrollmentId: enrollment.id,
           sectionId: enrollment.sectionId,
@@ -287,7 +323,8 @@ attendanceRouter.get("/attendance/monthly-absences", requireAuth, requireRole("S
           name: `${enrollment.student.firstName} ${enrollment.student.fatherName} ${enrollment.student.grandfatherName}`,
           level: levelLabel(enrollment.classGroup.level),
           section: enrollment.section.name,
-          days: mine.filter((item) => !isSchoolHoliday(item.date)).map((item) => ({
+          summary: { present, absent, late, excused, total, rate },
+          days: mine.map((item) => ({
             date: item.date.toISOString().slice(0, 10),
             session: item.session,
             status: item.status,
@@ -297,8 +334,13 @@ attendanceRouter.get("/attendance/monthly-absences", requireAuth, requireRole("S
       })
       .filter((row) => !q || `${row.name} ${row.permanentId} ${row.rollNumber}`.toLowerCase().includes(q));
     res.json({
+      period,
       month,
       year: year ? { id: year.id, name: year.name } : null,
+      range: {
+        start: start.toISOString().slice(0, 10),
+        end: new Date(end.getTime() - 1).toISOString().slice(0, 10),
+      },
       classes: byClass,
       students: people,
     });
@@ -435,6 +477,56 @@ attendanceRouter.put("/attendance-sheet", requireAuth, requireRole("TEACHER", "S
         })),
     );
     res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const singleRecordSchema = z.object({
+  enrollmentId: z.string().min(1),
+  date: z.string().date(),
+  session: z.enum(["MORNING", "AFTERNOON"]),
+  status: z.enum(["PRESENT", "ABSENT", "LATE", "EXCUSED"]),
+  note: z.string().trim().max(200).optional().nullable(),
+});
+
+attendanceRouter.patch("/attendance/record", requireAuth, requireRole("SCHOOL_ADMIN", "STAFF"), async (req, res, next) => {
+  try {
+    const parsed = singleRecordSchema.safeParse(req.body);
+    if (!parsed.success) throw new HttpError(400, "Invalid attendance update payload.");
+
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { id: parsed.data.enrollmentId },
+      select: { id: true, sectionId: true },
+    });
+    if (!enrollment) throw new HttpError(404, "Student enrollment was not found.");
+
+    await assertSectionAccess(req.authUser!.id, req.authUser!.role, enrollment.sectionId);
+
+    const record = await prisma.attendanceRecord.upsert({
+      where: {
+        enrollmentId_date_session: {
+          enrollmentId: enrollment.id,
+          date: day(parsed.data.date),
+          session: parsed.data.session,
+        },
+      },
+      update: {
+        status: parsed.data.status,
+        note: parsed.data.note?.trim() || null,
+        markedByUserId: req.authUser!.id,
+      },
+      create: {
+        enrollmentId: enrollment.id,
+        date: day(parsed.data.date),
+        session: parsed.data.session,
+        status: parsed.data.status,
+        note: parsed.data.note?.trim() || null,
+        markedByUserId: req.authUser!.id,
+      },
+    });
+
+    res.json({ ok: true, record });
   } catch (error) {
     next(error);
   }
