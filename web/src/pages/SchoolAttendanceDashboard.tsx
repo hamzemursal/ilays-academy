@@ -33,7 +33,7 @@ import { AttendancePage } from "./AttendancePage";
 type Dashboard = {
   school: { id: string; name: string };
   filters: { from: string; to: string; academicYearId: string; classId: string; sectionId: string };
-  years: Array<{ id: string; name: string; isCurrent: boolean }>;
+  years: Array<{ id: string; name: string; isCurrent: boolean; startDate?: string; endDate?: string }>;
   classes: Array<{ id: string; label: string; sections: Array<{ id: string; name: string }> }>;
   summary: {
     students: number;
@@ -107,6 +107,7 @@ export function SchoolAttendanceDashboard() {
   const [classId, setClassId] = useState("");
   const [sectionId, setSectionId] = useState("");
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [periodMode, setPeriodMode] = useState<"month" | "week" | "year" | "custom">("month");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [q, setQ] = useState("");
@@ -119,6 +120,11 @@ export function SchoolAttendanceDashboard() {
   const [excused, setExcused] = useState<Excused[]>([]);
   const [history, setHistory] = useState<Array<{ date: string; session: string; status: string; note: string }>>([]);
   const [historyName, setHistoryName] = useState("");
+  const [correctTarget, setCorrectTarget] = useState<Excused | null>(null);
+  const [correctStatus, setCorrectStatus] = useState<"PRESENT" | "ABSENT" | "LATE" | "EXCUSED">("EXCUSED");
+  const [correctNote, setCorrectNote] = useState("");
+  const [correctBusy, setCorrectBusy] = useState(false);
+  const [correctError, setCorrectError] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -170,13 +176,31 @@ export function SchoolAttendanceDashboard() {
 
   const selectedClass = data?.classes.find((item) => item.id === classId);
 
-  async function correct(row: Excused) {
-    const statusValue = window.prompt("Status: PRESENT, ABSENT, LATE, or EXCUSED", row.status);
-    if (!statusValue) return;
-    const note = statusValue === "EXCUSED" ? window.prompt("Reason", row.note) ?? "" : "";
-    await api(`/api/v1/attendance-records/${row.id}`, { method: "PATCH", body: JSON.stringify({ status: statusValue, note }) });
-    const params = new URLSearchParams({ from: data?.filters.from ?? from, to: data?.filters.to ?? to, sectionId });
-    setExcused(await api<Excused[]>(`/api/v1/attendance/excused?${params.toString()}`));
+  function correct(row: Excused) {
+    setCorrectTarget(row);
+    setCorrectStatus((row.status as "PRESENT" | "ABSENT" | "LATE" | "EXCUSED") || "EXCUSED");
+    setCorrectNote(row.note || "");
+    setCorrectError("");
+  }
+
+  async function saveCorrection(e: React.FormEvent) {
+    e.preventDefault();
+    if (!correctTarget) return;
+    setCorrectBusy(true);
+    setCorrectError("");
+    try {
+      await api(`/api/v1/attendance-records/${correctTarget.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: correctStatus, note: correctStatus === "EXCUSED" ? correctNote.trim() : "" }),
+      });
+      const params = new URLSearchParams({ from: data?.filters.from ?? from, to: data?.filters.to ?? to, sectionId });
+      setExcused(await api<Excused[]>(`/api/v1/attendance/excused?${params.toString()}`));
+      setCorrectTarget(null);
+    } catch (caught) {
+      setCorrectError(caught instanceof Error ? caught.message : "Could not update attendance.");
+    } finally {
+      setCorrectBusy(false);
+    }
   }
 
   async function viewHistory(row: StudentRow) {
@@ -249,42 +273,122 @@ export function SchoolAttendanceDashboard() {
           </label>
         </div>
 
-        {/* Date & Period filters */}
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-12 border-t border-slate-100 pt-3.5 mt-3.5">
-          <label className="text-xs font-bold text-slate-600 sm:col-span-1 lg:col-span-4 min-w-0">
-            <span className="flex items-center gap-1.5 mb-1.5">
-              <Calendar className="h-3.5 w-3.5 text-blue-600" />
-              Month
-            </span>
-            <input
-              className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
-              type="month"
-              value={month}
-              onChange={(event) => { setMonth(event.target.value); setFrom(""); setTo(""); setPage(1); }}
-            />
-          </label>
-
-          <div className="text-xs font-bold text-slate-600 sm:col-span-1 lg:col-span-8 min-w-0">
-            <span className="flex items-center gap-1.5 mb-1.5">
-              <CalendarRange className="h-3.5 w-3.5 text-blue-600" />
-              Date range (From – To)
-            </span>
-            <div className="grid grid-cols-2 gap-2.5">
-              <input
-                className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
-                type="date"
-                value={from}
-                onChange={(event) => { setFrom(event.target.value); setMonth(""); setPage(1); }}
-              />
-              <input
-                className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
-                type="date"
-                value={to}
-                onChange={(event) => { setTo(event.target.value); setMonth(""); setPage(1); }}
-              />
+        {/* Period & Date filters (shown for Students, Daily Records, and Reports) */}
+        {tab !== "Take attendance" && (
+          <div className="flex flex-col gap-3 border-t border-slate-100 pt-3.5 mt-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                <CalendarRange className="h-3.5 w-3.5 text-blue-600" />
+                Period Filter
+              </span>
+              <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+                {(
+                  [
+                    { id: "month", label: "Monthly" },
+                    { id: "week", label: "Last 7 Days" },
+                    { id: "year", label: "Full Year" },
+                    { id: "custom", label: "Custom Range" },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => {
+                      setPeriodMode(mode.id);
+                      setPage(1);
+                      const now = new Date();
+                      const today = now.toISOString().slice(0, 10);
+                      if (mode.id === "month") {
+                        const m = month || now.toISOString().slice(0, 7);
+                        setMonth(m);
+                        setFrom("");
+                        setTo("");
+                      } else if (mode.id === "week") {
+                        const start = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+                        setMonth("");
+                        setFrom(start);
+                        setTo(today);
+                      } else if (mode.id === "year") {
+                        const yr = data?.years.find((y) => y.id === yearId);
+                        if (yr?.startDate && yr?.endDate) {
+                          setMonth("");
+                          setFrom(yr.startDate.slice(0, 10));
+                          setTo(yr.endDate.slice(0, 10));
+                        }
+                      }
+                    }}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      periodMode === mode.id
+                        ? "bg-white text-blue-700 shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {periodMode === "month" && (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <label className="text-xs font-bold text-slate-600 min-w-0">
+                  <span className="flex items-center gap-1.5 mb-1.5">
+                    <Calendar className="h-3.5 w-3.5 text-blue-600" />
+                    Select Month
+                  </span>
+                  <input
+                    className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
+                    type="month"
+                    value={month}
+                    onChange={(event) => {
+                      setMonth(event.target.value);
+                      setFrom("");
+                      setTo("");
+                      setPage(1);
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+
+            {periodMode === "custom" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
+                <label className="text-xs font-bold text-slate-600">
+                  <span className="block mb-1.5">From Date</span>
+                  <input
+                    className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
+                    type="date"
+                    value={from}
+                    onChange={(event) => {
+                      setFrom(event.target.value);
+                      setMonth("");
+                      setPage(1);
+                    }}
+                  />
+                </label>
+                <label className="text-xs font-bold text-slate-600">
+                  <span className="block mb-1.5">To Date</span>
+                  <input
+                    className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer"
+                    type="date"
+                    value={to}
+                    onChange={(event) => {
+                      setTo(event.target.value);
+                      setMonth("");
+                      setPage(1);
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+
+            {(periodMode === "week" || periodMode === "year") && (
+              <div className="rounded-xl bg-blue-50/70 border border-blue-100 px-3.5 py-2 text-xs font-semibold text-blue-900">
+                Active Range: <strong>{from || data?.filters.from}</strong> to <strong>{to || data?.filters.to}</strong>
+              </div>
+            )}
           </div>
-        </div>
+        )}
       </div>
 
       {loading ? (
@@ -912,6 +1016,98 @@ export function SchoolAttendanceDashboard() {
               </button>
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {/* Modern Correct Excused Attendance Modal */}
+      {correctTarget ? (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
+          onClick={() => !correctBusy && setCorrectTarget(null)}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={saveCorrection}
+            className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-950">Correct Attendance Status</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {correctTarget.student} ({correctTarget.permanentId}) · {formatDay(correctTarget.date)} ·{" "}
+                  <strong>{sessionLabel(correctTarget.session)}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCorrectTarget(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {correctError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+                {correctError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { value: "PRESENT", label: "Present (P)", cls: "border-emerald-300 bg-emerald-50 text-emerald-800" },
+                  { value: "ABSENT", label: "Absent (A)", cls: "border-rose-300 bg-rose-50 text-rose-800" },
+                  { value: "LATE", label: "Late (L)", cls: "border-amber-300 bg-amber-50 text-amber-800" },
+                  { value: "EXCUSED", label: "Excused (E)", cls: "border-violet-300 bg-violet-50 text-violet-800" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setCorrectStatus(opt.value)}
+                  className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition cursor-pointer ${
+                    correctStatus === opt.value
+                      ? `${opt.cls} ring-2 ring-blue-500`
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {correctStatus === "EXCUSED" && (
+              <label className="block text-xs font-semibold text-slate-700">
+                Excuse Reason (Optional)
+                <input
+                  type="text"
+                  maxLength={200}
+                  value={correctNote}
+                  onChange={(e) => setCorrectNote(e.target.value)}
+                  placeholder="Enter excuse reason..."
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500"
+                />
+              </label>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setCorrectTarget(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={correctBusy}
+                className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+              >
+                {correctBusy ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
         </div>
       ) : null}
     </div>
